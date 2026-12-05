@@ -1,0 +1,94 @@
+import type { GameSettings, SaveData } from '../types/game';
+
+const SETTINGS_KEY = 'cell_labyrinth_settings_v1';
+const SAVE_KEY = 'cell_labyrinth_save_v1';
+
+export const DEFAULT_SETTINGS: GameSettings = {
+  graphicsPreset: 'high',
+  resolutionScale: 1.0,
+  autoResolution: true,
+  cameraSensitivity: 1.0,
+  fov: 72,
+  showFps: false,
+  fpsLimit: 0,
+  brightness: 1.0,
+  uiScale: 1.0,
+  masterVolume: 0.6,
+  muted: false,
+  reducedMotion: false,
+  language: 'en',
+  showMinimap: true,
+  showOrganelleLabels: true,
+  showNavAssist: true,
+  sensorMode: 'touch_only',
+  sensorSmoothing: 0.22,
+  sensorSensitivity: 1.0,
+  touchControlSize: 1.0,
+  touchControlOpacity: 0.78,
+  touchLookSensitivity: 1.0,
+};
+
+export const DEFAULT_SAVE: SaveData = {
+  completedMissions: [],
+  discoveredAtlasIds: ['chromatin_dna', 'nuclear_pore'],
+  geneToSignalCheckpoint: 0,
+  totalInteractions: 0,
+  validInteractions: 0,
+  lastPlayedAt: 0,
+};
+
+export function loadSettings(): GameSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<GameSettings>;
+    return { ...DEFAULT_SETTINGS, ...parsed };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function saveSettings(settings: GameSettings): void {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore quota/privacy mode failures
+  }
+}
+
+export function loadSaveData(): SaveData {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return { ...DEFAULT_SAVE };
+    const parsed = JSON.parse(raw) as Partial<SaveData>;
+    return {
+      ...DEFAULT_SAVE,
+      ...parsed,
+      completedMissions: Array.isArray(parsed.completedMissions)
+        ? parsed.completedMissions
+        : [],
+      discoveredAtlasIds: Array.isArray(parsed.discoveredAtlasIds)
+        ? parsed.discoveredAtlasIds
+        : DEFAULT_SAVE.discoveredAtlasIds,
+    };
+  } catch {
+    return { ...DEFAULT_SAVE };
+  }
+}
+
+export function saveProgressData(data: SaveData): void {
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify({ ...data, lastPlayedAt: Date.now() }));
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+export function resetSaveData(): SaveData {
+  try {
+    window.localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // Ignore
+  }
+  return { ...DEFAULT_SAVE };
+}

@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+  --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --ui-scale: 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #07141d;
+  color: #eaf6f8;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  touch-action: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-text-shadow {
+  text-shadow: 0 1px 4px rgba(3, 10, 16, 0.88);
+}
+
+/* Sharp independent UI text scaling without blurring 3D canvas */
+.ui-scaled {
+  font-size: calc(16px * var(--ui-scale));
+}
+
+/* Custom subtle scrollbars for modals */
+.bio-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.bio-scroll::-webkit-scrollbar-track {
+  background: rgba(10, 26, 38, 0.5);
+}
+
+.bio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(92, 214, 200, 0.35);
+  border-radius: 3px;
+}
+
+.bio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(92, 214, 200, 0.55);
+}

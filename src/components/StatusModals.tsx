@@ -1,0 +1,201 @@
+import React from 'react';
+import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft } from 'lucide-react';
+import type { Language, WorldMode } from '../types/game';
+import { UI_STRINGS, t } from '../i18n/translations';
+import { MOLECULAR_ATLAS } from '../data/molecules';
+
+interface PauseModalProps {
+  open: boolean;
+  lang: Language;
+  worldMode: WorldMode;
+  onResume: () => void;
+  onOpenSettings: () => void;
+  onOpenCalibration: () => void;
+  onRestartMission: () => void;
+  onReturnToLobby: () => void;
+  onReturnToTitle: () => void;
+}
+
+export const PauseModal: React.FC<PauseModalProps> = ({
+  open,
+  lang,
+  worldMode,
+  onResume,
+  onOpenSettings,
+  onOpenCalibration,
+  onRestartMission,
+  onReturnToLobby,
+  onReturnToTitle,
+}) => {
+  if (!open) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-label={t(UI_STRINGS.pause, lang)}
+      className="fixed inset-0 z-30 bg-[#040e16]/85 flex items-center justify-center p-4 pointer-events-auto"
+    >
+      <div className="w-full max-w-md rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 p-6 space-y-5">
+        <div>
+          <div className="text-xs text-[#7ddcd1] font-medium">
+            {worldMode === 'lobby' ? t(UI_STRINGS.cellLobby, lang) : t(UI_STRINGS.activeMission, lang)}
+          </div>
+          <h2 className="font-display text-2xl font-bold text-white mt-0.5">
+            {t(UI_STRINGS.pause, lang)}
+          </h2>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onResume}
+            className="w-full py-3 px-4 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-display font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Play className="w-4 h-4" />
+            <span>{t(UI_STRINGS.resume, lang)}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="w-full py-2.5 px-4 rounded-lg bg-[#0f2938] hover:bg-[#173c51] border border-[#5cd6c8]/20 text-sm font-medium text-[#eaf6f8] inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Sliders className="w-4 h-4 text-[#5cd6c8]" />
+            <span>{t(UI_STRINGS.settings, lang)}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCalibration}
+            className="w-full py-2.5 px-4 rounded-lg bg-[#0f2938] hover:bg-[#173c51] border border-[#5cd6c8]/20 text-sm font-medium text-[#eaf6f8] inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Compass className="w-4 h-4 text-[#fbbf24]" />
+            <span>{t(UI_STRINGS.sensorCalibration, lang)}</span>
+          </button>
+
+          {worldMode === 'mission' && (
+            <>
+              <button
+                type="button"
+                onClick={onRestartMission}
+                className="w-full py-2.5 px-4 rounded-lg bg-[#0f2938] hover:bg-[#173c51] border border-[#5cd6c8]/20 text-sm font-medium text-[#eaf6f8] inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 text-[#8dc7d2]" />
+                <span>{t(UI_STRINGS.restartMission, lang)}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onReturnToLobby}
+                className="w-full py-2.5 px-4 rounded-lg bg-[#0f2938] hover:bg-[#173c51] border border-[#5cd6c8]/20 text-sm font-medium text-[#eaf6f8] inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4 text-[#5cd6c8]" />
+                <span>{t(UI_STRINGS.returnToLobby, lang)}</span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={onReturnToTitle}
+            className="w-full py-2.5 px-4 rounded-lg bg-transparent hover:bg-[#0f2938] border border-[#5cd6c8]/15 text-sm text-[#9ec4ce] hover:text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            <span>{t(UI_STRINGS.returnToTitle, lang)}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface MissionCompleteModalProps {
+  open: boolean;
+  lang: Language;
+  validAttempts: number;
+  totalAttempts: number;
+  discoveredCount: number;
+  onReturnToLobby: () => void;
+  onReplay: () => void;
+}
+
+export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
+  open,
+  lang,
+  validAttempts,
+  totalAttempts,
+  discoveredCount,
+  onReturnToLobby,
+  onReplay,
+}) => {
+  if (!open) return null;
+  const accuracy = totalAttempts > 0 ? Math.round((validAttempts / totalAttempts) * 100) : 100;
+
+  return (
+    <div
+      role="dialog"
+      aria-label={t(UI_STRINGS.missionCompleteTitle, lang)}
+      className="fixed inset-0 z-40 bg-[#040e16]/88 flex items-center justify-center p-4 pointer-events-auto"
+    >
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bio-scroll rounded-xl bg-[#081a26] border border-[#34d399]/45 p-6 md:p-8 space-y-6">
+        <div>
+          <div className="text-xs font-medium text-[#34d399]">
+            {t(UI_STRINGS.missionCompleteSubtitle, lang)}
+          </div>
+          <h2 className="font-display text-3xl font-extrabold text-white mt-1">
+            {t(UI_STRINGS.missionCompleteTitle, lang)}
+          </h2>
+        </div>
+
+        {/* Mastery metrics (rewards biological understanding rather than speed) */}
+        <div className="grid grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-lg bg-[#0c2433] border border-[#5cd6c8]/18">
+            <div className="text-[11px] text-[#8dc7d2]">{t(UI_STRINGS.stagesMetric, lang)}</div>
+            <div className="font-display font-mono-num text-2xl font-bold text-[#34d399] mt-1">
+              13 / 13
+            </div>
+          </div>
+          <div className="p-3.5 rounded-lg bg-[#0c2433] border border-[#5cd6c8]/18">
+            <div className="text-[11px] text-[#8dc7d2]">{t(UI_STRINGS.accuracyMetric, lang)}</div>
+            <div className="font-display font-mono-num text-2xl font-bold text-[#fbbf24] mt-1">
+              {accuracy}%
+            </div>
+          </div>
+          <div className="p-3.5 rounded-lg bg-[#0c2433] border border-[#5cd6c8]/18">
+            <div className="text-[11px] text-[#8dc7d2]">{t(UI_STRINGS.atlasMetric, lang)}</div>
+            <div className="font-display font-mono-num text-2xl font-bold text-[#38bdf8] mt-1">
+              {discoveredCount} / {MOLECULAR_ATLAS.length}
+            </div>
+          </div>
+        </div>
+
+        {/* Biological relationships explanation */}
+        <div className="pt-4 border-t border-[#5cd6c8]/18 space-y-2">
+          <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
+            {t(UI_STRINGS.synthesisHeading, lang)}
+          </h3>
+          <p className="text-sm text-[#d4ecf0] leading-relaxed">
+            {t(UI_STRINGS.synthesisBody, lang)}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-3 pt-2">
+          <button
+            type="button"
+            data-start="true"
+            onClick={onReturnToLobby}
+            className="px-6 py-3 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-display font-bold text-sm cursor-pointer"
+          >
+            {t(UI_STRINGS.returnToLobby, lang)}
+          </button>
+          <button
+            type="button"
+            onClick={onReplay}
+            className="px-5 py-3 rounded-lg bg-[#102d3e] hover:bg-[#184158] border border-[#5cd6c8]/25 text-sm font-medium text-[#eaf6f8] cursor-pointer"
+          >
+            {t(UI_STRINGS.restartMission, lang)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

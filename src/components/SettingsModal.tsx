@@ -1,0 +1,414 @@
+import React from 'react';
+import { X, Maximize2, Compass } from 'lucide-react';
+import type {
+  GameSettings,
+  GraphicsPreset,
+  ResolutionScale,
+  SensorNavigationMode,
+} from '../types/game';
+import { UI_STRINGS, t } from '../i18n/translations';
+
+interface SettingsModalProps {
+  open: boolean;
+  settings: GameSettings;
+  forceShowTouch: boolean;
+  onUpdate: (partial: Partial<GameSettings>) => void;
+  onToggleForceTouch: (val: boolean) => void;
+  onOpenCalibration: () => void;
+  onClose: () => void;
+}
+
+const PRESETS: GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
+const RES_SCALES: ResolutionScale[] = [0.5, 0.75, 1.0, 1.25, 1.5];
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  open,
+  settings,
+  forceShowTouch,
+  onUpdate,
+  onToggleForceTouch,
+  onOpenCalibration,
+  onClose,
+}) => {
+  if (!open) return null;
+  const lang = settings.language;
+
+  const canFullscreen =
+    typeof document !== 'undefined' && Boolean(document.documentElement.requestFullscreen);
+
+  const toggleFullscreen = () => {
+    if (!canFullscreen) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.();
+    } else {
+      void document.documentElement.requestFullscreen?.();
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-label={t(UI_STRINGS.settings, lang)}
+      className="fixed inset-0 z-40 bg-[#040e16]/86 flex items-center justify-center p-4 pointer-events-auto"
+    >
+      <div className="w-full max-w-2xl max-h-[88vh] rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between">
+          <h2 className="font-display text-xl font-bold text-white">
+            {t(UI_STRINGS.settings, lang)}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t(UI_STRINGS.close, lang)}
+            className="p-2 rounded-lg text-[#9ec4ce] hover:text-white hover:bg-[#133245] cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 overflow-y-auto bio-scroll space-y-6 text-sm text-[#dff4f7]">
+          {/* Language & Display */}
+          <section className="space-y-3">
+            <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
+              {lang === 'en' ? 'Language & Interface' : 'Idioma e Interfaz'}
+            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>{lang === 'en' ? 'Language' : 'Idioma'}</span>
+              <div className="flex gap-1.5">
+                {(['en', 'es'] as const).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => onUpdate({ language: code })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border ${
+                      settings.language === code
+                        ? 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3]'
+                        : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20'
+                    }`}
+                  >
+                    {code === 'en' ? 'English' : 'Español'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between gap-4">
+              <span>
+                {lang === 'en' ? 'Interface Scale' : 'Escala de Interfaz'}{' '}
+                <span className="font-mono-num text-xs text-[#7ddcd1]">
+                  {Math.round(settings.uiScale * 100)}%
+                </span>
+              </span>
+              <input
+                type="range"
+                min={0.85}
+                max={1.25}
+                step={0.05}
+                value={settings.uiScale}
+                onChange={(e) => onUpdate({ uiScale: Number(e.target.value) })}
+                className="w-40 accent-[#2db5a3]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-4">
+              <span>
+                {lang === 'en' ? 'Brightness' : 'Brillo'}{' '}
+                <span className="font-mono-num text-xs text-[#7ddcd1]">
+                  {Math.round(settings.brightness * 100)}%
+                </span>
+              </span>
+              <input
+                type="range"
+                min={0.7}
+                max={1.4}
+                step={0.05}
+                value={settings.brightness}
+                onChange={(e) => onUpdate({ brightness: Number(e.target.value) })}
+                className="w-40 accent-[#2db5a3]"
+              />
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+              {[
+                { key: 'showMinimap' as const, label: lang === 'en' ? 'Show Minimap' : 'Mostrar Minimapa' },
+                { key: 'showOrganelleLabels' as const, label: lang === 'en' ? 'Show Organelle Labels' : 'Etiquetas de Orgánulos' },
+                { key: 'showNavAssist' as const, label: lang === 'en' ? 'Navigation Guidance Beams' : 'Guías de Navegación' },
+                { key: 'reducedMotion' as const, label: lang === 'en' ? 'Reduced Motion Mode' : 'Modo Movimiento Reducido' },
+              ].map((item) => (
+                <label
+                  key={item.key}
+                  className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0d2433] border border-[#5cd6c8]/15 cursor-pointer"
+                >
+                  <span>{item.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={settings[item.key]}
+                    onChange={(e) => onUpdate({ [item.key]: e.target.checked })}
+                    className="accent-[#2db5a3] w-4 h-4"
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
+
+          {/* Graphics & Performance */}
+          <section className="space-y-3 pt-4 border-t border-[#5cd6c8]/15">
+            <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
+              {lang === 'en' ? 'Graphics & Performance' : 'Gráficos y Rendimiento'}
+            </h3>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{lang === 'en' ? 'Quality Preset' : 'Calidad Gráfica'}</span>
+              <div className="flex gap-1.5">
+                {PRESETS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => onUpdate({ graphicsPreset: p })}
+                    className={`px-3 py-1.5 rounded-lg text-xs capitalize font-medium cursor-pointer border ${
+                      settings.graphicsPreset === p
+                        ? 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3]'
+                        : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{lang === 'en' ? '3D Resolution Scale' : 'Escala de Resolución 3D'}</span>
+              <div className="flex gap-1.5">
+                {RES_SCALES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => onUpdate({ resolutionScale: s })}
+                    className={`px-2.5 py-1.5 rounded-lg font-mono-num text-xs cursor-pointer border ${
+                      settings.resolutionScale === s
+                        ? 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3] font-bold'
+                        : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20'
+                    }`}
+                  >
+                    {Math.round(s * 100)}%
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0d2433] border border-[#5cd6c8]/15 cursor-pointer">
+                <span>{lang === 'en' ? 'Auto Resolution Scaling' : 'Resolución Automática'}</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoResolution}
+                  onChange={(e) => onUpdate({ autoResolution: e.target.checked })}
+                  className="accent-[#2db5a3] w-4 h-4"
+                />
+              </label>
+
+              <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0d2433] border border-[#5cd6c8]/15 cursor-pointer">
+                <span>{lang === 'en' ? 'Show FPS Counter' : 'Mostrar Contador FPS'}</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showFps}
+                  onChange={(e) => onUpdate({ showFps: e.target.checked })}
+                  className="accent-[#2db5a3] w-4 h-4"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{lang === 'en' ? 'Frame-Rate Limit' : 'Límite de FPS'}</span>
+              <div className="flex gap-1.5">
+                {([0, 60, 30] as const).map((limit) => (
+                  <button
+                    key={limit}
+                    type="button"
+                    onClick={() => onUpdate({ fpsLimit: limit })}
+                    className={`px-3 py-1.5 rounded-lg font-mono-num text-xs cursor-pointer border ${
+                      settings.fpsLimit === limit
+                        ? 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3] font-bold'
+                        : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20'
+                    }`}
+                  >
+                    {limit === 0 ? (lang === 'en' ? 'Uncapped' : 'Sin límite') : `${limit} FPS`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {canFullscreen && (
+              <div className="flex items-center justify-between">
+                <span>{lang === 'en' ? 'Display Mode' : 'Modo de Pantalla'}</span>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#113042] hover:bg-[#19445c] text-xs font-medium cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-[#5cd6c8]" />
+                  <span>{lang === 'en' ? 'Toggle Fullscreen' : 'Pantalla Completa'}</span>
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* Camera, Touch & Motion Sensors */}
+          <section className="space-y-3 pt-4 border-t border-[#5cd6c8]/15">
+            <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
+              {lang === 'en' ? 'Camera, Touch & Motion Sensors' : 'Cámara, Táctil y Sensores'}
+            </h3>
+
+            <label className="flex items-center justify-between gap-4">
+              <span>
+                {lang === 'en' ? 'Field of View (FOV)' : 'Campo de Visión (FOV)'}{' '}
+                <span className="font-mono-num text-xs text-[#7ddcd1]">{settings.fov}°</span>
+              </span>
+              <input
+                type="range"
+                min={55}
+                max={100}
+                step={1}
+                value={settings.fov}
+                onChange={(e) => onUpdate({ fov: Number(e.target.value) })}
+                className="w-40 accent-[#2db5a3]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-4">
+              <span>
+                {lang === 'en' ? 'Camera Sensitivity' : 'Sensibilidad de Cámara'}{' '}
+                <span className="font-mono-num text-xs text-[#7ddcd1]">
+                  {settings.cameraSensitivity.toFixed(1)}×
+                </span>
+              </span>
+              <input
+                type="range"
+                min={0.3}
+                max={2.4}
+                step={0.1}
+                value={settings.cameraSensitivity}
+                onChange={(e) => onUpdate({ cameraSensitivity: Number(e.target.value) })}
+                className="w-40 accent-[#2db5a3]"
+              />
+            </label>
+
+            <div className="space-y-2">
+              <div className="text-xs text-[#9ec4ce]">
+                {lang === 'en' ? 'Mobile Motion Sensor Mode' : 'Modo de Sensores Móviles'}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'touch_only', label: UI_STRINGS.navModeTouch },
+                    { id: 'touch_assisted', label: UI_STRINGS.navModeAssisted },
+                    { id: 'gyro_immersive', label: UI_STRINGS.navModeGyro },
+                  ] as Array<{ id: SensorNavigationMode; label: { en: string; es: string } }>
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => onUpdate({ sensorMode: mode.id })}
+                    className={`px-3 py-2 rounded-lg text-xs font-medium cursor-pointer border text-left ${
+                      settings.sensorMode === mode.id
+                        ? 'bg-[#12384a] border-[#5cd6c8] text-white'
+                        : 'bg-[#0d2433] border-[#5cd6c8]/15 text-[#9ec4ce]'
+                    }`}
+                  >
+                    {t(mode.label, lang)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={forceShowTouch}
+                  onChange={(e) => onToggleForceTouch(e.target.checked)}
+                  className="accent-[#2db5a3] w-4 h-4"
+                />
+                <span>
+                  {lang === 'en'
+                    ? 'Show On-Screen Touch Controls'
+                    : 'Mostrar Controles Táctiles en Pantalla'}
+                </span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenCalibration();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#113042] hover:bg-[#19445c] text-xs font-medium text-[#fbbf24] cursor-pointer"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>{t(UI_STRINGS.sensorCalibration, lang)}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
+              <label className="flex items-center justify-between gap-2">
+                <span>{lang === 'en' ? 'Touch Size' : 'Tamaño Táctil'}</span>
+                <input
+                  type="range"
+                  min={0.8}
+                  max={1.35}
+                  step={0.05}
+                  value={settings.touchControlSize}
+                  onChange={(e) => onUpdate({ touchControlSize: Number(e.target.value) })}
+                  className="w-28 accent-[#2db5a3]"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-2">
+                <span>{lang === 'en' ? 'Touch Opacity' : 'Opacidad Táctil'}</span>
+                <input
+                  type="range"
+                  min={0.35}
+                  max={1.0}
+                  step={0.05}
+                  value={settings.touchControlOpacity}
+                  onChange={(e) => onUpdate({ touchControlOpacity: Number(e.target.value) })}
+                  className="w-28 accent-[#2db5a3]"
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* Audio */}
+          <section className="space-y-3 pt-4 border-t border-[#5cd6c8]/15">
+            <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
+              {lang === 'en' ? 'Audio' : 'Audio'}
+            </h3>
+            <div className="flex items-center justify-between gap-4">
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.muted}
+                  onChange={(e) => onUpdate({ muted: e.target.checked })}
+                  className="accent-[#2db5a3] w-4 h-4"
+                />
+                <span>{lang === 'en' ? 'Mute Audio' : 'Silenciar Audio'}</span>
+              </label>
+              <label className="flex items-center gap-2 text-xs">
+                <span>{lang === 'en' ? 'Volume' : 'Volumen'}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={settings.masterVolume}
+                  onChange={(e) => onUpdate({ masterVolume: Number(e.target.value) })}
+                  className="w-36 accent-[#2db5a3]"
+                />
+              </label>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

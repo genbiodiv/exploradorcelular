@@ -1,0 +1,6 @@
+{
+  "name": "CELL: The Living Labyrinth",
+  "description": "A playable 3D first-person educational adventure game where university students explore a living animal cell, interact with molecules, and solve biologically meaningful missions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
