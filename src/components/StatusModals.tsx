@@ -3,6 +3,7 @@ import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft } from 'lucide-react
 import type { Language, WorldMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { MOLECULAR_ATLAS } from '../data/molecules';
+import { getMissionBlueprint } from '../data/missionRegistry';
 
 interface PauseModalProps {
   open: boolean;
@@ -111,6 +112,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
 interface MissionCompleteModalProps {
   open: boolean;
   lang: Language;
+  missionId: string;
   validAttempts: number;
   totalAttempts: number;
   discoveredCount: number;
@@ -121,6 +123,7 @@ interface MissionCompleteModalProps {
 export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   open,
   lang,
+  missionId,
   validAttempts,
   totalAttempts,
   discoveredCount,
@@ -128,21 +131,23 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   onReplay,
 }) => {
   if (!open) return null;
+  const blueprint = getMissionBlueprint(missionId);
+  const totalStages = blueprint.stages.length;
   const accuracy = totalAttempts > 0 ? Math.round((validAttempts / totalAttempts) * 100) : 100;
 
   return (
     <div
       role="dialog"
-      aria-label={t(UI_STRINGS.missionCompleteTitle, lang)}
+      aria-label={t(blueprint.title, lang)}
       className="fixed inset-0 z-40 bg-[#040e16]/88 flex items-center justify-center p-4 pointer-events-auto"
     >
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bio-scroll rounded-xl bg-[#081a26] border border-[#34d399]/45 p-6 md:p-8 space-y-6">
         <div>
           <div className="text-xs font-medium text-[#34d399]">
-            {t(UI_STRINGS.missionCompleteSubtitle, lang)}
+            {t(blueprint.subtitle, lang)}
           </div>
           <h2 className="font-display text-3xl font-extrabold text-white mt-1">
-            {t(UI_STRINGS.missionCompleteTitle, lang)}
+            {t(blueprint.title, lang)} — {t(UI_STRINGS.completed, lang)}
           </h2>
         </div>
 
@@ -151,7 +156,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
           <div className="p-3.5 rounded-lg bg-[#0c2433] border border-[#5cd6c8]/18">
             <div className="text-[11px] text-[#8dc7d2]">{t(UI_STRINGS.stagesMetric, lang)}</div>
             <div className="font-display font-mono-num text-2xl font-bold text-[#34d399] mt-1">
-              13 / 13
+              {totalStages} / {totalStages}
             </div>
           </div>
           <div className="p-3.5 rounded-lg bg-[#0c2433] border border-[#5cd6c8]/18">
@@ -174,7 +179,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
             {t(UI_STRINGS.synthesisHeading, lang)}
           </h3>
           <p className="text-sm text-[#d4ecf0] leading-relaxed">
-            {t(UI_STRINGS.synthesisBody, lang)}
+            {t(blueprint.completionSummary, lang)}
           </p>
         </div>
 

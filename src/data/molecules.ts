@@ -256,4 +256,72 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
     accentColor: '#f87171',
     symbol: '26S',
   },
+  {
+    id: 'etc_complexes',
+    name: { en: 'Respiratory Electron Transport Chain (I–IV)', es: 'Cadena de Transporte de Electrones (I–IV)' },
+    category: { en: 'Bioenergetic Proton Pumps', es: 'Bombas Bioenergéticas de Protones' },
+    compartment: { en: 'Inner Mitochondrial Cristae', es: 'Crestas Mitocondriales Internas' },
+    summary: {
+      en: 'Redox supercomplexes embedded in mitochondrial cristae that funnel electrons from TCA-derived NADH onto molecular oxygen (O₂).',
+      es: 'Supercomplejos redox incrustados en las crestas mitocondriales que canalizan electrones desde el NADH hasta el oxígeno molecular (O₂).',
+    },
+    mechanism: {
+      en: 'Complexes I, III, and IV couple exergonic electron transfer via ubiquinol (QH₂) and Cytochrome c to active H⁺ pumping, building the proton-motive force (Δp).',
+      es: 'Los Complejos I, III y IV acoplan el flujo de electrones vía ubiquinol (QH₂) y Citocromo c al bombeo activo de H⁺, creando la fuerza protón-motriz (Δp).',
+    },
+    partners: { en: 'NADH, Ubiquinol (QH₂), Cytochrome c, O₂, F₀F₁ ATP Synthase', es: 'NADH, Ubiquinol (QH₂), Citocromo c, O₂, ATP Sintasa F₀F₁' },
+    accentColor: '#f5b942',
+    symbol: 'ETC',
+  },
+  {
+    id: 'ubiquitin_ligase',
+    name: { en: 'E3 Ubiquitin Ligase & K48 Chain', es: 'E3 Ubiquitina Ligasa y Cadena K48' },
+    category: { en: 'Proteostasis Tagging Enzyme', es: 'Enzima de Etiquetado Proteostático' },
+    compartment: { en: 'Cytosol / ER Interface', es: 'Citosol / Interfaz del RE' },
+    summary: {
+      en: 'Selective molecular matchmaker that recognizes ERAD-marked misfolded proteins and conjugates K48-linked poly-ubiquitin chains.',
+      es: 'Enzima selectiva que reconoce proteínas mal plegadas de ERAD y conjuga cadenas de poli-ubiquitina enlazadas por K48.',
+    },
+    mechanism: {
+      en: 'Working downstream of ATP-activated E1 and E2 enzymes, E3 ligase stamps a K48 ubiquitin barcode that licenses entry into the 26S Proteasome.',
+      es: 'Actuando tras E1 y E2 dependientes de ATP, la E3 ligasa imprime un código de ubiquitina K48 que autoriza la entrada al Proteasoma 26S.',
+    },
+    partners: { en: 'E1/E2-Ubiquitin, ERAD Substrates, 26S Proteasome', es: 'E1/E2-Ubiquitina, Sustratos ERAD, Proteasoma 26S' },
+    accentColor: '#fb923c',
+    symbol: 'Ub-K48',
+  },
+  {
+    id: 'autophagosome',
+    name: { en: 'PINK1/Parkin & LC3-II Autophagosome', es: 'Autofagosoma LC3-II y Mitofagia PINK1/Parkin' },
+    category: { en: 'Organelle Quality Control Vesicle', es: 'Vesícula de Control de Calidad Orgánica' },
+    compartment: { en: 'Cytosol → Lysosome', es: 'Citosol → Lisosoma' },
+    summary: {
+      en: 'Double-membrane engulfment vesicle that selectively quarantines damaged, depolarized mitochondria too large for proteasomes.',
+      es: 'Vesícula de doble membrana que aísla selectivamente mitocondrias dañadas demasiado grandes para el proteasoma.',
+    },
+    mechanism: {
+      en: 'PINK1 accumulates on depolarized mitochondria and recruits Parkin; LC3-II adaptors then wrap a crescent phagophore into a sealed autophagosome.',
+      es: 'PINK1 se acumula en mitocondrias despolarizadas y recluta Parkin; los adaptadores LC3-II cierran luego el fagóforo en un autofagosoma sellado.',
+    },
+    partners: { en: 'PINK1, Parkin, LC3-II, Lysosome SNAREs', es: 'PINK1, Parkin, LC3-II, SNAREs Lisosomales' },
+    accentColor: '#f472b6',
+    symbol: 'LC3',
+  },
+  {
+    id: 'vatpase_lysosome',
+    name: { en: 'Lysosomal V-ATPase & Autolysosome', es: 'V-ATPasa Lisosomal y Autolisosoma' },
+    category: { en: 'Acidic Recycling Engine', es: 'Motor Ácido de Reciclaje' },
+    compartment: { en: 'Lysosomal Vault', es: 'Bóveda Lisosomal' },
+    summary: {
+      en: 'Proton-pumping rotary complex that acidifies lysosomes to pH 4.5 so acid hydrolases can dismantle autophagosome cargo safely.',
+      es: 'Complejo rotatorio que acidifica los lisosomas a pH 4,5 para que las hidrolasas ácidas reciclen la carga del autofagosoma.',
+    },
+    mechanism: {
+      en: 'Hydrolyzes cytosolic ATP to drive H⁺ into the lysosome; after fusion with a sealed autophagosome, hydrolases reclaim amino acids and lipids.',
+      es: 'Hidroliza ATP citosólico para bombear H⁺ al lisosoma; tras fusionarse con un autofagosoma sellado, recupera aminoácidos y lípidos.',
+    },
+    partners: { en: 'ATP, Acid Hydrolases, Sealed Autophagosome', es: 'ATP, Hidrolasas Ácidas, Autofagosoma Sellado' },
+    accentColor: '#e85d75',
+    symbol: 'pH 4.5',
+  },
 ];

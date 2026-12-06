@@ -142,8 +142,44 @@ export const UI_STRINGS = {
     es: 'Portal preparado para futuro módulo curricular.',
   },
   showHint: {
-    en: 'Contextual Hint',
-    es: 'Pista Contextual',
+    en: 'Biology Guide',
+    es: 'Guía Biológica',
+  },
+  howToAdvance: {
+    en: 'How to Advance',
+    es: 'Cómo Avanzar',
+  },
+  targetStation: {
+    en: 'Target',
+    es: 'Objetivo',
+  },
+  requiredToolLabel: {
+    en: 'Tool',
+    es: 'Herramienta',
+  },
+  equippedCheck: {
+    en: 'Equipped',
+    es: 'Equipada',
+  },
+  equipNow: {
+    en: 'Equip',
+    es: 'Equipar',
+  },
+  faceTarget: {
+    en: 'Face Target [R]',
+    es: 'Mirar Objetivo [R]',
+  },
+  whyItMatters: {
+    en: 'Biological Mechanism',
+    es: 'Mecanismo Biológico',
+  },
+  lobbyNextStepIdle: {
+    en: 'Approach the Nucleus ahead (or open Cell Map [M]) and press [E] to launch "From Gene to Signal".',
+    es: 'Acércate al Núcleo adelante (o abre el Mapa [M]) y pulsa [E] para iniciar "Del Gen a la Señal".',
+  },
+  lobbyNextStepNear: {
+    en: 'Press [E] or click the button below to inspect this organelle and open its mission portal.',
+    es: 'Pulsa [E] o el botón inferior para inspeccionar este orgánulo y abrir su portal de misión.',
   },
   hideTools: {
     en: 'Hide Tools',

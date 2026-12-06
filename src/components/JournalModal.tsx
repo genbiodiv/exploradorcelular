@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, CheckCircle2, Circle, Lock } from 'lucide-react';
-import type { Language } from '../types/game';
-import { GENE_TO_SIGNAL_STAGES } from '../data/missionGeneToSignal';
+import type { Language, WorldMode } from '../types/game';
+import { PLAYABLE_MISSION_LIST, getMissionBlueprint } from '../data/missionRegistry';
 import { MISSION_CATALOG } from '../data/organelles';
 import { UI_STRINGS, t } from '../i18n/translations';
 
 interface JournalModalProps {
   open: boolean;
   lang: Language;
+  activeMissionId: string;
+  worldMode: WorldMode;
   currentStageIndex: number;
+  missionCheckpoints: Record<string, number>;
   completedMissions: string[];
   onClose: () => void;
 }
@@ -16,14 +19,31 @@ interface JournalModalProps {
 export const JournalModal: React.FC<JournalModalProps> = ({
   open,
   lang,
+  activeMissionId,
+  worldMode,
   currentStageIndex,
+  missionCheckpoints,
   completedMissions,
   onClose,
 }) => {
-  const [tab, setTab] = useState<'campaign' | 'curriculum'>('campaign');
+  const [tab, setTab] = useState<string>(activeMissionId);
+
+  useEffect(() => {
+    if (open) {
+      setTab(worldMode === 'mission' ? activeMissionId : 'from-gene-to-signal');
+    }
+  }, [open, activeMissionId, worldMode]);
+
   if (!open) return null;
 
-  const campaignDone = completedMissions.includes('from-gene-to-signal');
+  const isCurriculum = tab === 'curriculum';
+  const selectedBp = !isCurriculum ? getMissionBlueprint(tab) : null;
+  const selectedDone = selectedBp ? completedMissions.includes(selectedBp.id) : false;
+  const selectedProgressIdx = selectedBp
+    ? worldMode === 'mission' && selectedBp.id === activeMissionId
+      ? currentStageIndex
+      : missionCheckpoints[selectedBp.id] ?? 0
+    : 0;
 
   return (
     <div
@@ -46,24 +66,37 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           </button>
         </div>
 
-        {/* Clean segmented tabs */}
-        <div className="px-6 pt-3 pb-2 border-b border-[#5cd6c8]/15 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('campaign')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-              tab === 'campaign'
-                ? 'bg-[#12384a] text-white border border-[#5cd6c8]/40'
-                : 'text-[#8dc7d2] hover:text-white'
-            }`}
-          >
-            {lang === 'en' ? 'From Gene to Signal (13 Stages)' : 'Del Gen a la Señal (13 Etapas)'}
-          </button>
+        {/* Playable Campaigns + Curriculum Tabs */}
+        <div className="px-6 pt-3 pb-2 border-b border-[#5cd6c8]/15 flex flex-wrap gap-2">
+          {PLAYABLE_MISSION_LIST.map((bp) => {
+            const done = completedMissions.includes(bp.id);
+            const activeTab = tab === bp.id;
+            return (
+              <button
+                key={bp.id}
+                type="button"
+                onClick={() => setTab(bp.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 ${
+                  activeTab
+                    ? 'bg-[#12384a] text-white border border-[#5cd6c8]/40'
+                    : 'text-[#8dc7d2] hover:text-white'
+                }`}
+              >
+                <span
+                  className="inline-block w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: done ? '#34d399' : bp.accentColor }}
+                />
+                <span>
+                  {t(bp.shortTitle, lang)} ({bp.stages.length})
+                </span>
+              </button>
+            );
+          })}
           <button
             type="button"
             onClick={() => setTab('curriculum')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-              tab === 'curriculum'
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
+              isCurriculum
                 ? 'bg-[#12384a] text-white border border-[#5cd6c8]/40'
                 : 'text-[#8dc7d2] hover:text-white'
             }`}
@@ -73,10 +106,10 @@ export const JournalModal: React.FC<JournalModalProps> = ({
         </div>
 
         <div className="p-6 overflow-y-auto bio-scroll space-y-3">
-          {tab === 'campaign'
-            ? GENE_TO_SIGNAL_STAGES.map((stage) => {
-                const done = campaignDone || stage.index < currentStageIndex;
-                const active = !campaignDone && stage.index === currentStageIndex;
+          {selectedBp
+            ? selectedBp.stages.map((stage) => {
+                const done = selectedDone || stage.index < selectedProgressIdx;
+                const active = !selectedDone && stage.index === selectedProgressIdx;
                 return (
                   <div
                     key={stage.index}
@@ -138,7 +171,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                         {m.status === 'playable'
                           ? done
                             ? t(UI_STRINGS.completed, lang)
-                            : t(UI_STRINGS.playable, lang)
+                            : `${t(UI_STRINGS.playable, lang)} · ${m.stageCount ?? 7}`
                           : t(UI_STRINGS.comingSoon, lang)}
                       </span>
                     </div>

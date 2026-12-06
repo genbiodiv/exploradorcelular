@@ -10,6 +10,8 @@ import {
   evaluateMolecularInteraction,
 } from './molecularEngine';
 import {
+  ENERGY_CRISIS_ZONES,
+  GARBAGE_CLEANUP_ZONES,
   GENE_TO_SIGNAL_ZONES,
   isInsideZones,
   resolveLabyrinthCollision,
@@ -23,6 +25,22 @@ import {
   createGeneToSignalEntities,
   GENE_TO_SIGNAL_STAGES,
 } from '../data/missionGeneToSignal';
+import {
+  createEnergyCrisisEntities,
+  ENERGY_CRISIS_INITIAL_CELLULAR,
+  ENERGY_CRISIS_STAGES,
+} from '../data/missionEnergyCrisis';
+import {
+  createGarbageEntities,
+  GARBAGE_INITIAL_CELLULAR,
+  GARBAGE_STAGES,
+} from '../data/missionGarbage';
+import { PLAYABLE_MISSIONS, PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
+import {
+  computeRelativeBearing,
+  computeMissionStepGuidance,
+  evaluateReticleCue,
+} from './guidance';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -204,3 +222,197 @@ test('sensor calibration zeros neutral orientation and tracks relative rotation 
   assert.ok(turned.yawRad > 0.15);
   assert.ok(turned.pitchRad > 0.08);
 });
+
+test('relative bearing computes straight ahead, left, right, and behind accurately', () => {
+  const ahead = computeRelativeBearing({ x: 0, y: 2, z: 10 }, 0, { x: 0, y: 2, z: 0 });
+  assert.equal(ahead.direction, 'ahead');
+  assert.equal(ahead.arrow, '↑');
+  assert.equal(Math.round(ahead.distance), 10);
+
+  const right = computeRelativeBearing({ x: 0, y: 2, z: 0 }, 0, { x: 10, y: 2, z: 0 });
+  assert.equal(right.direction, 'right');
+  assert.equal(right.arrow, '→');
+
+  const left = computeRelativeBearing({ x: 0, y: 2, z: 0 }, 0, { x: -10, y: 2, z: 0 });
+  assert.equal(left.direction, 'left');
+  assert.equal(left.arrow, '←');
+
+  const behind = computeRelativeBearing({ x: 0, y: 2, z: 0 }, 0, { x: 0, y: 2, z: 12 });
+  assert.equal(behind.direction, 'behind');
+  assert.equal(behind.arrow, '↓');
+});
+
+test('mission guidance and reticle cue identify tool mismatch, locked upstream steps, and ready state', () => {
+  const entities = createGeneToSignalEntities();
+  const rnapol = entities.find((e) => e.id === 'g2s_rnapol')!;
+  const chromatin = entities.find((e) => e.id === 'g2s_chromatin')!;
+  const cellular = createInitialCellularState(false);
+
+  // Aiming at RNA Pol II while still on Stage 0 (chromatin) shows locked cue
+  const lockedCue = evaluateReticleCue(rnapol, 'binder', 0, cellular, chromatin.name);
+  assert.equal(lockedCue.status, 'locked');
+  assert.match(lockedCue.badge.en, /Complete Stage 1 First/i);
+
+  // On Stage 1 with wrong tool (catalyst instead of binder) shows wrong_tool cue
+  const wrongCue = evaluateReticleCue(rnapol, 'catalyst', 1, cellular, rnapol.name);
+  assert.equal(wrongCue.status, 'wrong_tool');
+  assert.match(wrongCue.badge.en, /Recruit \/ Bind \[2\]/i);
+
+  // With right tool equipped & aimed, guidance reports ready to advance
+  const guide = computeMissionStepGuidance(
+    rnapol,
+    { x: 0, y: 1.85, z: 2.5 },
+    0,
+    'binder',
+    cellular,
+    rnapol.id
+  );
+  assert.equal(guide.toolEquipped, true);
+  assert.equal(guide.isAimingAtTarget, true);
+  assert.match(guide.primaryCallout.en, /Target locked/i);
+
+  const readyCue = evaluateReticleCue(rnapol, 'binder', 1, cellular, rnapol.name);
+  assert.equal(readyCue.status, 'ready');
+});
+
+test('playable mission registry exposes all three playable campaigns cleanly', () => {
+  assert.equal(PLAYABLE_MISSION_LIST.length, 3);
+  assert.ok(PLAYABLE_MISSIONS['from-gene-to-signal']);
+  assert.ok(PLAYABLE_MISSIONS['energy-crisis']);
+  assert.ok(PLAYABLE_MISSIONS['take-out-the-garbage']);
+  assert.equal(PLAYABLE_MISSIONS['energy-crisis'].stages.length, 7);
+  assert.equal(PLAYABLE_MISSIONS['take-out-the-garbage'].stages.length, 7);
+});
+
+test('all Energy Crisis and Take Out the Garbage checkpoints and entities sit inside their navigable zones', () => {
+  for (const stage of ENERGY_CRISIS_STAGES) {
+    assert.equal(
+      isInsideZones(stage.checkpointPosition.x, stage.checkpointPosition.z, ENERGY_CRISIS_ZONES),
+      true,
+      `Energy Crisis stage ${stage.index} checkpoint out of bounds`
+    );
+  }
+  for (const entity of createEnergyCrisisEntities()) {
+    assert.equal(
+      isInsideZones(entity.position.x, entity.position.z, ENERGY_CRISIS_ZONES),
+      true,
+      `Energy Crisis entity ${entity.id} out of bounds`
+    );
+  }
+
+  for (const stage of GARBAGE_STAGES) {
+    assert.equal(
+      isInsideZones(stage.checkpointPosition.x, stage.checkpointPosition.z, GARBAGE_CLEANUP_ZONES),
+      true,
+      `Garbage stage ${stage.index} checkpoint out of bounds`
+    );
+  }
+  for (const entity of createGarbageEntities()) {
+    assert.equal(
+      isInsideZones(entity.position.x, entity.position.z, GARBAGE_CLEANUP_ZONES),
+      true,
+      `Garbage entity ${entity.id} out of bounds`
+    );
+  }
+});
+
+test('expansion biological rules enforce proton gradient, K48 ubiquitin, and dual autolysosome fusion signals', () => {
+  const ecRuntime = createMissionRuntime(
+    'energy-crisis',
+    createEnergyCrisisEntities(),
+    ENERGY_CRISIS_STAGES.length,
+    { ...ENERGY_CRISIS_INITIAL_CELLULAR }
+  );
+  const prematureSynthase = evaluateMolecularInteraction(ecRuntime, 'ec_atp_synthase', 'catalyst');
+  assert.equal(prematureSynthase.feedback.ok, false);
+  assert.match(prematureSynthase.feedback.message.en, /proton-motive force/i);
+
+  const garRuntime = createMissionRuntime(
+    'take-out-the-garbage',
+    createGarbageEntities(),
+    GARBAGE_STAGES.length,
+    { ...GARBAGE_INITIAL_CELLULAR }
+  );
+  const prematureProteasome = evaluateMolecularInteraction(garRuntime, 'gar_proteasome', 'degrader');
+  assert.equal(prematureProteasome.feedback.ok, false);
+  assert.match(prematureProteasome.feedback.message.en, /K48-linked poly-ubiquitin/i);
+
+  // Dual-signal gate on autolysosome: blocked with neither signal, and still blocked with only one
+  const noSignalsFusion = evaluateMolecularInteraction(garRuntime, 'gar_autolysosome', 'degrader');
+  assert.equal(noSignalsFusion.feedback.ok, false);
+  assert.match(noSignalsFusion.feedback.message.en, /Autophagosome/i);
+
+  const onlySealedRuntime = {
+    ...garRuntime,
+    acquiredSignals: ['Autophagosome_Sealed' as const],
+  };
+  const missingAcidFusion = evaluateMolecularInteraction(onlySealedRuntime, 'gar_autolysosome', 'degrader');
+  assert.equal(missingAcidFusion.feedback.ok, false);
+  assert.match(missingAcidFusion.feedback.message.en, /V-ATPase/i);
+});
+
+test('complete 7-stage Energy Crisis campaign rescues low cellular ATP to victory', () => {
+  let runtime = createMissionRuntime(
+    'energy-crisis',
+    createEnergyCrisisEntities(),
+    ENERGY_CRISIS_STAGES.length,
+    { ...ENERGY_CRISIS_INITIAL_CELLULAR }
+  );
+  assert.equal(runtime.cellular.atp, 28);
+
+  const plan: Array<{ id: string; tool: 'binder' | 'catalyst' | 'transporter' }> = [
+    { id: 'ec_pyruvate', tool: 'transporter' },
+    { id: 'ec_tca', tool: 'catalyst' },
+    { id: 'ec_complex1', tool: 'catalyst' },
+    { id: 'ec_complex3', tool: 'transporter' },
+    { id: 'ec_complex4', tool: 'binder' },
+    { id: 'ec_atp_synthase', tool: 'catalyst' },
+    { id: 'ec_ant', tool: 'transporter' },
+  ];
+
+  for (let i = 0; i < plan.length; i++) {
+    const step = evaluateMolecularInteraction(runtime, plan[i].id, plan[i].tool);
+    assert.equal(step.feedback.ok, true, `Energy Crisis stage ${i + 1} (${plan[i].id}) failed: ${step.feedback.message.en}`);
+    runtime = step.nextState;
+  }
+
+  assert.equal(runtime.completed, true);
+  assert.ok(runtime.cellular.atp >= 85, `Expected rescued ATP >= 85, got ${runtime.cellular.atp}`);
+  assert.ok(runtime.acquiredSignals.includes('Proton_Motive_Force'));
+  assert.ok(runtime.acquiredSignals.includes('Matrix_ATP_Pool'));
+});
+
+test('complete 7-stage Take Out the Garbage campaign clears ER stress and restores folding capacity', () => {
+  let runtime = createMissionRuntime(
+    'take-out-the-garbage',
+    createGarbageEntities(),
+    GARBAGE_STAGES.length,
+    { ...GARBAGE_INITIAL_CELLULAR }
+  );
+  assert.equal(runtime.cellular.cellularStress, 72);
+  assert.equal(runtime.cellular.foldingCapacity, 34);
+
+  const plan: Array<{ id: string; tool: 'binder' | 'catalyst' | 'chaperone' | 'degrader' }> = [
+    { id: 'gar_erad', tool: 'chaperone' },
+    { id: 'gar_e3', tool: 'catalyst' },
+    { id: 'gar_proteasome', tool: 'degrader' },
+    { id: 'gar_mito_sensor', tool: 'binder' },
+    { id: 'gar_autophagosome', tool: 'binder' },
+    { id: 'gar_vatpase', tool: 'catalyst' },
+    { id: 'gar_autolysosome', tool: 'degrader' },
+  ];
+
+  for (let i = 0; i < plan.length; i++) {
+    const step = evaluateMolecularInteraction(runtime, plan[i].id, plan[i].tool);
+    assert.equal(step.feedback.ok, true, `Garbage stage ${i + 1} (${plan[i].id}) failed: ${step.feedback.message.en}`);
+    runtime = step.nextState;
+  }
+
+  assert.equal(runtime.completed, true);
+  assert.ok(runtime.cellular.cellularStress <= 25, `Expected stress <= 25, got ${runtime.cellular.cellularStress}`);
+  assert.ok(runtime.cellular.foldingCapacity >= 75, `Expected foldingCapacity >= 75, got ${runtime.cellular.foldingCapacity}`);
+  assert.ok(runtime.acquiredSignals.includes('K48_PolyUbiquitin'));
+  assert.ok(runtime.acquiredSignals.includes('Autophagosome_Sealed'));
+  assert.ok(runtime.acquiredSignals.includes('Lysosome_Acidified'));
+});
+

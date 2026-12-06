@@ -54,6 +54,52 @@ const SIGNAL_MISSING_MESSAGES: Record<TargetingSignal, { en: string; es: string 
     en: 'Target promoter cannot activate yet—the MAPK kinase cascade must phosphorylate ERK to trigger nuclear translocation.',
     es: 'El promotor diana no puede activarse aún: la cascada MAPK debe fosforilar ERK para su translocación nuclear.',
   },
+  // Energy Crisis signals
+  Matrix_Pyruvate: {
+    en: 'The TCA Cycle Hub is starved of carbon fuel! Import pyruvate across the Mitochondrial Pyruvate Carrier first.',
+    es: '¡El ciclo de Krebs no tiene combustible de carbono! Importa piruvato primero por el transportador mitocondrial MPC.',
+  },
+  NADH_Electrons: {
+    en: 'Complex I has no electron donors yet—run the TCA cycle to generate high-energy NADH inside the matrix.',
+    es: 'El Complejo I aún no tiene donadores de electrones: activa el ciclo de Krebs para generar NADH en la matriz.',
+  },
+  Ubiquinol_QH2: {
+    en: 'Complex III awaits reduced ubiquinol (QH₂). Oxidize NADH at Complex I first to load the membrane CoQ pool.',
+    es: 'El Complejo III espera ubiquinol reducido (QH₂). Oxida NADH en el Complejo I primero para cargar la reserva CoQ.',
+  },
+  Reduced_CytC: {
+    en: 'Complex IV cannot reduce O₂ without electrons delivered by reduced Cytochrome c from Complex III.',
+    es: 'El Complejo IV no puede reducir O₂ sin electrones entregados por el Citocromo c reducido desde el Complejo III.',
+  },
+  Proton_Motive_Force: {
+    en: 'ATP Synthase rotor is stalled—complete electron transport through Complex IV to establish the proton-motive force (Δp).',
+    es: 'El rotor de la ATP Sintasa está detenido: completa la cadena de electrones en el Complejo IV para crear la fuerza protón-motriz (Δp).',
+  },
+  Matrix_ATP_Pool: {
+    en: 'No fresh matrix ATP is ready for export—spin F₀F₁ ATP Synthase first to synthesize ATP from ADP + Pi.',
+    es: 'No hay ATP fresco en la matriz para exportar: haz girar la ATP Sintasa F₀F₁ primero para sintetizar ATP.',
+  },
+  // Take Out the Garbage signals
+  ERAD_Marked: {
+    en: 'E3 Ubiquitin Ligase cannot tag this protein until ER chaperones triage and retrotranslocate it as an ERAD substrate.',
+    es: 'La E3 Ubiquitina Ligasa no puede marcar esta proteína hasta que las chaperonas del RE la clasifiquen como sustrato ERAD.',
+  },
+  K48_PolyUbiquitin: {
+    en: 'The 26S Proteasome rejects untagged proteins! Attach a K48-linked poly-ubiquitin chain with the E3 Ligase first.',
+    es: '¡El Proteasoma 26S rechaza proteínas sin etiqueta! Une primero una cadena de poli-ubiquitina K48 con la E3 Ligasa.',
+  },
+  Mitophagy_Tagged: {
+    en: 'Phagophore membranes only engulf organelles flagged by PINK1/Parkin mitophagy beacons—tag the damaged mitochondrion first.',
+    es: 'El fagóforo solo envuelve orgánulos marcados por PINK1/Parkin: etiqueta primero la mitocondria dañada.',
+  },
+  Autophagosome_Sealed: {
+    en: 'Lysosome fusion requires a completely sealed double-membrane autophagosome carrying LC3-II markers.',
+    es: 'La fusión lisosomal requiere un autofagosoma de doble membrana sellado con marcadores LC3-II.',
+  },
+  Lysosome_Acidified: {
+    en: 'Acid hydrolases are inactive at neutral pH! Pump protons with the lysosomal V-ATPase to acidify the lumen to pH 4.5 first.',
+    es: '¡Las hidrolasas ácidas están inactivas a pH neutro! Bombea protones con la V-ATPasa para acidificar el lisosoma a pH 4.5.',
+  },
 };
 
 export function createMissionRuntime(
@@ -222,23 +268,33 @@ export function evaluateMolecularInteraction(
     };
   }
 
-  // Check missing targeting signal BEFORE stage order if applicable (biological targeting rule!)
-  if (
-    entity.requiredSignal &&
-    entity.requiredSignal !== 'none' &&
-    !runtime.acquiredSignals.includes(entity.requiredSignal)
-  ) {
-    return {
-      nextState: {
-        ...runtime,
-        totalAttempts: runtime.totalAttempts + 1,
-      },
-      feedback: {
-        ok: false,
-        entityId,
-        message: SIGNAL_MISSING_MESSAGES[entity.requiredSignal],
-      },
-    };
+  // Check missing targeting signal(s) BEFORE stage order if applicable (biological targeting rule!)
+  const signalsToVerify: TargetingSignal[] = [];
+  if (entity.requiredSignal && entity.requiredSignal !== 'none') {
+    signalsToVerify.push(entity.requiredSignal);
+  }
+  if (entity.requiredSignals && entity.requiredSignals.length > 0) {
+    for (const sig of entity.requiredSignals) {
+      if (sig !== 'none' && !signalsToVerify.includes(sig)) {
+        signalsToVerify.push(sig);
+      }
+    }
+  }
+
+  for (const sig of signalsToVerify) {
+    if (!runtime.acquiredSignals.includes(sig)) {
+      return {
+        nextState: {
+          ...runtime,
+          totalAttempts: runtime.totalAttempts + 1,
+        },
+        feedback: {
+          ok: false,
+          entityId,
+          message: SIGNAL_MISSING_MESSAGES[sig],
+        },
+      };
+    }
   }
 
   // Check biological pathway prerequisite stage
@@ -266,8 +322,8 @@ export function evaluateMolecularInteraction(
     };
   }
 
-  // Check cellular ATP availability
-  if (runtime.cellular.atp < entity.atpCost) {
+  // Check cellular ATP availability (zero-cost steps always allowed so ATP recovery missions never deadlock)
+  if (entity.atpCost > 0 && runtime.cellular.atp < entity.atpCost) {
     return {
       nextState: {
         ...runtime,
@@ -331,18 +387,31 @@ export function evaluateMolecularInteraction(
     nextSignals.push(entity.grantsSignal);
   }
 
-  const proteinDelta = entity.stageIndex >= 4 && entity.stageIndex <= 10 ? 7 : 2;
-  const signalingDelta = entity.stageIndex >= 10 ? 28 : entity.stageIndex >= 8 ? 4 : 0;
-  const stressDelta = entity.stageIndex === 7 ? -8 : entity.stageIndex === 12 ? -10 : 0;
+  const isGeneToSignal = runtime.missionId === 'from-gene-to-signal';
+  const proteinDelta =
+    entity.proteinDelta ??
+    (isGeneToSignal ? (entity.stageIndex >= 4 && entity.stageIndex <= 10 ? 7 : 2) : 0);
+  const signalingDelta =
+    entity.signalingDelta ??
+    (isGeneToSignal ? (entity.stageIndex >= 10 ? 28 : entity.stageIndex >= 8 ? 4 : 0) : 0);
+  const stressDelta =
+    entity.stressDelta ??
+    (isGeneToSignal ? (entity.stageIndex === 7 ? -8 : entity.stageIndex === 12 ? -10 : 0) : 0);
+  const membraneDelta =
+    entity.membraneDelta ?? (isGeneToSignal && entity.stageIndex === 9 ? 4 : 0);
+  const atpReward = entity.atpReward ?? 0;
+  const resourceReward = entity.resourceReward ?? 0;
 
   const nextCellular = applyMolecularActionEffect(runtime.cellular, {
     atpCost: entity.atpCost,
     resourceCost: entity.resourceCost,
     foldingLoadDelta: entity.foldingLoadDelta,
+    atpReward,
+    resourceReward,
     proteinDelta,
     signalingDelta,
     stressDelta,
-    membraneDelta: entity.stageIndex === 9 ? 4 : 0,
+    membraneDelta,
   });
 
   const nextStageIndex = Math.min(runtime.totalStages, runtime.currentStageIndex + 1);
@@ -365,7 +434,7 @@ export function evaluateMolecularInteraction(
       message: entity.successMessage,
       stageAdvanced: true,
       missionCompleted,
-      atpDelta: -entity.atpCost,
+      atpDelta: atpReward - entity.atpCost,
     },
   };
 }

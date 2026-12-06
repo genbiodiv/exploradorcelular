@@ -17,7 +17,10 @@ import type {
   GameSettings,
   InspectedTarget,
   InteractionFeedback,
+  LocalizedText,
+  MissionStageDef,
   MolecularToolId,
+  MoleculeEntity,
   OrganelleId,
   Vec3,
   WorldMode,
@@ -25,7 +28,12 @@ import type {
 import type { ProjectedLabel } from '../three/CellWorldRenderer';
 import { MOLECULAR_TOOLS, UI_STRINGS, t } from '../i18n/translations';
 import { ORGANELLES } from '../data/organelles';
-import { GENE_TO_SIGNAL_STAGES } from '../data/missionGeneToSignal';
+import {
+  computeMissionStepGuidance,
+  computeRelativeBearing,
+  evaluateReticleCue,
+  formatDistanceLabel,
+} from '../engine/guidance';
 
 interface GameHUDProps {
   worldMode: WorldMode;
@@ -40,8 +48,12 @@ interface GameHUDProps {
   fps: number;
   effectiveScale: number;
   pointerLocked: boolean;
+  missionTitle: LocalizedText;
+  missionStages: MissionStageDef[];
   missionStageIndex: number;
+  missionEntities: MoleculeEntity[];
   missionCompleted: boolean;
+  waypointOrganelleId: OrganelleId | null;
   feedback: InteractionFeedback | null;
   transitionBanner: string | null;
   onSelectTool: (tool: MolecularToolId) => void;
@@ -116,8 +128,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   fps,
   effectiveScale,
   pointerLocked,
+  missionTitle,
+  missionStages,
   missionStageIndex,
+  missionEntities,
   missionCompleted,
+  waypointOrganelleId,
   feedback,
   transitionBanner,
   onSelectTool,
@@ -136,9 +152,45 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
-  const activeStage = GENE_TO_SIGNAL_STAGES[missionStageIndex];
+  const activeStage = missionStages[missionStageIndex];
+  const activeStageEntity =
+    worldMode === 'mission' && activeStage
+      ? missionEntities.find((e) => e.id === activeStage.targetEntityId) ?? null
+      : null;
+
+  const stepGuidance =
+    worldMode === 'mission' && activeStageEntity
+      ? computeMissionStepGuidance(
+          activeStageEntity,
+          playerPos,
+          playerYaw,
+          selectedTool,
+          cellular,
+          reticleTarget?.kind === 'molecule' ? reticleTarget.id : null
+        )
+      : null;
+
+  const reticleCue =
+    worldMode === 'mission' && reticleTarget?.kind === 'molecule' && reticleTarget.entityRef
+      ? evaluateReticleCue(
+          reticleTarget.entityRef,
+          selectedTool,
+          missionStageIndex,
+          cellular,
+          activeStageEntity?.name
+        )
+      : null;
+
   const nearbyOrg = nearbyPortalOrganelle
     ? ORGANELLES.find((o) => o.id === nearbyPortalOrganelle)
+    : null;
+
+  const lobbyGuideOrg =
+    worldMode === 'lobby'
+      ? ORGANELLES.find((o) => o.id === (waypointOrganelleId ?? 'nucleus')) ?? ORGANELLES[0]
+      : null;
+  const lobbyBearing = lobbyGuideOrg
+    ? computeRelativeBearing(playerPos, playerYaw, lobbyGuideOrg.position, lobbyGuideOrg.radius + 4.2)
     : null;
 
   return (
@@ -173,62 +225,165 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           );
         })}
 
-      {/* TOP-LEFT: Minimal Mission Objective & Cellular Dynamics Status (sits cleanly below utility row on narrow mobile screens) */}
-      <div className="fixed top-13 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:max-w-[360px] flex flex-col gap-1.5 sm:gap-2 pointer-events-auto">
-        <div className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-lg bg-[#071620]/88 border border-[#5cd6c8]/22">
+      {/* TOP-LEFT: Minimal Mission Objective, Step-by-Step Advancement Guide & Cellular Dynamics */}
+      <div className="fixed top-13 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:max-w-[390px] flex flex-col gap-1.5 sm:gap-2 pointer-events-auto">
+        <div
+          className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-lg bg-[#071620]/90 border border-[#5cd6c8]/24"
+          data-testid="mission-guide-card"
+        >
           <div className="flex items-center justify-between gap-2 text-[11px] text-[#7ddcd1] font-medium">
             <span className="whitespace-nowrap">
               {worldMode === 'lobby'
                 ? t(UI_STRINGS.cellLobby, lang)
-                : `${t(UI_STRINGS.stage, lang)} ${missionStageIndex + 1} / ${GENE_TO_SIGNAL_STAGES.length}`}
+                : `${t(missionTitle, lang)} · ${t(UI_STRINGS.stage, lang)} ${missionStageIndex + 1} / ${missionStages.length}`}
             </span>
             {worldMode === 'mission' && activeStage && (
               <span className="text-[#a9d1da] truncate">{t(activeStage.compartment, lang)}</span>
             )}
+            {worldMode === 'lobby' && lobbyGuideOrg && lobbyBearing && (
+              <span className="text-[#a9d1da] font-mono-num whitespace-nowrap">
+                {lobbyBearing.arrow} {t(lobbyGuideOrg.name, lang)} · {formatDistanceLabel(lobbyBearing.distance, lang)}
+              </span>
+            )}
           </div>
-          <div className="text-xs sm:text-sm font-medium text-[#eff9fb] mt-1 leading-snug">
+
+          <div className="text-xs sm:text-sm font-semibold text-[#eff9fb] mt-1 leading-snug">
             {worldMode === 'lobby'
               ? missionCompleted
                 ? t(UI_STRINGS.lobbyObjectiveDone, lang)
                 : t(UI_STRINGS.lobbyObjectiveIdle, lang)
               : activeStage
-                ? t(activeStage.objective, lang)
+                ? t(activeStage.title, lang)
                 : ''}
           </div>
 
-          {worldMode === 'mission' && activeStage && (
-            <div className="mt-1.5 flex items-center gap-2.5 text-xs">
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  setShowHint((v) => !v);
+          {/* Lobby actionable next-step cue */}
+          {worldMode === 'lobby' && (
+            <div className="mt-1.5 pt-1.5 border-t border-[#5cd6c8]/14 text-[11px] text-[#bfe3eb] leading-snug">
+              <span className="text-[#f5b942] font-medium mr-1">
+                {t(UI_STRINGS.howToAdvance, lang)}:
+              </span>
+              {nearbyOrg
+                ? t(UI_STRINGS.lobbyNextStepNear, lang)
+                : t(UI_STRINGS.lobbyNextStepIdle, lang)}
+            </div>
+          )}
+
+          {/* Mission actionable step-by-step advancement panel */}
+          {worldMode === 'mission' && activeStage && stepGuidance && (
+            <div className="mt-1.5 pt-1.5 border-t border-[#5cd6c8]/15 space-y-1.5 text-[11px]">
+              {/* Live Target Location + Required Tool Status Row */}
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <div className="text-[#cbe9ef] min-w-0 truncate">
+                  <span className="text-[#7daab5] mr-1">{t(UI_STRINGS.targetStation, lang)}:</span>
+                  <span className="font-mono-num text-[#fbbf24] mr-1">
+                    {stepGuidance.bearing.arrow} {formatDistanceLabel(stepGuidance.bearing.distance, lang)}
+                  </span>
+                  <span className="text-[#eff9fb] font-medium">
+                    {t(stepGuidance.targetName, lang)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[#cbe9ef] flex items-center gap-1.5 min-w-0">
+                  <span className="text-[#7daab5] shrink-0">{t(UI_STRINGS.requiredToolLabel, lang)}:</span>
+                  <span
+                    className="font-medium truncate"
+                    style={{ color: stepGuidance.requiredToolColor }}
+                  >
+                    {t(stepGuidance.requiredToolName, lang)} [{stepGuidance.requiredToolKey}]
+                  </span>
+                  <span className="text-[#6e99a6] font-mono-num shrink-0">
+                    · {stepGuidance.atpCost} ATP
+                  </span>
+                </div>
+                {stepGuidance.toolEquipped ? (
+                  <span className="text-[10px] font-semibold text-[#34d399] whitespace-nowrap shrink-0">
+                    ✓ {t(UI_STRINGS.equippedCheck, lang)}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onSelectTool(stepGuidance.requiredTool);
+                    }}
+                    className="px-2 py-0.5 rounded bg-[#163d4f] hover:bg-[#1d526a] border border-[#f5b942]/55 text-[10px] font-semibold text-[#fde68a] cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {t(UI_STRINGS.equipNow, lang)} [{stepGuidance.requiredToolKey}]
+                  </button>
+                )}
+              </div>
+
+              {/* Plain-language immediate action instruction */}
+              <div
+                className="text-[11px] leading-snug font-medium"
+                style={{
+                  color:
+                    !stepGuidance.hasEnoughAtp
+                      ? '#fca5a5'
+                      : stepGuidance.isAimingAtTarget && stepGuidance.toolEquipped
+                        ? '#6ee7b7'
+                        : '#fde68a',
                 }}
-                className="inline-flex items-center gap-1 text-[#f5b942] hover:text-[#fde68a] cursor-pointer whitespace-nowrap"
               >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>{t(UI_STRINGS.showHint, lang)}</span>
-              </button>
-              <span className="text-[#3e6b78]">·</span>
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  onJumpCheckpoint();
-                }}
-                className="text-[#8dc7d2] hover:text-white cursor-pointer whitespace-nowrap"
-              >
-                {t(UI_STRINGS.jumpToCheckpoint, lang)}
-              </button>
+                {t(stepGuidance.primaryCallout, lang)}
+              </div>
+
+              {/* Quick utility actions: Biology Guide, Face Target [R], Checkpoint */}
+              <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setShowHint((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 text-[#f5b942] hover:text-[#fde68a] cursor-pointer whitespace-nowrap"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>{t(UI_STRINGS.showHint, lang)}</span>
+                </button>
+                <span className="text-[#3e6b78]">·</span>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onRecenter();
+                  }}
+                  className="text-[#7ddcd1] hover:text-white cursor-pointer whitespace-nowrap"
+                >
+                  {t(UI_STRINGS.faceTarget, lang)}
+                </button>
+                <span className="text-[#3e6b78]">·</span>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onJumpCheckpoint();
+                  }}
+                  className="text-[#8dc7d2] hover:text-white cursor-pointer whitespace-nowrap"
+                >
+                  {t(UI_STRINGS.jumpToCheckpoint, lang)}
+                </button>
+              </div>
             </div>
           )}
 
           {worldMode === 'mission' && showHint && activeStage && (
-            <p className="mt-2 pt-2 border-t border-[#5cd6c8]/15 text-xs text-[#fde68a] leading-snug">
-              {t(activeStage.hint, lang)}
-            </p>
+            <div className="mt-2 pt-2 border-t border-[#5cd6c8]/15 space-y-1.5 text-xs leading-snug">
+              <p className="text-[#fde68a]">{t(activeStage.hint, lang)}</p>
+              <p className="text-[#a9d1da]">
+                <span className="text-[#5cd6c8] font-medium mr-1">
+                  {t(UI_STRINGS.whyItMatters, lang)}:
+                </span>
+                {t(activeStage.biologyNote, lang)}
+              </p>
+            </div>
           )}
         </div>
 
@@ -333,23 +488,47 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </>
               ) : (
                 <>
-                  {GENE_TO_SIGNAL_STAGES.map((st, idx) => {
-                    const y = 38 - (idx / 12) * 76;
-                    const x = idx >= 11 ? -18 : idx % 2 === 0 ? 4 : -4;
-                    const fill =
-                      idx < missionStageIndex
-                        ? '#34d399'
-                        : idx === missionStageIndex
-                          ? '#fbbf24'
-                          : '#475569';
-                    return <circle key={st.index} cx={x} cy={y} r={idx === missionStageIndex ? 4 : 2.5} fill={fill} />;
-                  })}
-                  <circle
-                    cx={Math.max(-34, Math.min(34, playerPos.x * 1.3))}
-                    cy={Math.max(-38, Math.min(38, 38 + ((playerPos.z - 10) / 100) * 76))}
-                    r="3.2"
-                    fill="#ffffff"
-                  />
+                  {(() => {
+                    const maxIdx = Math.max(1, missionStages.length - 1);
+                    const minZ = Math.min(...missionEntities.map((e) => e.position.z), -60);
+                    const zSpan = Math.max(40, 12 - minZ);
+                    return (
+                      <>
+                        {missionStages.map((st, idx) => {
+                          const ent = missionEntities.find((e) => e.id === st.targetEntityId);
+                          const y = ent
+                            ? Math.max(-38, Math.min(38, 38 - ((10 - ent.position.z) / zSpan) * 76))
+                            : 38 - (idx / maxIdx) * 76;
+                          const x = ent
+                            ? Math.max(-34, Math.min(34, ent.position.x * 1.45))
+                            : idx % 2 === 0
+                              ? 4
+                              : -4;
+                          const fill =
+                            idx < missionStageIndex
+                              ? '#34d399'
+                              : idx === missionStageIndex
+                                ? '#fbbf24'
+                                : '#475569';
+                          return (
+                            <circle
+                              key={st.index}
+                              cx={x}
+                              cy={y}
+                              r={idx === missionStageIndex ? 4 : 2.6}
+                              fill={fill}
+                            />
+                          );
+                        })}
+                        <circle
+                          cx={Math.max(-34, Math.min(34, playerPos.x * 1.45))}
+                          cy={Math.max(-38, Math.min(38, 38 - ((10 - playerPos.z) / zSpan) * 76))}
+                          r="3.2"
+                          fill="#ffffff"
+                        />
+                      </>
+                    );
+                  })()}
                 </>
               )}
             </svg>
@@ -357,7 +536,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         )}
       </div>
 
-      {/* CENTER EXACT (0, 0) INTERACTION CROSSHAIR & CONTEXT TOOLTIP */}
+      {/* CENTER EXACT (0, 0) INTERACTION CROSSHAIR & SMART CONTEXT TOOLTIP */}
       <div
         className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center"
         aria-hidden="true"
@@ -368,7 +547,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             cy="16"
             r={reticleTarget ? '11' : '7'}
             fill="none"
-            stroke={reticleTarget ? reticleTarget.accentColor : 'rgba(218, 245, 248, 0.62)'}
+            stroke={
+              reticleCue
+                ? reticleCue.accentColor
+                : reticleTarget
+                  ? reticleTarget.accentColor
+                  : 'rgba(218, 245, 248, 0.62)'
+            }
             strokeWidth={reticleTarget ? '1.8' : '1.2'}
             strokeDasharray={reticleTarget ? '6 3' : 'none'}
           />
@@ -376,24 +561,51 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             cx="16"
             cy="16"
             r="2"
-            fill={reticleTarget ? reticleTarget.accentColor : '#ffffff'}
+            fill={
+              reticleCue
+                ? reticleCue.accentColor
+                : reticleTarget
+                  ? reticleTarget.accentColor
+                  : '#ffffff'
+            }
           />
         </svg>
 
         {reticleTarget && (
-          <div className="mt-2 px-3 py-1.5 rounded-md bg-[#071620]/92 border border-[#5cd6c8]/28 text-center max-w-xs">
+          <div
+            className="mt-2 px-3 py-1.5 rounded-md bg-[#071620]/94 border text-center max-w-xs"
+            style={{
+              borderColor: reticleCue ? `${reticleCue.accentColor}66` : 'rgba(92,214,200,0.28)',
+            }}
+          >
             <div className="text-xs font-semibold text-[#f0fafb] whitespace-nowrap">
               {t(reticleTarget.name, lang)}
             </div>
-            <div className="text-[11px] text-[#8dc7d2] mt-0.5">
-              {t(reticleTarget.stateLabel, lang)}
-              {reticleTarget.targetingSignal && reticleTarget.targetingSignal !== 'none'
-                ? ` · ${reticleTarget.targetingSignal.replace(/_/g, ' ')}`
-                : ''}
-            </div>
-            <div className="text-[10px] text-[#f5b942] mt-0.5 hidden md:block">
-              {t(reticleTarget.actionHint, lang)}
-            </div>
+            {reticleCue ? (
+              <>
+                <div
+                  className="text-[11px] font-semibold mt-0.5"
+                  style={{ color: reticleCue.accentColor }}
+                >
+                  {t(reticleCue.badge, lang)}
+                </div>
+                <div className="text-[10px] text-[#cbe9ef] mt-0.5 leading-snug">
+                  {t(reticleCue.detail, lang)}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-[11px] text-[#8dc7d2] mt-0.5">
+                  {t(reticleTarget.stateLabel, lang)}
+                  {reticleTarget.targetingSignal && reticleTarget.targetingSignal !== 'none'
+                    ? ` · ${reticleTarget.targetingSignal.replace(/_/g, ' ')}`
+                    : ''}
+                </div>
+                <div className="text-[10px] text-[#f5b942] mt-0.5">
+                  {t(reticleTarget.actionHint, lang)}
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -403,7 +615,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         <div
           role="status"
           data-testid="biological-feedback"
-          className="fixed left-1/2 -translate-x-1/2 top-44 md:top-auto md:bottom-28 max-w-lg w-[92vw] px-3.5 py-2.5 rounded-lg border text-xs sm:text-sm leading-snug pointer-events-none"
+          className="fixed left-1/2 -translate-x-1/2 top-64 md:top-auto md:bottom-28 max-w-lg w-[92vw] px-3.5 py-2.5 rounded-lg border text-xs sm:text-sm leading-snug pointer-events-none"
           style={{
             backgroundColor: feedback.ok ? 'rgba(6, 36, 36, 0.94)' : 'rgba(46, 16, 22, 0.94)',
             borderColor: feedback.ok ? 'rgba(52, 211, 153, 0.5)' : 'rgba(248, 113, 113, 0.55)',
@@ -456,6 +668,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           <div className="px-1.5 sm:px-2 py-1.5 rounded-xl bg-[#071620]/90 border border-[#5cd6c8]/24 flex items-center gap-1 sm:gap-1.5">
             {MOLECULAR_TOOLS.map((tool) => {
               const active = selectedTool === tool.id;
+              const isStageRecommended =
+                settings.showNavAssist &&
+                worldMode === 'mission' &&
+                stepGuidance?.requiredTool === tool.id;
               return (
                 <button
                   key={tool.id}
@@ -470,11 +686,19 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   }}
                   className={`px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border ${
                     active
-                      ? 'bg-[#12384a] border-[#5cd6c8]/65 text-white'
-                      : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
+                      ? 'bg-[#12384a] border-[#5cd6c8]/75 text-white'
+                      : isStageRecommended
+                        ? 'bg-[#1c2b26] border-[#f5b942]/75 text-[#fde68a] hover:bg-[#243832]'
+                        : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
                   }`}
                 >
-                  <span className="font-mono-num text-[10px] text-[#7ddcd1]">{tool.keyHint}</span>
+                  <span
+                    className={`font-mono-num text-[10px] ${
+                      isStageRecommended && !active ? 'text-[#fbbf24] font-semibold' : 'text-[#7ddcd1]'
+                    }`}
+                  >
+                    {tool.keyHint}
+                  </span>
                   {renderToolIcon(tool.id, tool.color)}
                   <span className="text-xs font-medium leading-tight whitespace-nowrap hidden xl:inline">
                     {t(tool.name, lang)}

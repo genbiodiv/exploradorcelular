@@ -1,0 +1,326 @@
+import type {
+  CellularDynamicsState,
+  Language,
+  MolecularToolId,
+  MoleculeEntity,
+  Vec3,
+} from '../types/game';
+import { MOLECULAR_TOOLS } from '../i18n/translations';
+
+export type RelativeDirection = 'ahead' | 'ahead_left' | 'ahead_right' | 'left' | 'right' | 'behind';
+
+export interface SpatialBearing {
+  distance: number;
+  direction: RelativeDirection;
+  arrow: string;
+  label: { en: string; es: string };
+  inInteractRange: boolean;
+}
+
+export interface MissionStepGuidance {
+  targetName: { en: string; es: string };
+  requiredTool: MolecularToolId;
+  requiredToolName: { en: string; es: string };
+  requiredToolKey: string;
+  requiredToolColor: string;
+  toolEquipped: boolean;
+  atpCost: number;
+  hasEnoughAtp: boolean;
+  bearing: SpatialBearing;
+  isAimingAtTarget: boolean;
+  primaryCallout: { en: string; es: string };
+}
+
+export interface ReticleCue {
+  status: 'ready' | 'wrong_tool' | 'locked' | 'completed' | 'low_atp' | 'utility' | 'scanner';
+  badge: { en: string; es: string };
+  detail: { en: string; es: string };
+  accentColor: string;
+}
+
+/**
+ * Computes horizontal distance and player-relative direction to a 3D target.
+ * Camera forward vector in Three.js YXZ is (-sin(yaw), 0, -cos(yaw)).
+ */
+export function computeRelativeBearing(
+  playerPos: Vec3,
+  playerYaw: number,
+  targetPos: Vec3,
+  interactRange = 17.5
+): SpatialBearing {
+  const dx = targetPos.x - playerPos.x;
+  const dz = targetPos.z - playerPos.z;
+  const distance = Math.hypot(dx, dz);
+
+  // Camera forward & right vectors in XZ plane
+  const fwdX = -Math.sin(playerYaw);
+  const fwdZ = -Math.cos(playerYaw);
+  const rightX = Math.cos(playerYaw);
+  const rightZ = -Math.sin(playerYaw);
+
+  const forwardDot = dx * fwdX + dz * fwdZ;
+  const rightDot = dx * rightX + dz * rightZ;
+  const angleRad = Math.atan2(rightDot, forwardDot); // 0 = straight ahead, +pi/2 = right, -pi/2 = left
+  const absDeg = Math.abs((angleRad * 180) / Math.PI);
+
+  let direction: RelativeDirection;
+  let arrow: string;
+  let label: { en: string; es: string };
+
+  if (absDeg <= 28) {
+    direction = 'ahead';
+    arrow = '↑';
+    label = { en: 'Straight ahead', es: 'De frente' };
+  } else if (absDeg <= 70) {
+    if (angleRad > 0) {
+      direction = 'ahead_right';
+      arrow = '↗';
+      label = { en: 'Ahead right', es: 'Adelante derecha' };
+    } else {
+      direction = 'ahead_left';
+      arrow = '↖';
+      label = { en: 'Ahead left', es: 'Adelante izquierda' };
+    }
+  } else if (absDeg <= 130) {
+    if (angleRad > 0) {
+      direction = 'right';
+      arrow = '→';
+      label = { en: 'Turn right', es: 'Gira a la derecha' };
+    } else {
+      direction = 'left';
+      arrow = '←';
+      label = { en: 'Turn left', es: 'Gira a la izquierda' };
+    }
+  } else {
+    direction = 'behind';
+    arrow = '↓';
+    label = { en: 'Behind you', es: 'Detrás de ti' };
+  }
+
+  return {
+    distance,
+    direction,
+    arrow,
+    label,
+    inInteractRange: distance <= interactRange,
+  };
+}
+
+/**
+ * Computes actionable, step-by-step advancement guidance for the active mission stage.
+ */
+export function computeMissionStepGuidance(
+  targetEntity: MoleculeEntity,
+  playerPos: Vec3,
+  playerYaw: number,
+  selectedTool: MolecularToolId,
+  cellular: CellularDynamicsState,
+  aimedEntityId: string | null
+): MissionStepGuidance {
+  const toolMeta =
+    MOLECULAR_TOOLS.find((m) => m.id === targetEntity.requiredTool) ?? MOLECULAR_TOOLS[1];
+  const bearing = computeRelativeBearing(playerPos, playerYaw, targetEntity.position, 17.5);
+  const toolEquipped = selectedTool === targetEntity.requiredTool;
+  const hasEnoughAtp = cellular.atp >= targetEntity.atpCost;
+  const isAimingAtTarget = aimedEntityId === targetEntity.id;
+
+  let primaryCallout: { en: string; es: string };
+
+  if (!hasEnoughAtp) {
+    primaryCallout = {
+      en: `Low ATP (${Math.round(cellular.atp)}/${targetEntity.atpCost}). Recharge at a golden ATP Synthase with Catalyze [3].`,
+      es: `ATP bajo (${Math.round(cellular.atp)}/${targetEntity.atpCost}). Recarga en una ATP Sintasa dorada con Catalizar [3].`,
+    };
+  } else if (!bearing.inInteractRange) {
+    const dist = Math.round(bearing.distance);
+    primaryCallout = {
+      en: `Move ${bearing.label.en.toLowerCase()} (${dist}m) toward the golden beacon, or press [R] to face it.`,
+      es: `Avanza (${bearing.label.es.toLowerCase()}, ${dist}m) hacia el faro dorado, o pulsa [R] para orientarte.`,
+    };
+  } else if (!toolEquipped) {
+    primaryCallout = {
+      en: `Press [${toolMeta.keyHint}] to equip ${toolMeta.name.en}, then aim & press [E] or Click.`,
+      es: `Pulsa [${toolMeta.keyHint}] para equipar ${toolMeta.name.es}, luego apunta y pulsa [E] o Clic.`,
+    };
+  } else if (!isAimingAtTarget) {
+    primaryCallout = {
+      en: `Aim the center crosshair at ${targetEntity.name.en} (${bearing.arrow} ${bearing.label.en}) and press [E] or Click.`,
+      es: `Apunta la mira central a ${targetEntity.name.es} (${bearing.arrow} ${bearing.label.es}) y pulsa [E] o Clic.`,
+    };
+  } else {
+    primaryCallout = {
+      en: `Target locked with ${toolMeta.name.en} — press [E] or Click now to advance!`,
+      es: `Objetivo fijado con ${toolMeta.name.es}: ¡pulsa [E] o Clic ahora para avanzar!`,
+    };
+  }
+
+  return {
+    targetName: targetEntity.name,
+    requiredTool: targetEntity.requiredTool,
+    requiredToolName: toolMeta.name,
+    requiredToolKey: toolMeta.keyHint,
+    requiredToolColor: toolMeta.color,
+    toolEquipped,
+    atpCost: targetEntity.atpCost,
+    hasEnoughAtp,
+    bearing,
+    isAimingAtTarget,
+    primaryCallout,
+  };
+}
+
+/**
+ * Evaluates a targeted molecule in the Molecular Labyrinth to show smart, instant reticle instructions.
+ */
+export function evaluateReticleCue(
+  entity: MoleculeEntity,
+  selectedTool: MolecularToolId,
+  currentStageIndex: number,
+  cellular: CellularDynamicsState,
+  activeTargetName?: { en: string; es: string }
+): ReticleCue {
+  const reqTool =
+    MOLECULAR_TOOLS.find((m) => m.id === entity.requiredTool) ?? MOLECULAR_TOOLS[1];
+
+  if (selectedTool === 'scanner') {
+    return {
+      status: 'scanner',
+      badge: { en: 'Scanner Equipped', es: 'Escáner Equipado' },
+      detail: {
+        en: `[E / Click] Inspect biological data · Needs ${reqTool.name.en} [${reqTool.keyHint}] to act`,
+        es: `[E / Clic] Inspeccionar datos · Requiere ${reqTool.name.es} [${reqTool.keyHint}] para actuar`,
+      },
+      accentColor: '#5cd6c8',
+    };
+  }
+
+  // Ambient utility stations (ATP Synthase & Misfolded Protein)
+  if (entity.stageIndex === -1) {
+    if (entity.completed) {
+      return {
+        status: 'completed',
+        badge: { en: 'Cleared', es: 'Despejado' },
+        detail: {
+          en: 'Misfolded aggregate already recycled into amino acids.',
+          es: 'Agregado mal plegado ya reciclado en aminoácidos.',
+        },
+        accentColor: '#34d399',
+      };
+    }
+    if (selectedTool === entity.requiredTool) {
+      return {
+        status: 'utility',
+        badge: {
+          en: entity.visualKind === 'atp_node' ? 'Ready · +28 ATP' : 'Ready · Clear ER Stress',
+          es: entity.visualKind === 'atp_node' ? 'Listo · +28 ATP' : 'Listo · Aliviar Estrés RE',
+        },
+        detail: {
+          en: `[E / Click] Execute with ${reqTool.name.en} · [RMB] Scan`,
+          es: `[E / Clic] Ejecutar con ${reqTool.name.es} · [Clic Der.] Escanear`,
+        },
+        accentColor: '#34d399',
+      };
+    }
+    return {
+      status: 'wrong_tool',
+      badge: {
+        en: `Switch to ${reqTool.name.en} [${reqTool.keyHint}]`,
+        es: `Cambia a ${reqTool.name.es} [${reqTool.keyHint}]`,
+      },
+      detail: {
+        en:
+          entity.visualKind === 'atp_node'
+            ? `Press [${reqTool.keyHint}] to spin ATP Synthase (+28 ATP)`
+            : `Press [${reqTool.keyHint}] to degrade misfolded protein`,
+        es:
+          entity.visualKind === 'atp_node'
+            ? `Pulsa [${reqTool.keyHint}] para activar la ATP Sintasa (+28 ATP)`
+            : `Pulsa [${reqTool.keyHint}] para degradar la proteína mal plegada`,
+      },
+      accentColor: '#fbbf24',
+    };
+  }
+
+  if (entity.completed) {
+    return {
+      status: 'completed',
+      badge: { en: 'Stage Completed', es: 'Etapa Completada' },
+      detail: {
+        en: activeTargetName
+          ? `Next: Follow the golden beacon to ${activeTargetName.en}`
+          : 'Follow the golden beacon to the next pathway stage.',
+        es: activeTargetName
+          ? `Siguiente: Sigue el faro dorado hacia ${activeTargetName.es}`
+          : 'Sigue el faro dorado a la siguiente etapa.',
+      },
+      accentColor: '#34d399',
+    };
+  }
+
+  if (entity.stageIndex > currentStageIndex) {
+    return {
+      status: 'locked',
+      badge: {
+        en: `Locked · Complete Stage ${currentStageIndex + 1} First`,
+        es: `Bloqueado · Completa la Etapa ${currentStageIndex + 1} Primero`,
+      },
+      detail: {
+        en: activeTargetName
+          ? `Upstream step required: ${activeTargetName.en} (press [R] to face it)`
+          : 'Complete the earlier biological step in the pathway first.',
+        es: activeTargetName
+          ? `Paso previo requerido: ${activeTargetName.es} (pulsa [R] para verlo)`
+          : 'Completa primero el paso biológico anterior.',
+      },
+      accentColor: '#f87171',
+    };
+  }
+
+  if (cellular.atp < entity.atpCost) {
+    return {
+      status: 'low_atp',
+      badge: {
+        en: `Needs ${entity.atpCost} ATP (Have ${Math.round(cellular.atp)})`,
+        es: `Requiere ${entity.atpCost} ATP (Tienes ${Math.round(cellular.atp)})`,
+      },
+      detail: {
+        en: 'Use Catalyze [3] on a golden ATP Synthase station to recharge.',
+        es: 'Usa Catalizar [3] en una estación dorada de ATP Sintasa para recargar.',
+      },
+      accentColor: '#f87171',
+    };
+  }
+
+  if (selectedTool !== entity.requiredTool) {
+    return {
+      status: 'wrong_tool',
+      badge: {
+        en: `Requires ${reqTool.name.en} [${reqTool.keyHint}]`,
+        es: `Requiere ${reqTool.name.es} [${reqTool.keyHint}]`,
+      },
+      detail: {
+        en: `Press [${reqTool.keyHint}] to switch tools, then [E] or Click · [RMB] Scan`,
+        es: `Pulsa [${reqTool.keyHint}] para cambiar herramienta, luego [E] o Clic · [Clic Der.] Escanear`,
+      },
+      accentColor: '#fbbf24',
+    };
+  }
+
+  return {
+    status: 'ready',
+    badge: {
+      en: `Ready · ${reqTool.name.en} (${entity.atpCost} ATP)`,
+      es: `Listo · ${reqTool.name.es} (${entity.atpCost} ATP)`,
+    },
+    detail: {
+      en: '[E / Click] Execute Molecular Action · [RMB] Deep Scan',
+      es: '[E / Clic] Ejecutar Acción Molecular · [Clic Der.] Escaneo Profundo',
+    },
+    accentColor: '#34d399',
+  };
+}
+
+export function formatDistanceLabel(distance: number, lang: Language): string {
+  const rounded = Math.max(1, Math.round(distance));
+  return lang === 'es' ? `${rounded} m` : `${rounded}m`;
+}

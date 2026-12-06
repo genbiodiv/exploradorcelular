@@ -89,7 +89,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#f5b942',
     hexColor: 0xd97724,
     missionIds: ['energy-crisis'],
-    atlasMolecules: ['atp_synthase'],
+    atlasMolecules: ['etc_complexes', 'atp_synthase'],
   },
   {
     id: 'lysosomes',
@@ -104,7 +104,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#e85d75',
     hexColor: 0xb9384f,
     missionIds: ['take-out-the-garbage'],
-    atlasMolecules: ['proteasome_26s'],
+    atlasMolecules: ['vatpase_lysosome', 'autophagosome'],
   },
   {
     id: 'proteasomes',
@@ -119,7 +119,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#f97316',
     hexColor: 0xe07a5f,
     missionIds: ['take-out-the-garbage'],
-    atlasMolecules: ['proteasome_26s'],
+    atlasMolecules: ['ubiquitin_ligase', 'proteasome_26s'],
   },
   {
     id: 'endosomes',
@@ -275,24 +275,32 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   {
     id: 'take-out-the-garbage',
     title: { en: 'Take Out the Garbage', es: 'Sacar la Basura' },
-    concepts: { en: 'Ubiquitination, proteasomes and autophagy', es: 'Ubiquitinación, proteasomas y autofagia' },
+    concepts: {
+      en: '7-stage proteostasis campaign: ERAD Triage → K48 Ubiquitin → 26S Proteasome → PINK1/Parkin Mitophagy → Autophagosome → V-ATPase → Autolysosome',
+      es: 'Campaña de proteostasis de 7 etapas: ERAD → Ubiquitina K48 → Proteasoma 26S → Mitofagia PINK1/Parkin → Autofagosoma → V-ATPasa → Autolisosoma',
+    },
     summary: {
-      en: 'Tag toxic oligomers with K48 polyubiquitin for 26S proteasomes and engulf damaged mitochondria via autophagosomes.',
-      es: 'Etiqueta oligómeros tóxicos con poliubiquitina K48 para el proteasoma 26S y recicla orgánulos por autofagia.',
+      en: 'Clear overwhelming ER stress by tagging misfolded proteins with K48 polyubiquitin for the 26S proteasome and recycling a ROS-leaking mitochondrion through an acidified autolysosome.',
+      es: 'Elimina el estrés del RE etiquetando proteínas mal plegadas con poliubiquitina K48 para el proteasoma 26S y reciclando una mitocondria dañada en un autolisosoma ácido.',
     },
     organelleId: 'lysosomes',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 7,
   },
   {
     id: 'energy-crisis',
     title: { en: 'Energy Crisis', es: 'Crisis Energética' },
-    concepts: { en: 'Metabolism, mitochondria and ATP', es: 'Metabolismo, mitocondrias y ATP' },
+    concepts: {
+      en: '7-stage bioenergetics campaign: Pyruvate Import → TCA Cycle → ETC Complexes I, III & IV → Proton-Motive Force → F₀F₁ ATP Synthase → ANT Export',
+      es: 'Campaña bioenergética de 7 etapas: Piruvato → Ciclo de Krebs → Complejos I, III y IV → Fuerza Protón-Motriz → ATP Sintasa F₀F₁ → Exportación ANT',
+    },
     summary: {
-      en: 'Restore proton-motive force across the inner mitochondrial membrane to rescue collapsing cellular ATP.',
-      es: 'Restaura la fuerza protón-motriz en la membrana mitocondrial interna para rescatar el ATP celular.',
+      en: 'Cellular ATP has collapsed! Step inside the mitochondrial cristae to restart pyruvate import, drive NADH electron transport onto O₂, spin F₀F₁ ATP synthase, and export fresh ATP.',
+      es: '¡El ATP celular ha colapsado! Entra en las crestas mitocondriales para reiniciar la entrada de piruvato, la cadena respiratoria hacia el O₂, la ATP sintasa F₀F₁ y la exportación por ANT.',
     },
     organelleId: 'mitochondria',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 7,
   },
   {
     id: 'the-broken-membrane',

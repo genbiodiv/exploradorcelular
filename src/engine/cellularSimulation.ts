@@ -63,6 +63,8 @@ export function applyMolecularActionEffect(
     atpCost: number;
     resourceCost: number;
     foldingLoadDelta: number;
+    atpReward?: number;
+    resourceReward?: number;
     proteinDelta?: number;
     signalingDelta?: number;
     stressDelta?: number;
@@ -70,11 +72,11 @@ export function applyMolecularActionEffect(
   }
 ): CellularDynamicsState {
   const nextFolding = clampMetric(state.foldingCapacity - opts.foldingLoadDelta);
-  const overloadStress = nextFolding < 30 ? 8 : 0;
+  const overloadStress = opts.foldingLoadDelta > 0 && nextFolding < 30 ? 8 : 0;
 
   return {
-    atp: clampMetric(state.atp - opts.atpCost),
-    resources: clampMetric(state.resources - opts.resourceCost),
+    atp: clampMetric(state.atp - opts.atpCost + (opts.atpReward ?? 0)),
+    resources: clampMetric(state.resources - opts.resourceCost + (opts.resourceReward ?? 0)),
     proteinAbundance: clampMetric(state.proteinAbundance + (opts.proteinDelta ?? 0)),
     foldingCapacity: nextFolding,
     membraneIntegrity: clampMetric(state.membraneIntegrity + (opts.membraneDelta ?? 0)),

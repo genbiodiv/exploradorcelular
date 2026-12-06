@@ -81,6 +81,32 @@ export const GENE_TO_SIGNAL_ZONES: CorridorZone[] = [
   { minX: -22, maxX: -8, minZ: -89, maxZ: -69 },
 ];
 
+/**
+ * Connected bioenergetic chambers for "Energy Crisis" (Mitochondrial Cristae Labyrinth).
+ * Outer Membrane MPC -> Matrix TCA Hub -> Inner Membrane ETC Complexes I / III / IV -> ATP Synthase & ANT Export Bridge.
+ */
+export const ENERGY_CRISIS_ZONES: CorridorZone[] = [
+  // Outer Membrane Pyruvate Entry & Matrix TCA Hub
+  { minX: -11, maxX: 11, minZ: -20, maxZ: 14 },
+  // Inner Membrane Cristae Ridge (Complexes I, III, IV)
+  { minX: -12, maxX: 12, minZ: -44, maxZ: -18 },
+  // Chemiosmotic Rotary Chamber (ATP Synthase & ANT Export)
+  { minX: -11, maxX: 11, minZ: -64, maxZ: -42 },
+];
+
+/**
+ * Connected proteostasis & autophagy chambers for "Take Out the Garbage".
+ * ER Quality Control & E3 Ubiquitin Vault -> 26S Proteasome Shredder -> Mitophagy & Autolysosome Recycling Chamber.
+ */
+export const GARBAGE_CLEANUP_ZONES: CorridorZone[] = [
+  // ERAD Triage & Ubiquitin E3 Ligase Corridor
+  { minX: -11, maxX: 11, minZ: -20, maxZ: 14 },
+  // 26S Proteasome Barrel & Damaged Mitochondrion Sensing Bay
+  { minX: -12, maxX: 12, minZ: -44, maxZ: -18 },
+  // Autophagosome Closure, V-ATPase Acidification & Autolysosome Vault
+  { minX: -12, maxX: 12, minZ: -66, maxZ: -42 },
+];
+
 export function isInsideZones(x: number, z: number, zones: CorridorZone[]): boolean {
   for (const zone of zones) {
     if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) {

@@ -32,6 +32,7 @@ export const DEFAULT_SAVE: SaveData = {
   completedMissions: [],
   discoveredAtlasIds: ['chromatin_dna', 'nuclear_pore'],
   geneToSignalCheckpoint: 0,
+  missionCheckpoints: {},
   totalInteractions: 0,
   validInteractions: 0,
   lastPlayedAt: 0,
@@ -59,8 +60,16 @@ export function saveSettings(settings: GameSettings): void {
 export function loadSaveData(): SaveData {
   try {
     const raw = window.localStorage.getItem(SAVE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE };
+    if (!raw) return { ...DEFAULT_SAVE, missionCheckpoints: {} };
     const parsed = JSON.parse(raw) as Partial<SaveData>;
+    const legacyG2s = typeof parsed.geneToSignalCheckpoint === 'number' ? parsed.geneToSignalCheckpoint : 0;
+    const rawMap =
+      parsed.missionCheckpoints && typeof parsed.missionCheckpoints === 'object'
+        ? { ...parsed.missionCheckpoints }
+        : {};
+    if (legacyG2s > 0 && !rawMap['from-gene-to-signal']) {
+      rawMap['from-gene-to-signal'] = legacyG2s;
+    }
     return {
       ...DEFAULT_SAVE,
       ...parsed,
@@ -70,9 +79,10 @@ export function loadSaveData(): SaveData {
       discoveredAtlasIds: Array.isArray(parsed.discoveredAtlasIds)
         ? parsed.discoveredAtlasIds
         : DEFAULT_SAVE.discoveredAtlasIds,
+      missionCheckpoints: rawMap,
     };
   } catch {
-    return { ...DEFAULT_SAVE };
+    return { ...DEFAULT_SAVE, missionCheckpoints: {} };
   }
 }
 

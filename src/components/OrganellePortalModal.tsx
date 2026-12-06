@@ -8,7 +8,7 @@ interface OrganellePortalModalProps {
   organelleId: OrganelleId | null;
   lang: Language;
   completedMissions: string[];
-  geneToSignalCheckpoint: number;
+  missionCheckpoints: Record<string, number>;
   onStartMission: (missionId: string, fromCheckpoint: boolean) => void;
   onClose: () => void;
 }
@@ -17,7 +17,7 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
   organelleId,
   lang,
   completedMissions,
-  geneToSignalCheckpoint,
+  missionCheckpoints,
   onStartMission,
   onClose,
 }) => {
@@ -62,10 +62,9 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
             {missions.map((mission) => {
               const isPlayable = mission.status === 'playable';
               const isCompleted = completedMissions.includes(mission.id);
-              const hasCheckpoint =
-                mission.id === 'from-gene-to-signal' &&
-                geneToSignalCheckpoint > 0 &&
-                !isCompleted;
+              const totalStages = mission.stageCount ?? 7;
+              const savedCheckpoint = missionCheckpoints[mission.id] ?? 0;
+              const hasCheckpoint = isPlayable && savedCheckpoint > 0 && !isCompleted;
 
               return (
                 <div
@@ -89,7 +88,7 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
                           </span>
                         ) : (
                           <span className="text-[#fbbf24]">
-                            {t(UI_STRINGS.playable, lang)} · 13 {t(UI_STRINGS.stage, lang)}s
+                            {t(UI_STRINGS.playable, lang)} · {totalStages} {t(UI_STRINGS.stage, lang)}s
                           </span>
                         )
                       ) : (
@@ -118,7 +117,7 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
                         >
                           <Play className="w-3.5 h-3.5" />
                           <span>
-                            {t(UI_STRINGS.resumeCheckpoint, lang)} ({geneToSignalCheckpoint + 1}/13)
+                            {t(UI_STRINGS.resumeCheckpoint, lang)} ({savedCheckpoint + 1}/{totalStages})
                           </span>
                         </button>
                       )}

@@ -13,9 +13,9 @@ import type {
 import { MOLECULAR_TOOLS, UI_STRINGS, t } from './i18n/translations';
 import { ORGANELLES } from './data/organelles';
 import {
-  createGeneToSignalEntities,
-  GENE_TO_SIGNAL_STAGES,
-} from './data/missionGeneToSignal';
+  getMissionBlueprint,
+  isPlayableMissionId,
+} from './data/missionRegistry';
 import {
   createInitialCellularState,
   tickCellularDynamics,
@@ -84,15 +84,20 @@ export default function App() {
   const [scannedTarget, setScannedTarget] = useState<InspectedTarget | null>(null);
   const [feedback, setFeedback] = useState<InteractionFeedback | null>(null);
   const [transitionBanner, setTransitionBanner] = useState<string | null>(null);
+  const [activeMissionId, setActiveMissionId] = useState<string>('from-gene-to-signal');
   const [missionStageIndex, setMissionStageIndex] = useState<number>(0);
+  const [missionEntities, setMissionEntities] = useState(() =>
+    getMissionBlueprint('from-gene-to-signal').createEntities()
+  );
   const [completionSnapshot, setCompletionSnapshot] = useState({
+    missionId: 'from-gene-to-signal',
     validAttempts: 13,
     totalAttempts: 13,
     discoveredCount: initialSave.discoveredAtlasIds.length,
   });
 
   const [cellular, setCellular] = useState<CellularDynamicsState>(() =>
-    createInitialCellularState(initialSave.completedMissions.includes('from-gene-to-signal'))
+    createInitialCellularState(initialSave.completedMissions.length > 0)
   );
 
   const [hudSnap, setHudSnap] = useState<RendererHudSnapshot>({
@@ -140,12 +145,13 @@ export default function App() {
   const feedbackTimerRef = useRef<number>(0);
   const cellularSyncAccumRef = useRef<number>(0);
 
+  const defaultBp = getMissionBlueprint('from-gene-to-signal');
   const missionRuntimeRef = useRef<MissionRuntimeState>(
     createMissionRuntime(
-      'from-gene-to-signal',
-      createGeneToSignalEntities(),
-      GENE_TO_SIGNAL_STAGES.length,
-      createInitialCellularState(initialSave.completedMissions.includes('from-gene-to-signal')),
+      defaultBp.id,
+      defaultBp.createEntities(),
+      defaultBp.stages.length,
+      defaultBp.createInitialCellular(initialSave.completedMissions.includes(defaultBp.id)),
       0
     )
   );
@@ -235,6 +241,12 @@ export default function App() {
         if (org) unlockAtlasMolecules(org.atlasMolecules);
       } else if (target.kind === 'molecule' && target.entityRef) {
         unlockAtlasMolecules([target.entityRef.atlasId]);
+        rendererRef.current?.spawnInteractionBurst(
+          target.entityRef.position,
+          true,
+          'scanner',
+          target.entityRef.id
+        );
       }
     },
     [unlockAtlasMolecules]
@@ -279,11 +291,17 @@ export default function App() {
       missionRuntimeRef.current = result.nextState;
       setCellular(result.nextState.cellular);
       setMissionStageIndex(result.nextState.currentStageIndex);
+      setMissionEntities(result.nextState.entities);
       showTransientFeedback(result.feedback);
 
       if (target.entityRef) {
         unlockAtlasMolecules([target.entityRef.atlasId]);
-        rendererRef.current?.spawnInteractionBurst(target.entityRef.position, result.feedback.ok);
+        rendererRef.current?.spawnInteractionBurst(
+          target.entityRef.position,
+          result.feedback.ok,
+          activeTool,
+          target.entityRef.id
+        );
       }
 
       if (result.feedback.ok) {
@@ -293,18 +311,26 @@ export default function App() {
           result.nextState.currentStageIndex
         );
 
-        // Persist checkpoint & mastery stats
+        // Persist per-mission checkpoint & mastery stats
+        const curMissionId = result.nextState.missionId;
         setSaveData((prev) => {
-          const nextCheckpoint = Math.max(
-            prev.geneToSignalCheckpoint,
-            result.nextState.currentStageIndex
-          );
+          const prevCp = prev.missionCheckpoints?.[curMissionId] ?? 0;
+          const nextMissionCp = Math.max(prevCp, result.nextState.currentStageIndex);
+          const nextCheckpoints = {
+            ...(prev.missionCheckpoints ?? {}),
+            [curMissionId]: nextMissionCp,
+          };
+          const nextG2sCp =
+            curMissionId === 'from-gene-to-signal'
+              ? Math.max(prev.geneToSignalCheckpoint, nextMissionCp)
+              : prev.geneToSignalCheckpoint;
           const nextCompleted = result.feedback.missionCompleted
-            ? Array.from(new Set([...prev.completedMissions, 'from-gene-to-signal']))
+            ? Array.from(new Set([...prev.completedMissions, curMissionId]))
             : prev.completedMissions;
           const nextSave: SaveData = {
             ...prev,
-            geneToSignalCheckpoint: nextCheckpoint,
+            geneToSignalCheckpoint: nextG2sCp,
+            missionCheckpoints: nextCheckpoints,
             completedMissions: nextCompleted,
             totalInteractions: prev.totalInteractions + 1,
             validInteractions: prev.validInteractions + 1,
@@ -316,12 +342,16 @@ export default function App() {
         // Mission victory!
         if (result.feedback.missionCompleted) {
           bioAudio.playMissionComplete();
+          const nextCompletedList = Array.from(
+            new Set([...saveRef.current.completedMissions, curMissionId])
+          );
           setCompletionSnapshot({
+            missionId: curMissionId,
             validAttempts: result.nextState.validAttempts,
             totalAttempts: result.nextState.totalAttempts,
-            discoveredCount: Math.max(saveRef.current.discoveredAtlasIds.length, 13),
+            discoveredCount: saveRef.current.discoveredAtlasIds.length,
           });
-          rendererRef.current?.setMissionCompletedInLobby(true);
+          rendererRef.current?.setCompletedMissions(nextCompletedList);
           window.setTimeout(() => {
             setScreenState('gameover');
             setActiveOverlay('none');
@@ -350,7 +380,7 @@ export default function App() {
     const renderer = new CellWorldRenderer(
       mount,
       settingsRef.current,
-      saveRef.current.completedMissions.includes('from-gene-to-signal'),
+      saveRef.current.completedMissions,
       {
         onHudUpdate: (snap) => {
           nearbyPortalRef.current = snap.nearbyPortalOrganelle;
@@ -499,38 +529,46 @@ export default function App() {
     rendererRef.current?.setScreenState('playing');
   }, []);
 
-  // Enter "From Gene to Signal" Molecular Labyrinth with magnification transition
+  // Enter any playable Molecular Labyrinth mission with magnification transition
   const handleStartMission = useCallback(
     (missionId: string, fromCheckpoint: boolean) => {
-      if (missionId !== 'from-gene-to-signal') return;
+      if (!isPlayableMissionId(missionId)) return;
+      const blueprint = getMissionBlueprint(missionId);
+      const savedCp =
+        saveRef.current.missionCheckpoints?.[missionId] ??
+        (missionId === 'from-gene-to-signal' ? saveRef.current.geneToSignalCheckpoint : 0);
       const startIdx = fromCheckpoint
-        ? Math.min(saveRef.current.geneToSignalCheckpoint, GENE_TO_SIGNAL_STAGES.length - 1)
+        ? Math.min(savedCp, blueprint.stages.length - 1)
         : 0;
-      const stageDef = GENE_TO_SIGNAL_STAGES[startIdx];
+      const stageDef = blueprint.stages[startIdx];
 
       setActiveOverlay('none');
       setScannedTarget(null);
       setFeedback(null);
+      setActiveMissionId(missionId);
       bioAudio.playMagnifyWarp(true);
-      setTransitionBanner(t(UI_STRINGS.magnifyEnter, settingsRef.current.language));
+      setTransitionBanner(
+        `${t(blueprint.title, settingsRef.current.language)} · ${t(UI_STRINGS.magnifyEnter, settingsRef.current.language)}`
+      );
 
-      const freshCellular = createInitialCellularState(false);
+      const freshCellular = blueprint.createInitialCellular(false);
       const runtime = createMissionRuntime(
         missionId,
-        createGeneToSignalEntities(),
-        GENE_TO_SIGNAL_STAGES.length,
+        blueprint.createEntities(),
+        blueprint.stages.length,
         freshCellular,
         startIdx
       );
       missionRuntimeRef.current = runtime;
       setCellular(freshCellular);
       setMissionStageIndex(startIdx);
+      setMissionEntities(runtime.entities);
       setSelectedTool(
         runtime.entities.find((e) => e.id === stageDef.targetEntityId)?.requiredTool ?? 'catalyst'
       );
 
       window.setTimeout(() => {
-        rendererRef.current?.loadMolecularLabyrinth(runtime.entities, startIdx);
+        rendererRef.current?.loadMolecularLabyrinth(blueprint, runtime.entities, startIdx);
         rendererRef.current?.setWorldMode(
           'mission',
           stageDef.checkpointPosition,
@@ -554,12 +592,12 @@ export default function App() {
     bioAudio.playMagnifyWarp(false);
     setTransitionBanner(t(UI_STRINGS.magnifyExit, settingsRef.current.language));
 
-    const completed = saveRef.current.completedMissions.includes('from-gene-to-signal');
-    const lobbyCell = createInitialCellularState(completed);
+    const anyCompleted = saveRef.current.completedMissions.length > 0;
+    const lobbyCell = createInitialCellularState(anyCompleted);
     setCellular(lobbyCell);
 
     window.setTimeout(() => {
-      rendererRef.current?.setMissionCompletedInLobby(completed);
+      rendererRef.current?.setCompletedMissions(saveRef.current.completedMissions);
       rendererRef.current?.setWorldMode('lobby', { x: 0, y: 3.1, z: 13.5 }, 0);
       setWorldMode('lobby');
       setScreenState('playing');
@@ -570,7 +608,8 @@ export default function App() {
   }, []);
 
   const handleJumpToCheckpoint = useCallback(() => {
-    const stageDef = GENE_TO_SIGNAL_STAGES[missionRuntimeRef.current.currentStageIndex];
+    const bp = getMissionBlueprint(missionRuntimeRef.current.missionId);
+    const stageDef = bp.stages[missionRuntimeRef.current.currentStageIndex];
     if (stageDef) {
       rendererRef.current?.teleportToLabyrinthPosition(
         stageDef.checkpointPosition,
@@ -653,7 +692,11 @@ export default function App() {
   }, [handleStartGame, scannedTarget]);
 
   const lang = settings.language;
-  const missionDone = saveData.completedMissions.includes('from-gene-to-signal');
+  const activeBlueprint = getMissionBlueprint(activeMissionId);
+  const anyMissionDone = saveData.completedMissions.length > 0;
+  const hasAnyCheckpoint =
+    saveData.geneToSignalCheckpoint > 0 ||
+    Object.values(saveData.missionCheckpoints ?? {}).some((cp) => cp > 0);
   const showMobileControls =
     screenState === 'playing' &&
     activeOverlay === 'none' &&
@@ -668,7 +711,7 @@ export default function App() {
       {screenState === 'title' && activeOverlay === 'none' && (
         <TitleScreen
           lang={lang}
-          hasProgress={saveData.geneToSignalCheckpoint > 0 || missionDone}
+          hasProgress={hasAnyCheckpoint || anyMissionDone}
           completedCount={saveData.completedMissions.length}
           onStart={handleStartGame}
           onOpenSettings={() => setActiveOverlay('settings')}
@@ -694,8 +737,12 @@ export default function App() {
           fps={hudSnap.fps}
           effectiveScale={hudSnap.effectiveScale}
           pointerLocked={hudSnap.pointerLocked}
+          missionTitle={activeBlueprint.title}
+          missionStages={activeBlueprint.stages}
           missionStageIndex={missionStageIndex}
-          missionCompleted={missionDone}
+          missionEntities={missionEntities}
+          missionCompleted={anyMissionDone}
+          waypointOrganelleId={waypointOrganelleId}
           feedback={feedback}
           transitionBanner={transitionBanner}
           onSelectTool={setSelectedTool}
@@ -762,7 +809,7 @@ export default function App() {
         organelleId={activeOverlay === 'portal' ? portalOrganelleId : null}
         lang={lang}
         completedMissions={saveData.completedMissions}
-        geneToSignalCheckpoint={saveData.geneToSignalCheckpoint}
+        missionCheckpoints={saveData.missionCheckpoints ?? {}}
         onStartMission={handleStartMission}
         onClose={() => setActiveOverlay('none')}
       />
@@ -771,7 +818,10 @@ export default function App() {
       <JournalModal
         open={activeOverlay === 'journal'}
         lang={lang}
+        activeMissionId={activeMissionId}
+        worldMode={worldMode}
         currentStageIndex={missionStageIndex}
+        missionCheckpoints={saveData.missionCheckpoints ?? {}}
         completedMissions={saveData.completedMissions}
         onClose={() => setActiveOverlay('none')}
       />
@@ -817,7 +867,7 @@ export default function App() {
         onResume={() => setScreenState('playing')}
         onOpenSettings={() => setActiveOverlay('settings')}
         onOpenCalibration={() => setActiveOverlay('calibration')}
-        onRestartMission={() => handleStartMission('from-gene-to-signal', false)}
+        onRestartMission={() => handleStartMission(activeMissionId, false)}
         onReturnToLobby={handleReturnToLobby}
         onReturnToTitle={() => {
           setActiveOverlay('none');
@@ -831,11 +881,12 @@ export default function App() {
       <MissionCompleteModal
         open={screenState === 'gameover'}
         lang={lang}
+        missionId={completionSnapshot.missionId}
         validAttempts={completionSnapshot.validAttempts}
         totalAttempts={completionSnapshot.totalAttempts}
         discoveredCount={completionSnapshot.discoveredCount}
         onReturnToLobby={handleReturnToLobby}
-        onReplay={() => handleStartMission('from-gene-to-signal', false)}
+        onReplay={() => handleStartMission(completionSnapshot.missionId, false)}
       />
     </div>
   );

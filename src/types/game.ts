@@ -67,6 +67,11 @@ export interface MissionCatalogItem {
   stageCount?: number;
 }
 
+export type MissionBiome =
+  | 'gene_to_signal'
+  | 'mitochondria_cristae'
+  | 'proteostasis_vault';
+
 export type MoleculeActivationState =
   | 'condensed'
   | 'accessible'
@@ -84,7 +89,16 @@ export type MoleculeActivationState =
   | 'inserted'
   | 'ligand_bound'
   | 'phosphorylated'
-  | 'transcribed';
+  | 'transcribed'
+  | 'imported'
+  | 'oxidized'
+  | 'pumping'
+  | 'reduced'
+  | 'ubiquitinated'
+  | 'degraded'
+  | 'engulfed'
+  | 'acidified'
+  | 'recycled';
 
 export type TargetingSignal =
   | 'none'
@@ -93,7 +107,20 @@ export type TargetingSignal =
   | 'ER_Signal_Peptide'
   | 'COPII_Export'
   | 'Plasma_Membrane_Sorting'
-  | 'Nuclear_Translocation';
+  | 'Nuclear_Translocation'
+  // Expansion 1: Energy Crisis (Mitochondrial Bioenergetics)
+  | 'Matrix_Pyruvate'
+  | 'NADH_Electrons'
+  | 'Ubiquinol_QH2'
+  | 'Reduced_CytC'
+  | 'Proton_Motive_Force'
+  | 'Matrix_ATP_Pool'
+  // Expansion 2: Take Out the Garbage (Proteostasis & Autophagy)
+  | 'ERAD_Marked'
+  | 'K48_PolyUbiquitin'
+  | 'Mitophagy_Tagged'
+  | 'Autophagosome_Sealed'
+  | 'Lysosome_Acidified';
 
 export type MolecularVisualKind =
   | 'chromatin_gene'
@@ -110,7 +137,21 @@ export type MolecularVisualKind =
   | 'kinase_cascade'
   | 'target_promoter'
   | 'atp_node'
-  | 'misfolded_protein';
+  | 'misfolded_protein'
+  // Expansion 1: Energy Crisis
+  | 'pyruvate_carrier'
+  | 'tca_hub'
+  | 'etc_complex_i'
+  | 'etc_complex_iii'
+  | 'etc_complex_iv'
+  | 'ant_transporter'
+  // Expansion 2: Take Out the Garbage
+  | 'ubiquitin_ligase'
+  | 'proteasome_barrel'
+  | 'damaged_mito_sensor'
+  | 'autophagosome_cup'
+  | 'vatpase_pump'
+  | 'autolysosome_fusion';
 
 export interface MoleculeEntity {
   id: string;
@@ -127,9 +168,16 @@ export interface MoleculeEntity {
   requiredTool: MolecularToolId;
   requiredState?: MoleculeActivationState;
   requiredSignal?: TargetingSignal;
+  requiredSignals?: TargetingSignal[];
   atpCost: number;
   resourceCost: number;
   foldingLoadDelta: number;
+  atpReward?: number;
+  resourceReward?: number;
+  stressDelta?: number;
+  proteinDelta?: number;
+  signalingDelta?: number;
+  membraneDelta?: number;
   nextState: MoleculeActivationState;
   grantsSignal?: TargetingSignal;
   wrongToolHint: LocalizedText;
@@ -211,6 +259,7 @@ export interface SaveData {
   completedMissions: string[];
   discoveredAtlasIds: string[];
   geneToSignalCheckpoint: number; // highest reached stage index (0-12)
+  missionCheckpoints: Record<string, number>; // missionId -> highest reached stage index
   totalInteractions: number;
   validInteractions: number;
   lastPlayedAt: number;

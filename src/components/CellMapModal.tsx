@@ -195,6 +195,40 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
                 </g>
               )}
             </svg>
+
+            {/* Accessible Organelle Quick-Selector */}
+            <div className="w-full mt-3 pt-3 border-t border-[#5cd6c8]/14 flex flex-wrap gap-1.5 justify-center">
+              {ORGANELLES.map((org) => {
+                const active = org.id === selectedId;
+                const hasPlayable = MISSION_CATALOG.some(
+                  (m) => org.missionIds.includes(m.id) && m.status === 'playable'
+                );
+                return (
+                  <button
+                    key={org.id}
+                    type="button"
+                    onClick={() => setSelectedId(org.id)}
+                    className={`px-2 py-1 rounded text-[11px] inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                      active
+                        ? 'bg-[#12384a] border-[#5cd6c8]/60 text-white font-semibold'
+                        : 'bg-[#091c28] border-[#5cd6c8]/14 text-[#9ec4ce] hover:text-white hover:border-[#5cd6c8]/35'
+                    }`}
+                  >
+                    <span
+                      className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: org.accentColor }}
+                    />
+                    <span>{t(org.name, lang).split(' ')[0]}</span>
+                    {hasPlayable && (
+                      <span
+                        className="inline-block w-1.5 h-1.5 rounded-full bg-[#fbbf24]"
+                        title={t(UI_STRINGS.playable, lang)}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Right Organelle Details & Guidance Controls */}
