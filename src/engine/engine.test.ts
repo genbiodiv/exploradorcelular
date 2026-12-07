@@ -44,6 +44,18 @@ import {
   evaluateReticleCue,
 } from './guidance';
 import { computeCameraPose, resolveAvatarRigVisibility } from './cameraRig';
+import {
+  computeSwimVelocityTarget,
+  getLabyrinthFloorHeight,
+  getLobbyFloorHeight,
+} from './topology';
+import { computeVictoryCelebrationFrame } from './victoryCinematics';
+import {
+  MISSION_REWARDS,
+  getAllConcepts,
+  getAllRelics,
+  getMissionReward,
+} from '../data/rewardsTrove';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -557,5 +569,120 @@ test('all 10 newly implemented missions enforce biological signal prerequisites 
     assert.equal(runtime.validAttempts, bp.stages.length);
   }
 });
+
+test('sculpted 3D lobby and labyrinth topography vary non-trivially instead of flat discs', () => {
+  const lobbyHeights = [
+    getLobbyFloorHeight(0, -10), // nuclear canyon
+    getLobbyFloorHeight(0, 15),  // front entry basin
+    getLobbyFloorHeight(22, 10), // mid-cytosol undulation
+    getLobbyFloorHeight(38, 0),  // raised outer cortical rim
+  ];
+  const minLobby = Math.min(...lobbyHeights);
+  const maxLobby = Math.max(...lobbyHeights);
+  assert.ok(
+    maxLobby - minLobby >= 2.2,
+    `Expected sculpted lobby elevation relief >= 2.2, got ${(maxLobby - minLobby).toFixed(2)}`
+  );
+  // Outer rim should curve upward relative to the recessed central nuclear canyon
+  assert.ok(lobbyHeights[3] > lobbyHeights[0] + 1.5);
+
+  const labCenter = getLabyrinthFloorHeight(0, -18, 'gene_to_signal');
+  const labEdge = getLabyrinthFloorHeight(8.5, -18, 'gene_to_signal');
+  const labDownstream = getLabyrinthFloorHeight(0, -30, 'gene_to_signal');
+  assert.ok(
+    Math.abs(labEdge - labCenter) > 0.35 || Math.abs(labDownstream - labCenter) > 0.15,
+    'Expected sculpted labyrinth floor undulation and side-wall banking'
+  );
+});
+
+test('3D cytosolic swimming follows look pitch, vertical rise/dive inputs, and sculpted terrain clearance', () => {
+  // Swimming forward while looking upward rises smoothly in 3D
+  const swimUp = computeSwimVelocityTarget(0, 0.55, 1, 0, 0, 10, 6);
+  assert.ok(swimUp.y > 3.5, `Expected upward vertical velocity when pitched up, got ${swimUp.y}`);
+  assert.ok(swimUp.z < -5, 'Expected forward -Z swim velocity at yaw 0');
+
+  // Explicit Space ascend and Shift/C dive vertical thrust
+  const ascendOnly = computeSwimVelocityTarget(0, 0, 0, 0, 1, 10, 6.5);
+  assert.equal(ascendOnly.y, 6.5);
+  const diveOnly = computeSwimVelocityTarget(0, 0, 0, 0, -1, 10, 6.5);
+  assert.equal(diveOnly.y, -6.5);
+
+  // Sculpted lobby collision enforces terrain floor clearance and allows elevated swimming
+  const rimFloor = getLobbyFloorHeight(36, 0);
+  const grounded = resolveLobbyCollision({ x: 36, y: -5, z: 0 }, 1.1, 46, []);
+  assert.ok(
+    grounded.y >= rimFloor + 1.24,
+    `Expected swimmer clamped above sculpted floor (${rimFloor + 1.25}), got ${grounded.y}`
+  );
+  const highSwim = resolveLobbyCollision({ x: 0, y: 15, z: 10 }, 1.1, 46, []);
+  assert.equal(highSwim.y, 15, 'Swimmer should freely hover at mid-high cytosolic elevations');
+
+  // Sculpted labyrinth collision enforces dynamic floor clearance
+  const labFloor = getLabyrinthFloorHeight(0, -12, 'mitochondria_cristae');
+  const labClamped = resolveLabyrinthCollision(
+    { x: 0, y: 2, z: -12 },
+    { x: 0, y: -4, z: -12 },
+    ENERGY_CRISIS_ZONES,
+    1.25,
+    6.4,
+    'mitochondria_cristae'
+  );
+  assert.ok(labClamped.y >= labFloor + 1.24);
+});
+
+test('victory celebration choreographer runs Act 1 3D pathway recap then Act 2 full 360-degree Mario 64 hero orbit with relic reveal', () => {
+  const bp = PLAYABLE_MISSIONS['the-silent-gene'];
+  const entities = bp.createEntities();
+  const heroAnchor = { x: 0, y: 2.2, z: -50 };
+
+  // Act 1: touches every stage sequentially with relic still hidden
+  const early = computeVictoryCelebrationFrame(0.05, bp.stages, entities, heroAnchor, 0);
+  assert.equal(early.phase, 'recap');
+  assert.equal(early.activeRecapStageIndex, 0);
+  assert.equal(early.relicVisible, false);
+
+  const midRecap = computeVictoryCelebrationFrame(0.55, bp.stages, entities, heroAnchor, 0);
+  assert.equal(midRecap.phase, 'recap');
+  assert.ok(midRecap.activeRecapStageIndex >= bp.stages.length - 2);
+  assert.equal(midRecap.relicVisible, false);
+
+  // Act 2: Super Mario 64 full 360° orbit around heroAnchor + relic materialization
+  const orbitAngles: number[] = [];
+  for (const p of [0.64, 0.73, 0.82, 0.91, 0.99]) {
+    const f = computeVictoryCelebrationFrame(p, bp.stages, entities, heroAnchor, 0);
+    assert.equal(f.phase, 'orbit');
+    assert.equal(f.relicVisible, true);
+    assert.ok(f.relicScale > 0);
+    const angle = Math.atan2(f.cameraPos.x - heroAnchor.x, f.cameraPos.z - heroAnchor.z);
+    orbitAngles.push(angle);
+  }
+  // Confirm camera visits both +X and -X hemispheres and both +Z and -Z hemispheres around hero
+  const orbitSamples = Array.from({ length: 16 }, (_, i) => {
+    const p = 0.62 + (i / 15) * 0.38;
+    return computeVictoryCelebrationFrame(p, bp.stages, entities, heroAnchor, 0);
+  });
+  const xs = orbitSamples.map((s) => s.cameraPos.x - heroAnchor.x);
+  const zs = orbitSamples.map((s) => s.cameraPos.z - heroAnchor.z);
+  assert.ok(Math.max(...xs) > 3.5 && Math.min(...xs) < -3.5, '360° orbit should sweep both sides of hero');
+  assert.ok(Math.max(...zs) > 3.5 && Math.min(...zs) < -3.5, '360° orbit should sweep front and behind hero');
+  assert.ok(orbitAngles.length === 5);
+  assert.ok(orbitSamples[orbitSamples.length - 1].relicScale >= 0.95);
+});
+
+test('all 13 playable missions award unique Inventory Relics and Concept Trove entries', () => {
+  assert.equal(MISSION_REWARDS.length, 13);
+  const relicIds = new Set(getAllRelics().map((r) => r.id));
+  const conceptIds = new Set(getAllConcepts().map((c) => c.id));
+  assert.equal(relicIds.size, 13, 'Each mission must award a unique inventory relic');
+  assert.equal(conceptIds.size, 13, 'Each mission must unlock a unique concept trove entry');
+
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    const reward = getMissionReward(bp.id);
+    assert.equal(reward.missionId, bp.id, `Missing explicit reward bundle for ${bp.id}`);
+    assert.ok(reward.relic.name.en.length > 3 && reward.relic.name.es.length > 3);
+    assert.ok(reward.concept.corePrinciple.en.length > 20);
+  }
+});
+
 
 

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Scan, Hand } from 'lucide-react';
+import { Scan, Hand, ArrowUp, ArrowDown } from 'lucide-react';
 import type { GameSettings } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 
@@ -7,6 +7,7 @@ interface MobileControlsProps {
   settings: GameSettings;
   visible: boolean;
   onMoveVector: (vx: number, vz: number) => void;
+  onSwimVertical: (vy: number) => void;
   onLookDelta: (dx: number, dy: number) => void;
   onInteract: () => void;
   onInspect: () => void;
@@ -14,14 +15,15 @@ interface MobileControlsProps {
 
 /**
  * Independent multitouch controls for smartphones and tablets:
- * - Left thumb virtual joystick for 2D movement.
+ * - Left thumb virtual joystick for 3D swimming forward/strafe.
  * - Right-side touch drag surface for simultaneous smooth camera rotation.
- * - Right-thumb Interact & Scan buttons (utility actions live solely in the top-right HUD bar to prevent duplicate buttons).
+ * - Compact vertical buoyancy Ascend/Dive buttons + Interact & Scan buttons.
  */
 export const MobileControls: React.FC<MobileControlsProps> = ({
   settings,
   visible,
   onMoveVector,
+  onSwimVertical,
   onLookDelta,
   onInteract,
   onInspect,
@@ -127,24 +129,54 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         onTouchCancel={handleLookEnd}
       />
 
-      {/* Left virtual joystick */}
-      <div
-        className="fixed left-3.5 bottom-22 pointer-events-auto rounded-full border-2 border-[#5cd6c8]/40 bg-[#071620]/65 flex items-center justify-center"
-        style={{ width: `${baseSize}px`, height: `${baseSize}px` }}
-        aria-label="Movement joystick"
-        onTouchStart={handleJoyStart}
-        onTouchMove={handleJoyMove}
-        onTouchEnd={handleJoyEnd}
-        onTouchCancel={handleJoyEnd}
-      >
+      {/* Left virtual joystick + vertical buoyancy buttons */}
+      <div className="fixed left-3.5 bottom-22 flex items-end gap-2.5 pointer-events-none">
         <div
-          className="rounded-full bg-[#5cd6c8]/75 border border-white/40 pointer-events-none"
-          style={{
-            width: `${knobSize}px`,
-            height: `${knobSize}px`,
-            transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
-          }}
-        />
+          className="pointer-events-auto rounded-full border-2 border-[#5cd6c8]/40 bg-[#071620]/65 flex items-center justify-center"
+          style={{ width: `${baseSize}px`, height: `${baseSize}px` }}
+          aria-label="Movement joystick"
+          onTouchStart={handleJoyStart}
+          onTouchMove={handleJoyMove}
+          onTouchEnd={handleJoyEnd}
+          onTouchCancel={handleJoyEnd}
+        >
+          <div
+            className="rounded-full bg-[#5cd6c8]/75 border border-white/40 pointer-events-none"
+            style={{
+              width: `${knobSize}px`,
+              height: `${knobSize}px`,
+              transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5 pointer-events-auto">
+          <button
+            type="button"
+            aria-label={lang === 'en' ? 'Swim Up' : 'Subir'}
+            onTouchStart={() => onSwimVertical(1)}
+            onTouchEnd={() => onSwimVertical(0)}
+            onTouchCancel={() => onSwimVertical(0)}
+            onMouseDown={() => onSwimVertical(1)}
+            onMouseUp={() => onSwimVertical(0)}
+            onMouseLeave={() => onSwimVertical(0)}
+            className="w-10 h-10 rounded-full bg-[#0d2635]/88 border border-[#5cd6c8]/40 text-[#7ddcd1] flex items-center justify-center active:scale-95"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={lang === 'en' ? 'Dive Down' : 'Bajar'}
+            onTouchStart={() => onSwimVertical(-1)}
+            onTouchEnd={() => onSwimVertical(0)}
+            onTouchCancel={() => onSwimVertical(0)}
+            onMouseDown={() => onSwimVertical(-1)}
+            onMouseUp={() => onSwimVertical(0)}
+            onMouseLeave={() => onSwimVertical(0)}
+            className="w-10 h-10 rounded-full bg-[#0d2635]/88 border border-[#5cd6c8]/40 text-[#7ddcd1] flex items-center justify-center active:scale-95"
+          >
+            <ArrowDown className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Right-thumb tactile Interact & Scan controls (single source on touch devices) */}

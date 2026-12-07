@@ -26,12 +26,12 @@ export const UI_STRINGS = {
     es: 'Calibración de Sensores',
   },
   controlsHintDesktop: {
-    en: 'WASD Move · Mouse Look · E / Click Interact · Right-Click Scan · V Camera (1st / Aerial) · M Map · R Recenter · Esc Pause',
-    es: 'WASD Mover · Ratón Mirar · E / Clic Interactuar · Clic Der. Escanear · V Cámara (1ª / Aérea) · M Mapa · R Centrar · Esc Pausa',
+    en: 'WASD Swim 3D · Space / Shift Rise & Dive · Mouse Look · E / Click Interact · V Camera · I Inventory & Trove · M Map · Esc Pause',
+    es: 'WASD Nadar 3D · Espacio / Shift Subir y Bajar · Ratón Mirar · E / Clic Interactuar · V Cámara · I Inventario y Tesoro · M Mapa · Esc Pausa',
   },
   controlsHintMobile: {
-    en: 'Left Stick Move · Right Drag Look · Tap Action Buttons to Interact & Scan',
-    es: 'Joystick Izq. Mover · Arrastrar Der. Mirar · Botones para Interactuar y Escanear',
+    en: 'Left Stick Swim · Up/Down Dive · Right Drag Look · Action Buttons to Interact & Scan',
+    es: 'Joystick Nadar · Subir/Bajar · Arrastrar Der. Mirar · Botones para Interactuar y Escanear',
   },
   cellLobby: {
     en: 'Living Cell Lobby',
@@ -84,6 +84,30 @@ export const UI_STRINGS = {
   atlas: {
     en: 'Molecular Atlas',
     es: 'Atlas Molecular',
+  },
+  trove: {
+    en: 'Inventory & Concept Trove',
+    es: 'Inventario y Tesoro Conceptual',
+  },
+  inventoryTab: {
+    en: 'Molecular Inventory',
+    es: 'Inventario Molecular',
+  },
+  conceptsTab: {
+    en: 'Concept Trove',
+    es: 'Tesoro Conceptual',
+  },
+  rewardsAcquired: {
+    en: 'Mission Rewards Acquired',
+    es: 'Recompensas de Misión Obtenidas',
+  },
+  openTrove: {
+    en: 'Open Inventory & Trove',
+    es: 'Abrir Inventario y Tesoro',
+  },
+  swimElevation: {
+    en: 'Depth',
+    es: 'Altitud',
   },
   pause: {
     en: 'Pause',

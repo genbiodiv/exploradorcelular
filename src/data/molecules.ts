@@ -48,7 +48,7 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
       en: 'Adding a 5′ m7G cap, splicing out introns via the spliceosome, and polyadenylating the 3′ tail license the mRNA for nuclear export and translation.',
       es: 'Añadir caperuza 5′ m7G, empalmar intrones mediante el espliceosoma y poliadenilar el extremo 3′ autorizan su exportación y traducción.',
     },
-    partners: { en: 'Spliceosome, Exportins, 80S Ribosome', es: 'Espliceosoma, Exportinas, Ribosoma 80S' },
+    partners: { en: 'Spliceosome, NXF1/NXT1 Export Receptor, 80S Ribosome', es: 'Espliceosoma, Receptor de Exportación NXF1/NXT1, Ribosoma 80S' },
     accentColor: '#38bdf8',
     symbol: 'mRNA',
   },
@@ -65,7 +65,7 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
       en: 'FG-repeat nucleoporins form a selective mesh that blocks unprocessed RNA while permitting capped, spliced mRNPs and NLS-tagged signaling factors.',
       es: 'Las nucleoporinas con repeticiones FG forman una malla selectiva que bloquea ARN sin procesar y permite el paso de ARNm maduro y factores con NLS.',
     },
-    partners: { en: 'Mature mRNP, Exportin/NXF1, Importin α/β', es: 'ARNm maduro, Exportina/NXF1, Importina α/β' },
+    partners: { en: 'Mature mRNP (NXF1/NXT1), Exportins (NES Cargo), Importin α/β', es: 'ARNm maduro (NXF1/NXT1), Exportinas (Carga NES), Importina α/β' },
     accentColor: '#5cd6c8',
     symbol: 'NPC',
   },
@@ -143,8 +143,8 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
     category: { en: 'Post-Translational Processing', es: 'Procesamiento Postraduccional' },
     compartment: { en: 'Golgi Apparatus', es: 'Aparato de Golgi' },
     summary: {
-      en: 'Sequential cisternae-resident enzymes that trim and extend N-linked glycans on the receptor extracellular domain.',
-      es: 'Enzimas residentes en las cisternas que recortan y extienden glicanos N-ligados en el dominio extracelular del receptor.',
+      en: 'Sequential cisternae-resident enzymes that trim and remodel ER-initiated N-linked glycans (and add O-linked glycans) on the receptor extracellular domain.',
+      es: 'Enzimas residentes en las cisternas que recortan y remodelan glicanos N-ligados iniciados en el RE (y añaden glicanos O-ligados) en el dominio extracelular del receptor.',
     },
     mechanism: {
       en: 'Glycosylation stabilizes receptor folding at the cell surface and enables high-affinity extracellular ligand recognition before trans-Golgi sorting.',
@@ -293,7 +293,7 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
   {
     id: 'autophagosome',
     name: { en: 'PINK1/Parkin & LC3-II Autophagosome', es: 'Autofagosoma LC3-II y Mitofagia PINK1/Parkin' },
-    category: { en: 'Organelle Quality Control Vesicle', es: 'Vesícula de Control de Calidad Orgánica' },
+    category: { en: 'Organelle Quality Control Vesicle', es: 'Vesícula de Control de Calidad Organular' },
     compartment: { en: 'Cytosol → Lysosome', es: 'Citosol → Lisosoma' },
     summary: {
       en: 'Double-membrane engulfment vesicle that selectively quarantines damaged, depolarized mitochondria too large for proteasomes.',
@@ -313,8 +313,8 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
     category: { en: 'Acidic Recycling Engine', es: 'Motor Ácido de Reciclaje' },
     compartment: { en: 'Lysosomal Vault', es: 'Bóveda Lisosomal' },
     summary: {
-      en: 'Proton-pumping rotary complex that acidifies lysosomes to pH 4.5 so acid hydrolases can dismantle autophagosome cargo safely.',
-      es: 'Complejo rotatorio que acidifica los lisosomas a pH 4,5 para que las hidrolasas ácidas reciclen la carga del autofagosoma.',
+      en: 'Proton-pumping rotary complex that acidifies lysosomes to pH ~4.5–5.0 so acid hydrolases can dismantle autophagosome cargo safely.',
+      es: 'Complejo rotatorio que acidifica los lisosomas a pH ~4,5–5,0 para que las hidrolasas ácidas reciclen la carga del autofagosoma.',
     },
     mechanism: {
       en: 'Hydrolyzes cytosolic ATP to drive H⁺ into the lysosome; after fusion with a sealed autophagosome, hydrolases reclaim amino acids and lipids.',
@@ -330,8 +330,8 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
     category: { en: 'Epigenetic Chromatin Remodeler', es: 'Remodelador Epigenético de Cromatina' },
     compartment: { en: 'Nucleus', es: 'Núcleo' },
     summary: {
-      en: 'Chromatin-modifying complexes that erase repressive marks, acetylate histone lysines, and slide nucleosomes open.',
-      es: 'Complejos modificadores que borran marcas represivas, acetilan lisinas de histonas y desplazan nucleosomas.',
+      en: 'Chromatin-modifying complexes working alongside histone demethylases (KDMs) to acetylate histone lysines and slide nucleosomes open.',
+      es: 'Complejos modificadores que actúan junto a desmetilasas de histonas (KDM) para acetilar lisinas y desplazar nucleosomas.',
     },
     mechanism: {
       en: 'Acetylation neutralizes positive charges on histone tails while ATP-driven SWI/SNF remodelers expose promoter and enhancer DNA.',
@@ -343,7 +343,7 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
   },
   {
     id: 'spliceosome',
-    name: { en: 'Spliceosome (U1–U6 snRNPs)', es: 'Espliceosoma (snRNP U1–U6)' },
+    name: { en: 'Spliceosome (U1, U2, U4, U5 & U6 snRNPs)', es: 'Espliceosoma (snRNP U1, U2, U4, U5 y U6)' },
     category: { en: 'RNA Processing Ribozyme', es: 'Ribozima de Procesamiento de ARN' },
     compartment: { en: 'Nucleus', es: 'Núcleo' },
     summary: {
@@ -364,14 +364,14 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
     category: { en: 'Structural Bilayer Lipids', es: 'Lípidos Estructurales de Bicapa' },
     compartment: { en: 'Smooth ER → Plasma Membrane', es: 'RE Liso → Membrana Plasmática' },
     summary: {
-      en: 'Amphipathic glycerophospholipids and cholesterol synthesized in Smooth ER tubules to build and patch cell membranes.',
-      es: 'Glicerofosfolípidos anfipáticos y colesterol sintetizados en el RE liso para construir y reparar membranas.',
+      en: 'Amphipathic glycerophospholipids and cholesterol synthesized in Smooth ER tubules to build and replenish cellular membrane lipid pools.',
+      es: 'Glicerofosfolípidos anfipáticos y colesterol sintetizados en el RE liso para construir y reponer las reservas lipídicas celulares.',
     },
     mechanism: {
-      en: 'Self-assemble into fluid hydrophobic barriers and mobilize rapidly in repair vesicles whenever Ca²⁺ enters a membrane tear.',
-      es: 'Se autoensamblan en barreras fluidas y se movilizan en vesículas de parche ante roturas de membrana.',
+      en: 'Self-assemble into fluid hydrophobic bilayers and replenish endomembrane compartments that supply rapid vesicle patches during plasma membrane repair.',
+      es: 'Se autoensamblan en bicapas fluidas y reponen los compartimentos endomembranosos que aportan parches vesiculares en la reparación.',
     },
-    partners: { en: 'Flippases, Synaptotagmin, ESCRT-III', es: 'Flipasas, Sinaptotagmina, ESCRT-III' },
+    partners: { en: 'Flippases, Lipid Transfer Proteins, Synaptotagmin VII', es: 'Flipasas, Proteínas de Transferencia Lipídica, Sinaptotagmina VII' },
     accentColor: '#e8a26a',
     symbol: 'Lipid',
   },
@@ -453,10 +453,10 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
       es: 'Maquinaria de emergencia activada por Ca²⁺ que parcha roturas de membrana y recorta los bordes dañados.',
     },
     mechanism: {
-      en: 'Ca²⁺ influx recruits Annexins and fuses Smooth ER vesicles via Synaptotagmin, then ESCRT-III spirals shed scarred pores.',
-      es: 'La entrada de Ca²⁺ recluta Anexinas y fusiona vesículas con Sinaptotagmina; ESCRT-III recorta luego el borde lesionado.',
+      en: 'Ca²⁺ influx recruits Annexins and triggers lysosomal/endosomal patch vesicle exocytosis via Synaptotagmin VII, while ESCRT-III spirals shed scarred pores.',
+      es: 'La entrada de Ca²⁺ recluta Anexinas y dispara la exocitosis de parches lisosomales/endosomales vía Sinaptotagmina VII; ESCRT-III recorta el borde lesionado.',
     },
-    partners: { en: 'Extracellular Ca²⁺, Smooth ER Vesicles, Cortical Actin', es: 'Ca²⁺ Extracelular, Vesículas RE Liso, Actina Cortical' },
+    partners: { en: 'Extracellular Ca²⁺, Lysosomal/Endosomal Vesicles, Cortical Actin', es: 'Ca²⁺ Extracelular, Vesículas Lisosomales/Endosomales, Actina Cortical' },
     accentColor: '#e8a26a',
     symbol: 'ESCRT',
   },

@@ -53,13 +53,20 @@ import { SettingsModal } from './components/SettingsModal';
 import { SensorCalibrationModal } from './components/SensorCalibrationModal';
 import { JournalModal } from './components/JournalModal';
 import { AtlasModal } from './components/AtlasModal';
+import { TroveModal, type TroveTab } from './components/TroveModal';
+import {
+  VictoryCelebrationOverlay,
+  type VictoryCelebrationHudState,
+} from './components/VictoryCelebrationOverlay';
 import { MissionCompleteModal, PauseModal } from './components/StatusModals';
+import { getMissionReward } from './data/rewardsTrove';
 
 type ActiveOverlay =
   | 'none'
   | 'map'
   | 'journal'
   | 'atlas'
+  | 'trove'
   | 'settings'
   | 'calibration'
   | 'portal';
@@ -95,6 +102,14 @@ export default function App() {
     totalAttempts: 13,
     discoveredCount: initialSave.discoveredAtlasIds.length,
   });
+  const [victoryCelebrationState, setVictoryCelebrationState] =
+    useState<VictoryCelebrationHudState>({
+      phase: 'recap',
+      progress: 0,
+      activeRecapStageIndex: 0,
+    });
+  const [troveInitialTab, setTroveInitialTab] = useState<TroveTab>('inventory');
+  const [troveFocusMissionId, setTroveFocusMissionId] = useState<string | null>(null);
 
   const [cellular, setCellular] = useState<CellularDynamicsState>(() =>
     createInitialCellularState(initialSave.completedMissions.length > 0)
@@ -212,9 +227,15 @@ export default function App() {
   // Sync UI scale, audio, and body state dataset
   useEffect(() => {
     document.body.dataset.state = screenState;
-    rendererRef.current?.setScreenState(
-      screenState === 'playing' && activeOverlay === 'none' ? 'playing' : screenState === 'title' ? 'title' : 'paused'
-    );
+    const rendererState: GameScreenState =
+      screenState === 'victory_celebration'
+        ? 'victory_celebration'
+        : screenState === 'playing' && activeOverlay === 'none'
+          ? 'playing'
+          : screenState === 'title'
+            ? 'title'
+            : 'paused';
+    rendererRef.current?.setScreenState(rendererState);
   }, [screenState, activeOverlay]);
 
   useEffect(() => {
@@ -323,8 +344,11 @@ export default function App() {
           result.nextState.currentStageIndex
         );
 
-        // Persist per-mission checkpoint & mastery stats
+        // Persist per-mission checkpoint, mastery stats, Inventory Relic, and Concept Trove entry
         const curMissionId = result.nextState.missionId;
+        const rewardBundle = result.feedback.missionCompleted
+          ? getMissionReward(curMissionId)
+          : null;
         setSaveData((prev) => {
           const prevCp = prev.missionCheckpoints?.[curMissionId] ?? 0;
           const nextMissionCp = Math.max(prevCp, result.nextState.currentStageIndex);
@@ -339,11 +363,19 @@ export default function App() {
           const nextCompleted = result.feedback.missionCompleted
             ? Array.from(new Set([...prev.completedMissions, curMissionId]))
             : prev.completedMissions;
+          const nextRelics = rewardBundle
+            ? Array.from(new Set([...(prev.collectedRelicIds ?? []), rewardBundle.relic.id]))
+            : prev.collectedRelicIds ?? [];
+          const nextConcepts = rewardBundle
+            ? Array.from(new Set([...(prev.unlockedConceptIds ?? []), rewardBundle.concept.id]))
+            : prev.unlockedConceptIds ?? [];
           const nextSave: SaveData = {
             ...prev,
             geneToSignalCheckpoint: nextG2sCp,
             missionCheckpoints: nextCheckpoints,
             completedMissions: nextCompleted,
+            collectedRelicIds: nextRelics,
+            unlockedConceptIds: nextConcepts,
             totalInteractions: prev.totalInteractions + 1,
             validInteractions: prev.validInteractions + 1,
           };
@@ -351,8 +383,8 @@ export default function App() {
           return nextSave;
         });
 
-        // Mission victory!
-        if (result.feedback.missionCompleted) {
+        // Mission victory! Launch in-place 3D Pathway Recap & Super Mario 64–style 360° Hero Orbit
+        if (result.feedback.missionCompleted && rewardBundle) {
           bioAudio.playMissionComplete();
           const nextCompletedList = Array.from(
             new Set([...saveRef.current.completedMissions, curMissionId])
@@ -364,10 +396,25 @@ export default function App() {
             discoveredCount: saveRef.current.discoveredAtlasIds.length,
           });
           rendererRef.current?.setCompletedMissions(nextCompletedList);
-          window.setTimeout(() => {
-            setScreenState('gameover');
-            setActiveOverlay('none');
-          }, 550);
+          setFeedback(null);
+          setScannedTarget(null);
+          setActiveOverlay('none');
+          setVictoryCelebrationState({
+            phase: 'recap',
+            progress: 0,
+            activeRecapStageIndex: 0,
+          });
+          setScreenState('victory_celebration');
+          rendererRef.current?.startVictoryCelebration(
+            rewardBundle.relic,
+            (snap) => {
+              setVictoryCelebrationState(snap);
+            },
+            () => {
+              setScreenState('gameover');
+              setActiveOverlay('none');
+            }
+          );
         }
       } else {
         bioAudio.playError();
@@ -644,6 +691,14 @@ export default function App() {
         return;
       }
 
+      if (screenStateRef.current === 'victory_celebration') {
+        if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') {
+          e.preventDefault();
+          rendererRef.current?.skipVictoryCelebration();
+        }
+        return;
+      }
+
       if (e.code === 'Escape') {
         e.preventDefault();
         if (overlayRef.current !== 'none') {
@@ -679,6 +734,12 @@ export default function App() {
       if (e.code === 'KeyB') {
         e.preventDefault();
         setActiveOverlay((prev) => (prev === 'atlas' ? 'none' : 'atlas'));
+        return;
+      }
+      if (e.code === 'KeyI') {
+        e.preventDefault();
+        setTroveFocusMissionId(null);
+        setActiveOverlay((prev) => (prev === 'trove' ? 'none' : 'trove'));
         return;
       }
       if (e.code === 'KeyR' && overlayRef.current === 'none') {
@@ -772,6 +833,12 @@ export default function App() {
           onOpenMap={() => setActiveOverlay('map')}
           onOpenJournal={() => setActiveOverlay('journal')}
           onOpenAtlas={() => setActiveOverlay('atlas')}
+          onOpenTrove={() => {
+            setTroveInitialTab('inventory');
+            setTroveFocusMissionId(null);
+            setActiveOverlay('trove');
+          }}
+          collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
           onOpenSettings={() => setActiveOverlay('settings')}
           onOpenPause={() => setScreenState('paused')}
           onRecenter={() => rendererRef.current?.recenterView()}
@@ -790,11 +857,23 @@ export default function App() {
         />
       )}
 
+      {/* IN-PLACE 3D MISSION VICTORY RECAP & SUPER MARIO 64–STYLE 360° ORBIT */}
+      <VictoryCelebrationOverlay
+        visible={screenState === 'victory_celebration'}
+        lang={lang}
+        missionTitle={getMissionBlueprint(completionSnapshot.missionId).title}
+        stages={getMissionBlueprint(completionSnapshot.missionId).stages}
+        reward={getMissionReward(completionSnapshot.missionId)}
+        state={victoryCelebrationState}
+        onSkipToSummary={() => rendererRef.current?.skipVictoryCelebration()}
+      />
+
       {/* MULTITOUCH MOBILE CONTROLS */}
       <MobileControls
         settings={settings}
         visible={showMobileControls}
         onMoveVector={(vx, vz) => rendererRef.current?.setTouchMove(vx, vz)}
+        onSwimVertical={(vy) => rendererRef.current?.setTouchVertical(vy)}
         onLookDelta={(dx, dy) => rendererRef.current?.addTouchLook(dx, dy)}
         onInteract={() => rendererRef.current?.triggerInteract()}
         onInspect={() => rendererRef.current?.triggerInspect()}
@@ -859,6 +938,17 @@ export default function App() {
         onClose={() => setActiveOverlay('none')}
       />
 
+      {/* INVENTORY & CONCEPT TROVE */}
+      <TroveModal
+        open={activeOverlay === 'trove'}
+        lang={lang}
+        collectedRelicIds={saveData.collectedRelicIds ?? []}
+        unlockedConceptIds={saveData.unlockedConceptIds ?? []}
+        initialTab={troveInitialTab}
+        focusMissionId={troveFocusMissionId}
+        onClose={() => setActiveOverlay('none')}
+      />
+
       {/* SETTINGS MODAL */}
       <SettingsModal
         open={activeOverlay === 'settings'}
@@ -904,7 +994,7 @@ export default function App() {
 
       {/* MISSION COMPLETE MODAL */}
       <MissionCompleteModal
-        open={screenState === 'gameover'}
+        open={screenState === 'gameover' && activeOverlay === 'none'}
         lang={lang}
         missionId={completionSnapshot.missionId}
         validAttempts={completionSnapshot.validAttempts}
@@ -912,6 +1002,11 @@ export default function App() {
         discoveredCount={completionSnapshot.discoveredCount}
         onReturnToLobby={handleReturnToLobby}
         onReplay={() => handleStartMission(completionSnapshot.missionId, false)}
+        onOpenTrove={(tab = 'inventory') => {
+          setTroveInitialTab(tab);
+          setTroveFocusMissionId(completionSnapshot.missionId);
+          setActiveOverlay('trove');
+        }}
       />
     </div>
   );

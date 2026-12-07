@@ -1,4 +1,5 @@
-import type { Vec3 } from '../types/game';
+import type { MissionBiome, Vec3 } from '../types/game';
+import { getLabyrinthFloorHeight, getLobbyFloorHeight } from './topology';
 
 export interface SphereCollider {
   id: string;
@@ -14,22 +15,24 @@ export interface CorridorZone {
 }
 
 /**
- * Resolves 3D first-person movement inside the spherical Animal Cell Lobby.
- * Keeps the player safely inside the translucent plasma membrane dome and smoothly slides around organelle cores.
+ * Resolves 3D swimming movement inside the spherical Animal Cell Lobby.
+ * Keeps the player safely above the sculpted cytosolic floor basin, inside the translucent
+ * plasma membrane dome, and smoothly glides around multi-elevation organelle cores.
  */
 export function resolveLobbyCollision(
   desired: Vec3,
   playerRadius: number,
   cellRadius: number,
   obstacles: SphereCollider[],
-  minY = 1.4,
-  maxY = 18.0
+  minClearance = 1.25,
+  maxY = 21.0
 ): Vec3 {
   let x = desired.x;
-  let y = Math.max(minY, Math.min(maxY, desired.y));
   let z = desired.z;
+  const floorAt = (px: number, pz: number) => getLobbyFloorHeight(px, pz) + minClearance;
+  let y = Math.max(floorAt(x, z), Math.min(maxY, desired.y));
 
-  // Slide around solid organelle inner cores
+  // Slide around solid organelle inner cores in full 3D
   for (const obs of obstacles) {
     const dx = x - obs.position.x;
     const dy = y - obs.position.y;
@@ -40,14 +43,14 @@ export function resolveLobbyCollision(
       const dist = Math.sqrt(distSq) || 0.0001;
       const push = minDist - dist;
       x += (dx / dist) * push;
-      y = Math.max(minY, Math.min(maxY, y + (dy / dist) * push * 0.45));
+      y = Math.max(floorAt(x, z), Math.min(maxY, y + (dy / dist) * push * 0.65));
       z += (dz / dist) * push;
     }
   }
 
-  // Contain inside plasma membrane dome (centered at 0, 6, 0)
+  // Contain inside plasma membrane dome (centered at 0, 7.5, 0)
   const cx = x;
-  const cy = y - 6.0;
+  const cy = y - 7.5;
   const cz = z;
   const maxR = cellRadius - playerRadius - 1.5;
   const rSq = cx * cx + cy * cy + cz * cz;
@@ -55,10 +58,11 @@ export function resolveLobbyCollision(
     const r = Math.sqrt(rSq);
     const scale = maxR / r;
     x = cx * scale;
-    y = Math.max(minY, Math.min(maxY, 6.0 + cy * scale));
     z = cz * scale;
+    y = Math.max(floorAt(x, z), Math.min(maxY, 7.5 + cy * scale));
   }
 
+  y = Math.max(floorAt(x, z), Math.min(maxY, y));
   return { x, y, z };
 }
 
@@ -127,30 +131,34 @@ export function isInsideZones(x: number, z: number, zones: CorridorZone[]): bool
 }
 
 /**
- * Resolves movement inside the Molecular Labyrinth chambers with smooth wall sliding
- * and vertical floating bounds.
+ * Resolves 3D swimming movement inside the Molecular Labyrinth chambers with smooth wall sliding
+ * and sculpted membrane-floor clearance.
  */
 export function resolveLabyrinthCollision(
   current: Vec3,
   desired: Vec3,
   zones: CorridorZone[] = GENE_TO_SIGNAL_ZONES,
-  minY = 1.5,
-  maxY = 5.2
+  minClearance = 1.25,
+  maxY = 6.4,
+  biome: MissionBiome = 'gene_to_signal'
 ): Vec3 {
-  const y = Math.max(minY, Math.min(maxY, desired.y));
+  const clampY = (px: number, pz: number, py: number) => {
+    const floorMin = getLabyrinthFloorHeight(px, pz, biome) + minClearance;
+    return Math.max(floorMin, Math.min(maxY, py));
+  };
 
   if (isInsideZones(desired.x, desired.z, zones)) {
-    return { x: desired.x, y, z: desired.z };
+    return { x: desired.x, y: clampY(desired.x, desired.z, desired.y), z: desired.z };
   }
 
   // Try sliding along X only
   if (isInsideZones(desired.x, current.z, zones)) {
-    return { x: desired.x, y, z: current.z };
+    return { x: desired.x, y: clampY(desired.x, current.z, desired.y), z: current.z };
   }
 
   // Try sliding along Z only
   if (isInsideZones(current.x, desired.z, zones)) {
-    return { x: current.x, y, z: desired.z };
+    return { x: current.x, y: clampY(current.x, desired.z, desired.y), z: desired.z };
   }
 
   // Clamp to nearest zone if somehow displaced
@@ -168,5 +176,5 @@ export function resolveLabyrinthCollision(
     }
   }
 
-  return { x: bestX, y, z: bestZ };
+  return { x: bestX, y: clampY(bestX, bestZ, desired.y), z: bestZ };
 }

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft } from 'lucide-react';
+import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked } from 'lucide-react';
 import type { Language, WorldMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { MOLECULAR_ATLAS } from '../data/molecules';
 import { getMissionBlueprint } from '../data/missionRegistry';
+import { getMissionReward } from '../data/rewardsTrove';
 
 interface PauseModalProps {
   open: boolean;
@@ -118,6 +119,7 @@ interface MissionCompleteModalProps {
   discoveredCount: number;
   onReturnToLobby: () => void;
   onReplay: () => void;
+  onOpenTrove: (tab?: 'inventory' | 'concepts') => void;
 }
 
 export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
@@ -129,19 +131,22 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   discoveredCount,
   onReturnToLobby,
   onReplay,
+  onOpenTrove,
 }) => {
   if (!open) return null;
   const blueprint = getMissionBlueprint(missionId);
+  const reward = getMissionReward(missionId);
   const totalStages = blueprint.stages.length;
   const accuracy = totalAttempts > 0 ? Math.round((validAttempts / totalAttempts) * 100) : 100;
 
   return (
     <div
       role="dialog"
+      data-testid="mission-complete-modal"
       aria-label={t(blueprint.title, lang)}
       className="fixed inset-0 z-40 bg-[#040e16]/88 flex items-center justify-center p-4 pointer-events-auto"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bio-scroll rounded-xl bg-[#081a26] border border-[#34d399]/45 p-6 md:p-8 space-y-6">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bio-scroll rounded-xl bg-[#081a26] border border-[#34d399]/45 p-6 md:p-8 space-y-5">
         <div>
           <div className="text-xs font-medium text-[#34d399]">
             {t(blueprint.subtitle, lang)}
@@ -149,6 +154,57 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
           <h2 className="font-display text-3xl font-extrabold text-white mt-1">
             {t(blueprint.title, lang)} — {t(UI_STRINGS.completed, lang)}
           </h2>
+        </div>
+
+        {/* Acquired Inventory Relic & Concept Trove Addition */}
+        <div className="space-y-2.5">
+          <div className="text-xs font-semibold uppercase tracking-wide text-[#fbbf24]">
+            {t(UI_STRINGS.rewardsAcquired, lang)}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div
+              className="p-3.5 rounded-lg bg-[#0b2332] border flex items-start gap-3"
+              style={{ borderColor: `${reward.relic.accentColor}55` }}
+            >
+              <div
+                className="w-10 h-10 rounded-lg flex items-center justify-center font-display font-extrabold text-xs shrink-0 border"
+                style={{
+                  backgroundColor: `${reward.relic.accentColor}20`,
+                  borderColor: `${reward.relic.accentColor}55`,
+                  color: reward.relic.accentColor,
+                }}
+              >
+                {reward.relic.symbol}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#fbbf24]">
+                  <Award className="w-3 h-3" />
+                  <span>{lang === 'en' ? 'Added to Inventory' : 'Añadido al Inventario'}</span>
+                </div>
+                <div className="font-display text-sm font-bold text-white mt-0.5">
+                  {t(reward.relic.name, lang)}
+                </div>
+                <p className="text-[11px] text-[#bfe3eb] leading-snug mt-0.5">
+                  {t(reward.relic.biologicalPower, lang)}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-lg bg-[#0b2332] border border-[#5cd6c8]/35 flex items-start gap-2.5">
+              <BookMarked className="w-4 h-4 text-[#5cd6c8] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase text-[#7ddcd1]">
+                  {lang === 'en' ? 'Added to Concept Trove' : 'Añadido al Tesoro Conceptual'}
+                </div>
+                <div className="font-display text-sm font-bold text-white mt-0.5">
+                  {t(reward.concept.title, lang)}
+                </div>
+                <p className="text-[11px] text-[#bfe3eb] leading-snug mt-0.5 line-clamp-3">
+                  {t(reward.concept.corePrinciple, lang)}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Mastery metrics (rewards biological understanding rather than speed) */}
@@ -191,6 +247,15 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
             className="px-6 py-3 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-display font-bold text-sm cursor-pointer"
           >
             {t(UI_STRINGS.returnToLobby, lang)}
+          </button>
+          <button
+            type="button"
+            data-testid="open-trove-from-complete"
+            onClick={() => onOpenTrove('inventory')}
+            className="px-5 py-3 rounded-lg bg-[#153447] hover:bg-[#1e4963] border border-[#fbbf24]/50 text-sm font-semibold text-[#fef3c7] inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Award className="w-4 h-4 text-[#fbbf24]" />
+            <span>{t(UI_STRINGS.openTrove, lang)}</span>
           </button>
           <button
             type="button"

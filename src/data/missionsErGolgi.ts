@@ -328,7 +328,7 @@ export function createLostProteinEntities(): MoleculeEntity[] {
       grantsSignal: 'Mito_Cargo_Folded',
       wrongToolHint: {
         en: 'Pull and refold the imported mitochondrial enzyme with mtHsp70 using Fold / Chaperone [4].',
-        es: 'Replega la enzima mitocondrial importada con mtHsp70 usando Plegar / Chaperona [4].',
+        es: 'Repliega la enzima mitocondrial importada con mtHsp70 usando Plegar / Chaperona [4].',
       },
       successMessage: {
         en: 'Matrix enzyme refolded and MTS presequence cleaved! Mitochondrial metabolism restored.',
@@ -847,8 +847,8 @@ export const PACKAGE_WORLD_STAGES: MissionStageDef[] = [
       es: 'Con los SNARE cebados, equipa Transportar [5] para abrir el poro de fusión y liberar la carga.',
     },
     biologyNote: {
-      en: 'Ca²⁺ binding to synaptotagmin triggers millisecond bilayer fusion, releasing hormones or neurotransmitters into the extracellular matrix.',
-      es: 'El Ca²⁺ sobre sinaptotagmina dispara la fusión en milisegundos, secretando hormonas o neurotransmisores.',
+      en: 'Ca²⁺ binding to synaptotagmin triggers millisecond bilayer fusion, releasing hormones into the extracellular space or neurotransmitters into the synaptic cleft.',
+      es: 'El Ca²⁺ sobre sinaptotagmina dispara la fusión en milisegundos, secretando hormonas al espacio extracelular o neurotransmisores a la hendidura sináptica.',
     },
     targetEntityId: 'pw_exocytosis',
     checkpointPosition: { x: 0, y: 1.85, z: -45.0 },

@@ -177,8 +177,8 @@ const SIGNAL_MISSING_MESSAGES: Record<TargetingSignal, { en: string; es: string 
     es: '¡La reparación del ADN no puede completarse mientras corre la fase S! Induce p21 para pausar el ciclo primero.',
   },
   DNA_Repaired: {
-    en: 'Never clear p53 while double-strand breaks remain! Complete homologous/NHEJ DNA ligation first.',
-    es: '¡Nunca elimines p53 mientras persistan roturas en el ADN! Completa primero la ligadura y reparación.',
+    en: 'Never clear p53 while double-strand breaks remain! Complete NHEJ double-strand break repair and ligation first.',
+    es: '¡Nunca elimines p53 mientras persistan roturas en el ADN! Completa primero la reparación y ligadura NHEJ.',
   },
   Checkpoint_Cleared: {
     en: 'Mitosis remains locked by stabilized p53—turn over excess p53 via MDM2 ubiquitination before entering division.',
@@ -265,8 +265,8 @@ const SIGNAL_MISSING_MESSAGES: Record<TargetingSignal, { en: string; es: string 
     es: 'La integración MAPK/CREB requiere primero el reclutamiento de Grb2/SOS en el RTK dimerizado.',
   },
   Balanced_Signal: {
-    en: 'Nuclear transcription factors await the phosphorylated MAPK/CREB relay before translocating through the NPC.',
-    es: 'Los factores nucleares esperan la señal fosforilada MAPK/CREB antes de entrar por el poro nuclear.',
+    en: 'Nuclear transcription factors (CREB, Elk-1) await nuclear import of active PKA catalytic subunits and phospho-ERK through the NPC.',
+    es: 'Los factores nucleares (CREB, Elk-1) esperan la importación nuclear de PKA activa y fosfo-ERK a través del poro nuclear.',
   },
   // The Disappearing Receptor
   Arrestin_Tagged: {
@@ -291,16 +291,16 @@ const SIGNAL_MISSING_MESSAGES: Record<TargetingSignal, { en: string; es: string 
   },
   // The Broken Membrane
   Ca2_Alarm_Sensed: {
-    en: 'Smooth ER lipid mobilization requires the emergency extracellular Ca²⁺ influx alarm at the lesion site first.',
-    es: 'La movilización lipídica del RE liso requiere detectar primero la entrada de emergencia de Ca²⁺ en la lesión.',
+    en: 'Smooth ER lipid replenishment requires detecting the emergency extracellular Ca²⁺ influx alarm at the lesion site first.',
+    es: 'La reposición lipídica del RE liso requiere detectar primero la entrada de emergencia de Ca²⁺ en la lesión.',
   },
   Patch_Lipids_Ready: {
-    en: 'No repair vesicles are loaded yet—synthesize emergency phospholipids in the Smooth ER first.',
-    es: 'Aún no hay vesículas de reparación cargadas: sintetiza fosfolípidos de emergencia en el RE liso primero.',
+    en: 'Replenish emergency phospholipids and cholesterol in the Smooth ER before mobilizing patch vesicles to the wound.',
+    es: 'Repone fosfolípidos y colesterol de emergencia en el RE liso antes de movilizar las vesículas de parche.',
   },
   Patch_Vesicles_Arrived: {
-    en: 'SNAREs have no lipid patch to fuse yet—traffick Smooth ER vesicles to the membrane tear first.',
-    es: 'Los SNARE aún no tienen parche lipídico: transporta las vesículas del RE liso hasta la rotura primero.',
+    en: 'Synaptotagmin VII / SNAREs have no vesicle patch at the breach yet—rush lysosomal/endosomal patch vesicles to the tear first.',
+    es: 'Sinaptotagmina VII y los SNARE aún no tienen parche en la brecha: lleva primero las vesículas lisosomales/endosomales.',
   },
   Patch_Fused: {
     en: 'ESCRT-III can only shed the scarred pore rim after lipid patch vesicles fuse over the breach.',

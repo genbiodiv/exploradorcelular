@@ -1,0 +1,182 @@
+import React from 'react';
+import { Sparkles, Award, BookMarked, FastForward } from 'lucide-react';
+import type { Language, LocalizedText, MissionStageDef } from '../types/game';
+import type { MissionRewardBundle } from '../data/rewardsTrove';
+import type { VictoryCelebrationPhase } from '../engine/victoryCinematics';
+import { t } from '../i18n/translations';
+
+export interface VictoryCelebrationHudState {
+  phase: VictoryCelebrationPhase;
+  progress: number;
+  activeRecapStageIndex: number;
+}
+
+interface VictoryCelebrationOverlayProps {
+  visible: boolean;
+  lang: Language;
+  missionTitle: LocalizedText;
+  stages: MissionStageDef[];
+  reward: MissionRewardBundle;
+  state: VictoryCelebrationHudState;
+  onSkipToSummary: () => void;
+}
+
+export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps> = ({
+  visible,
+  lang,
+  missionTitle,
+  stages,
+  reward,
+  state,
+  onSkipToSummary,
+}) => {
+  if (!visible) return null;
+
+  const activeStage = stages[state.activeRecapStageIndex] ?? stages[stages.length - 1];
+  const isOrbit = state.phase === 'orbit';
+
+  return (
+    <div
+      data-testid="victory-celebration-overlay"
+      className="fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-4 sm:p-6"
+    >
+      {/* TOP-CENTER: Clean non-blocking cinematic triumph banner */}
+      <div className="flex flex-col items-center text-center">
+        <div
+          className="px-4 py-1.5 rounded-full bg-[#061824]/88 border flex items-center gap-2 text-xs font-semibold tracking-wide uppercase shadow-lg"
+          style={{
+            borderColor: isOrbit ? `${reward.relic.accentColor}99` : 'rgba(52, 211, 153, 0.55)',
+            color: isOrbit ? reward.relic.accentColor : '#6ee7b7',
+          }}
+        >
+          {isOrbit ? <Award className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+          <span>
+            {isOrbit
+              ? lang === 'en'
+                ? 'Molecular Relic Acquired!'
+                : '¡Reliquia Molecular Obtenida!'
+              : lang === 'en'
+                ? 'Pathway Complete · 3D Recap'
+                : 'Vía Completada · Recapitulación 3D'}
+          </span>
+        </div>
+
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-2 hud-text-shadow">
+          {t(missionTitle, lang)}
+        </h2>
+      </div>
+
+      {/* BOTTOM BAR: Stage-by-stage 3D recap beats -> Relic & Concept Trove reveal */}
+      <div className="flex flex-col items-center gap-3 w-full max-w-2xl mx-auto">
+        {!isOrbit ? (
+          <div className="w-full rounded-xl bg-[#061722]/90 border border-[#5cd6c8]/32 px-4 py-3 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#7ddcd1] font-medium mb-1.5">
+              <span>
+                {lang === 'en' ? 'Recapitulating Mechanism' : 'Recapitulando Mecanismo'} ·{' '}
+                <span className="font-mono-num text-[#fbbf24]">
+                  {state.activeRecapStageIndex + 1} / {stages.length}
+                </span>
+              </span>
+              {activeStage && (
+                <span className="text-[#9ec4ce] truncate">{t(activeStage.compartment, lang)}</span>
+              )}
+            </div>
+
+            {activeStage && (
+              <>
+                <div className="font-display text-base sm:text-lg font-bold text-white leading-snug">
+                  {t(activeStage.title, lang)}
+                </div>
+                <p className="text-xs text-[#c7e5eb] mt-0.5 leading-snug">
+                  {t(activeStage.biologyNote, lang)}
+                </p>
+              </>
+            )}
+
+            {/* Stage progress beads */}
+            <div className="flex items-center gap-1.5 mt-3">
+              {stages.map((st, i) => {
+                const reached = i <= state.activeRecapStageIndex;
+                const current = i === state.activeRecapStageIndex;
+                return (
+                  <div
+                    key={st.index}
+                    className="h-1.5 flex-1 rounded-full transition-colors duration-150"
+                    style={{
+                      backgroundColor: current
+                        ? '#fbbf24'
+                        : reached
+                          ? '#34d399'
+                          : 'rgba(92,214,200,0.2)',
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div
+            className="w-full rounded-xl bg-[#071a26]/92 border px-4 py-3.5 shadow-2xl grid grid-cols-1 sm:grid-cols-2 gap-3"
+            style={{ borderColor: `${reward.relic.accentColor}77` }}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className="w-11 h-11 rounded-lg flex items-center justify-center font-display font-extrabold text-xs shrink-0 border"
+                style={{
+                  backgroundColor: `${reward.relic.accentColor}24`,
+                  borderColor: `${reward.relic.accentColor}66`,
+                  color: reward.relic.accentColor,
+                }}
+              >
+                {reward.relic.symbol}
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase tracking-wider text-[#fbbf24] font-semibold">
+                  {lang === 'en' ? '+ Added to Inventory' : '+ Añadido al Inventario'}
+                </div>
+                <div className="font-display text-base font-bold text-white truncate">
+                  {t(reward.relic.name, lang)}
+                </div>
+                <div className="text-[11px] text-[#bfe3eb] leading-snug line-clamp-2">
+                  {t(reward.relic.biologicalPower, lang)}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5 sm:border-l sm:border-[#5cd6c8]/20 sm:pl-3">
+              <BookMarked className="w-4 h-4 text-[#5cd6c8] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase tracking-wider text-[#7ddcd1] font-semibold">
+                  {lang === 'en' ? '+ Added to Concept Trove' : '+ Añadido al Tesoro Conceptual'}
+                </div>
+                <div className="font-display text-sm font-bold text-white leading-snug">
+                  {t(reward.concept.title, lang)}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="pointer-events-auto">
+          <button
+            type="button"
+            data-testid="skip-victory-celebration"
+            onClick={onSkipToSummary}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0d2a3a]/90 hover:bg-[#16425a] border border-[#5cd6c8]/40 text-xs font-semibold text-[#e6f7fa] cursor-pointer shadow-lg"
+          >
+            <FastForward className="w-3.5 h-3.5 text-[#5cd6c8]" />
+            <span>
+              {isOrbit
+                ? lang === 'en'
+                  ? 'Continue to Mission Summary'
+                  : 'Continuar al Resumen'
+                : lang === 'en'
+                  ? 'Skip Recap → Summary'
+                  : 'Saltar Recap → Resumen'}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

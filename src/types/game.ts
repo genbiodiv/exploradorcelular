@@ -1,6 +1,6 @@
 export type Language = 'en' | 'es';
 
-export type GameScreenState = 'title' | 'playing' | 'paused' | 'gameover';
+export type GameScreenState = 'title' | 'playing' | 'paused' | 'victory_celebration' | 'gameover';
 
 export type WorldMode = 'lobby' | 'mission';
 
@@ -327,6 +327,8 @@ export interface GameSettings {
 export interface SaveData {
   completedMissions: string[];
   discoveredAtlasIds: string[];
+  collectedRelicIds: string[];
+  unlockedConceptIds: string[];
   geneToSignalCheckpoint: number; // highest reached stage index (0-12)
   missionCheckpoints: Record<string, number>; // missionId -> highest reached stage index
   totalInteractions: number;

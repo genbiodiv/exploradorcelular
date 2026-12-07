@@ -15,6 +15,7 @@ import {
   DoorOpen,
   Eye,
   Orbit,
+  Award,
   X,
 } from 'lucide-react';
 import type {
@@ -71,6 +72,8 @@ interface GameHUDProps {
   onOpenMap: () => void;
   onOpenJournal: () => void;
   onOpenAtlas: () => void;
+  onOpenTrove: () => void;
+  collectedRelicCount: number;
   onOpenSettings: () => void;
   onOpenPause: () => void;
   onRecenter: () => void;
@@ -156,6 +159,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onOpenMap,
   onOpenJournal,
   onOpenAtlas,
+  onOpenTrove,
+  collectedRelicCount,
   onOpenSettings,
   onOpenPause,
   onRecenter,
@@ -275,7 +280,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 )}
                 {worldMode === 'lobby' && lobbyGuideOrg && lobbyBearing && (
                   <span className="text-[#a9d1da] font-mono-num whitespace-nowrap">
-                    {lobbyBearing.arrow} {formatDistanceLabel(lobbyBearing.distance, lang)}
+                    {lobbyBearing.arrow} {formatDistanceLabel(lobbyBearing.distance, lang)} · Y {playerPos.y.toFixed(1)}µm
                   </span>
                 )}
                 <button
@@ -528,6 +533,21 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 : t(UI_STRINGS.cameraFirstPerson, lang)}
             </span>
             <span className="hidden lg:inline font-mono-num text-[10px] text-[#7ddcd1]">[V]</span>
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="open-trove-button"
+            aria-label={`${t(UI_STRINGS.trove, lang)} [I]`}
+            title={`${t(UI_STRINGS.trove, lang)} [I]`}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onOpenTrove();
+            }}
+            className="h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg bg-[#071620]/88 hover:bg-[#133245] border border-[#fbbf24]/35 flex items-center gap-1.5 text-xs font-medium text-[#fef3c7] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Award className="w-4 h-4 text-[#fbbf24] shrink-0" />
+            <span className="font-mono-num text-[11px] text-[#fbbf24]">{collectedRelicCount}/13</span>
           </button>
           {[
             { label: `${t(UI_STRINGS.map, lang)} [M]`, icon: MapIcon, onClick: onOpenMap },

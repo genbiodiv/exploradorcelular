@@ -1,4 +1,5 @@
 import type { GameSettings, SaveData } from '../types/game';
+import { getMissionReward } from '../data/rewardsTrove';
 
 const SETTINGS_KEY = 'cell_labyrinth_settings_v1';
 const SAVE_KEY = 'cell_labyrinth_save_v1';
@@ -32,6 +33,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export const DEFAULT_SAVE: SaveData = {
   completedMissions: [],
   discoveredAtlasIds: ['chromatin_dna', 'nuclear_pore'],
+  collectedRelicIds: [],
+  unlockedConceptIds: [],
   geneToSignalCheckpoint: 0,
   missionCheckpoints: {},
   totalInteractions: 0,
@@ -71,15 +74,30 @@ export function loadSaveData(): SaveData {
     if (legacyG2s > 0 && !rawMap['from-gene-to-signal']) {
       rawMap['from-gene-to-signal'] = legacyG2s;
     }
+    const completedMissions = Array.isArray(parsed.completedMissions)
+      ? parsed.completedMissions
+      : [];
+    const relicSet = new Set<string>(
+      Array.isArray(parsed.collectedRelicIds) ? parsed.collectedRelicIds : []
+    );
+    const conceptSet = new Set<string>(
+      Array.isArray(parsed.unlockedConceptIds) ? parsed.unlockedConceptIds : []
+    );
+    // Backfill relics & concepts for any already-completed missions
+    for (const mId of completedMissions) {
+      const bundle = getMissionReward(mId);
+      relicSet.add(bundle.relic.id);
+      conceptSet.add(bundle.concept.id);
+    }
     return {
       ...DEFAULT_SAVE,
       ...parsed,
-      completedMissions: Array.isArray(parsed.completedMissions)
-        ? parsed.completedMissions
-        : [],
+      completedMissions,
       discoveredAtlasIds: Array.isArray(parsed.discoveredAtlasIds)
         ? parsed.discoveredAtlasIds
         : DEFAULT_SAVE.discoveredAtlasIds,
+      collectedRelicIds: Array.from(relicSet),
+      unlockedConceptIds: Array.from(conceptSet),
       missionCheckpoints: rawMap,
     };
   } catch {

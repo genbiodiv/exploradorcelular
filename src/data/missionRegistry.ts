@@ -230,8 +230,8 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
       es: 'Membrana Plasmática · GPCR/Gαs → Adenilil Ciclasa AMPc → PKA + RTK/Grb2 → MAPK/CREB → Núcleo',
     },
     completionSummary: {
-      en: 'You untangled dual-receptor crosstalk—switching on GPCR-Gαs, cAMP amplification, and PKA alongside RTK dimerization and Grb2/SOS recruitment, harmonizing MAPK/CREB phosphorylation, and delivering the integrated cue into the nucleus.',
-      es: 'Desenredaste la señalización cruzada activando GPCR-Gαs, AMPc y PKA junto con la dimerización RTK y Grb2/SOS, armonizando MAPK/CREB y entregando la señal integrada al núcleo.',
+      en: 'You untangled dual-receptor crosstalk—switching on GPCR-Gαs, cAMP amplification, and PKA alongside RTK dimerization and Grb2/SOS recruitment, harmonizing MAPK/ERK signaling, and importing PKA and phospho-ERK into the nucleus to activate nuclear CREB.',
+      es: 'Desenredaste la señalización cruzada activando GPCR-Gαs, AMPc y PKA junto con la dimerización RTK y Grb2/SOS, armonizando MAPK/ERK e importando PKA y fosfo-ERK al núcleo para activar CREB nuclear.',
     },
     organelleIds: ['plasma_membrane'],
     biome: 'membrane_signaling',
@@ -310,8 +310,8 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
       es: 'RE Liso y Membrana · Ca²⁺/Anexina → Fosfolípidos → Parche Lipídico → ESCRT-III → Actina Cortical',
     },
     completionSummary: {
-      en: 'You detected the emergency Ca²⁺ influx with Annexins, synthesized replacement phospholipids in the Smooth ER, rushed and fused a lipid patch via Synaptotagmin, shed the damaged pore rim with ESCRT-III spirals, and re-anchored cortical actin.',
-      es: 'Detectaste la entrada urgente de Ca²⁺ con Anexinas, sintetizaste fosfolípidos en el RE liso, fusionaste un parche con Sinaptotagmina, recortaste el borde dañado con ESCRT-III y reanclaste la actina cortical.',
+      en: 'You detected the emergency Ca²⁺ influx with Annexins, replenished replacement phospholipids in the Smooth ER, rushed and fused lysosomal/endosomal lipid patches via Synaptotagmin VII, shed the damaged pore rim with ESCRT-III spirals, and re-anchored cortical actin.',
+      es: 'Detectaste la entrada urgente de Ca²⁺ con Anexinas, repusiste fosfolípidos en el RE liso, fusionaste parches vesiculares lisosomales/endosomales con Sinaptotagmina VII, recortaste el borde dañado con ESCRT-III y reanclaste la actina cortical.',
     },
     organelleIds: ['plasma_membrane', 'smooth_er'],
     biome: 'membrane_signaling',
@@ -326,12 +326,12 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     title: { en: 'Should We Divide?', es: '¿Debemos Dividirnos?' },
     shortTitle: { en: 'p53 Checkpoint', es: 'Control p53' },
     subtitle: {
-      en: 'Nucleus · ATM DNA-Break Sensor → Chk2/p53 → p21 G1/S Arrest → DNA Ligase Repair → MDM2 → Spindle',
-      es: 'Núcleo · Sensor ATM → Chk2/p53 → Arresto p21 → Reparación ADN → MDM2 → Huso Mitótico',
+      en: 'Nucleus · ATM DNA-Break Sensor → Chk2/p53 → p21 G1/S Arrest → NHEJ Ligase IV Repair → MDM2 → Spindle',
+      es: 'Núcleo · Sensor ATM → Chk2/p53 → Arresto p21 → Reparación NHEJ → MDM2 → Huso Mitótico',
     },
     completionSummary: {
-      en: 'You detected double-strand chromosome breaks via ATM, stabilized p53 through Chk2, induced p21 to halt G1/S replication, ligated the broken DNA strands cleanly, turned over excess p53 via MDM2, and cleared the mitotic spindle checkpoint.',
-      es: 'Detectaste roturas de doble cadena vía ATM, estabilizaste p53 con Chk2, indujiste arresto G1/S con p21, reparaste el ADN limpiamente, degradaste el exceso de p53 vía MDM2 y aprobaste el huso mitótico.',
+      en: 'You detected double-strand chromosome breaks via MRN/ATM, stabilized p53 through Chk2, induced p21 to halt G1/S progression, ligated the broken DNA strands via NHEJ (Ku70/80–Ligase IV), turned over excess p53 via MDM2, and cleared the mitotic spindle checkpoint.',
+      es: 'Detectaste roturas de doble cadena vía MRN/ATM, estabilizaste p53 con Chk2, indujiste arresto G1/S con p21, reparaste el ADN por NHEJ (Ku70/80–Ligasa IV), degradaste el exceso de p53 vía MDM2 y aprobaste el huso mitótico.',
     },
     organelleIds: ['nucleus'],
     biome: 'nucleus_chromatin',

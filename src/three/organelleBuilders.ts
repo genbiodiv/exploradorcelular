@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { OrganelleDef } from '../types/game';
 import type { BioTextureLibrary } from './proceduralTextures';
+import { getLobbyFloorHeight } from '../engine/topology';
 
 export interface OrganelleMeshHandle {
   id: OrganelleDef['id'];
@@ -14,18 +15,35 @@ function addContactShadow(
   parent: THREE.Group,
   radius: number,
   textures: BioTextureLibrary,
-  yOffset: number
+  yOffset: number,
+  accentHex: number
 ): void {
   const shadowMat = new THREE.MeshBasicMaterial({
     map: textures.contactShadowTexture,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.46,
     depthWrite: false,
   });
   const disc = new THREE.Mesh(new THREE.CircleGeometry(radius * 1.15, 24), shadowMat);
   disc.rotation.x = -Math.PI / 2;
   disc.position.y = yOffset;
   parent.add(disc);
+
+  // Delicate translucent actin anchor filament showing vertical elevation above sculpted cytosol basin
+  const tetherLen = Math.max(0.4, -yOffset - radius * 0.42);
+  if (tetherLen > 0.8) {
+    const tether = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.14, tetherLen, 6, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: accentHex,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+      })
+    );
+    tether.position.y = yOffset + tetherLen * 0.5;
+    parent.add(tether);
+  }
 }
 
 /**
@@ -41,8 +59,9 @@ export function buildOrganelleModel(
   group.position.set(def.position.x, def.position.y, def.position.z);
   const animatedParts: THREE.Object3D[] = [];
 
-  // Shared grounding contact shadow on the cytosolic floor (y = 0.02 in world space)
-  addContactShadow(group, def.radius * 0.92, textures, -def.position.y + 0.03);
+  // Ground contact shadow & delicate cytoskeletal anchor tether flush with sculpted floor topology
+  const floorY = getLobbyFloorHeight(def.position.x, def.position.z);
+  addContactShadow(group, def.radius * 0.92, textures, floorY - def.position.y + 0.08, def.hexColor);
 
   switch (def.id) {
     case 'nucleus': {

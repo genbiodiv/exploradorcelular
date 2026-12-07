@@ -430,7 +430,8 @@ export function setAvatarToolColor(handle: PlayerAvatarHandle, tool: MolecularTo
 
 /**
  * Animates both the world-space Bio-Explorer avatar and the 1st-person manipulator rig
- * with zero per-frame allocations.
+ * with fluid 3D swimming strokes, vertical climb/dive pitch, sculpted terrain ground-ring
+ * projection, and zero per-frame allocations.
  */
 export function animatePlayerAvatar(
   handle: PlayerAvatarHandle,
@@ -441,27 +442,35 @@ export function animatePlayerAvatar(
   playerYaw: number,
   moveForward: number,
   moveStrafe: number,
-  isMission: boolean
+  isMission: boolean,
+  verticalVel = 0,
+  floorHeight = 0,
+  celebrating = false
 ): void {
-  const speedMag = Math.min(1, Math.hypot(moveForward, moveStrafe));
+  const vertNorm = Math.max(-1, Math.min(1, verticalVel / 6.0));
+  const speedMag = Math.min(1, Math.hypot(moveForward, moveStrafe, vertNorm * 0.75));
   const damp = 1 - Math.exp(-8.5 * dt);
 
   if (handle.actionPulse > 0) {
     handle.actionPulse = Math.max(0, handle.actionPulse - dt * 2.4);
   }
-  const pulse = handle.actionPulse;
+  const pulse = celebrating ? 0.55 + Math.sin(elapsedSec * 7.5) * 0.25 : handle.actionPulse;
 
-  handle.bobPhase += dt * (2.1 + speedMag * 4.8) * motionScale;
-  const hoverBob = Math.sin(handle.bobPhase) * (0.08 + speedMag * 0.05) * motionScale;
+  handle.bobPhase += dt * (2.4 + speedMag * 5.2 + (celebrating ? 3.4 : 0)) * motionScale;
+  const hoverBob = Math.sin(handle.bobPhase) * (0.1 + speedMag * 0.06) * motionScale;
 
-  // Smooth aerodynamic banking & forward dive pitch when moving
-  const targetBank = -moveStrafe * 0.24;
-  const targetPitchTilt = -moveForward * 0.16;
+  // Smooth hydrodynamic banking & 3D swim pitch (nose up when ascending, dive when descending)
+  const targetBank = celebrating ? Math.sin(elapsedSec * 5.2) * 0.16 : -moveStrafe * 0.28;
+  const targetPitchTilt = celebrating
+    ? 0.24
+    : Math.max(-0.55, Math.min(0.55, vertNorm * 0.42 - moveForward * 0.12));
   handle.currentBank += (targetBank - handle.currentBank) * damp;
   handle.currentPitchTilt += (targetPitchTilt - handle.currentPitchTilt) * damp;
 
-  // 1. Update Full-Body World Avatar (Aerial view)
-  const avatarY = isMission ? Math.max(1.15, playerPos.y - 0.15) : Math.max(1.35, playerPos.y - 0.35);
+  // 1. Update Full-Body World Avatar (Aerial view & Victory 360° Celebration)
+  const avatarY = isMission
+    ? Math.max(floorHeight + 0.9, playerPos.y - 0.15)
+    : Math.max(floorHeight + 1.0, playerPos.y - 0.35);
   handle.worldGroup.position.set(playerPos.x, avatarY, playerPos.z);
   handle.worldGroup.rotation.set(0, playerYaw, 0);
 
@@ -472,18 +481,22 @@ export function animatePlayerAvatar(
     handle.currentBank
   );
 
-  // Subtle wing-fin flutter
-  const finFlutter = Math.sin(handle.bobPhase * 1.4) * (0.12 + speedMag * 0.16) * motionScale;
+  // Graceful manta-ray pectoral fin swimming stroke
+  const finFlutter =
+    Math.sin(handle.bobPhase * 1.45) * (0.16 + speedMag * 0.28 + (celebrating ? 0.2 : 0)) * motionScale;
   handle.leftFin.rotation.z = finFlutter;
   handle.rightFin.rotation.z = -finFlutter;
+  handle.leftFin.rotation.x = Math.cos(handle.bobPhase * 1.45) * 0.12 * speedMag * motionScale;
+  handle.rightFin.rotation.x = Math.cos(handle.bobPhase * 1.45) * 0.12 * speedMag * motionScale;
 
-  // Articulated flagellar propulsion wave
-  const tailFreq = 3.2 + speedMag * 7.5;
+  // Articulated flagellar swimming propulsion wave
+  const tailFreq = 3.6 + speedMag * 8.4 + (celebrating ? 3.0 : 0);
   for (let i = 0; i < handle.tailSegments.length; i++) {
     const seg = handle.tailSegments[i];
-    const wave = Math.sin(elapsedSec * tailFreq - i * 1.15) * (0.09 + i * 0.065) * motionScale;
+    const wave = Math.sin(elapsedSec * tailFreq - i * 1.15) * (0.1 + i * 0.075) * motionScale;
     seg.position.x = wave;
-    seg.rotation.z = -wave * 1.4;
+    seg.position.y = 0.02 + Math.cos(elapsedSec * tailFreq * 0.65 - i) * 0.04 * speedMag * motionScale;
+    seg.rotation.z = -wave * 1.45;
   }
 
   // Core heartbeat & active tool crystal spin + action pulse
@@ -497,12 +510,15 @@ export function animatePlayerAvatar(
   handle.worldToolRing.rotation.z = -elapsedSec * 2.2;
   handle.worldToolRing.scale.setScalar(1 + pulse * 0.3);
 
-  // Keep ground shadow/heading ring flush just above floor (y = 0.08 in world space)
-  handle.worldGroundRing.position.y = -(avatarY - 0.08);
+  // Keep ground depth-projection ring flush just above sculpted floor topology and scale subtly with altitude
+  const altitude = Math.max(0.2, avatarY - floorHeight);
+  handle.worldGroundRing.position.y = -(altitude - 0.08);
+  const altScale = Math.max(0.52, Math.min(1.15, 1.05 - altitude * 0.032));
+  handle.worldGroundRing.scale.setScalar(altScale);
 
   // 2. Update First-Person Manipulator Rig (1st-Person view)
-  const fpBobX = Math.cos(handle.bobPhase * 0.5) * (0.008 + speedMag * 0.014) * motionScale;
-  const fpBobY = Math.sin(handle.bobPhase) * (0.007 + speedMag * 0.015) * motionScale;
+  const fpBobX = Math.cos(handle.bobPhase * 0.5) * (0.01 + speedMag * 0.018) * motionScale;
+  const fpBobY = Math.sin(handle.bobPhase) * (0.009 + speedMag * 0.018) * motionScale - vertNorm * 0.025;
   const recoilZ = pulse * 0.065;
   const recoilPitch = pulse * 0.16;
 
