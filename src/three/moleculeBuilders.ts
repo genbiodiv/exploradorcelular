@@ -84,6 +84,10 @@ export interface MoleculeAnimParts {
   fusionAuto?: THREE.Mesh;
   fusionLyso?: THREE.Mesh;
   recycledNutrients?: THREE.Mesh[];
+  // Side-Quest Supply & Bioenergetics Stations
+  supplyChannelRing?: THREE.Mesh;
+  supplyCargoOrbs?: THREE.Mesh[];
+  supplyTurbine?: THREE.Group;
 }
 
 export interface MoleculeMeshHandle {
@@ -1633,6 +1637,157 @@ export function buildMoleculeModel(
       parts.fusionLyso = lysoVes;
       break;
     }
+
+    case 'glut_transporter':
+    case 'nutrient_importer': {
+      // Transmembrane supply channel embedded in a golden lipid-raft membrane disc
+      const isGlut = entity.visualKind === 'glut_transporter';
+      const channelHex = isGlut ? 0x34d399 : 0x38bdf8;
+      const raftMat = new THREE.MeshStandardMaterial({
+        color: 0xd99b2e,
+        emissive: 0x784908,
+        emissiveIntensity: 0.35,
+        roughness: 0.32,
+        metalness: 0.3,
+      });
+      const raftPatch = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 0.24, 18), raftMat);
+      raftPatch.position.y = -0.35;
+      coreGroup.add(raftPatch);
+
+      const channelMat = new THREE.MeshStandardMaterial({
+        color: channelHex,
+        emissive: channelHex,
+        emissiveIntensity: 0.36,
+        roughness: 0.35,
+        metalness: 0.25,
+      });
+      flashMaterials.push({ mat: channelMat, baseIntensity: 0.36, baseHex: channelHex });
+
+      // 6 transmembrane alpha-helix staves forming the central transport pore
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const helix = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 1.05, 5, 8), channelMat);
+        helix.position.set(Math.cos(a) * 0.62, 0.15, Math.sin(a) * 0.62);
+        coreGroup.add(helix);
+      }
+
+      const gateRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.11, 8, 20),
+        new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.55,
+          roughness: 0.25,
+          metalness: 0.55,
+        })
+      );
+      gateRing.rotation.x = Math.PI / 2;
+      gateRing.position.y = 0.68;
+      coreGroup.add(gateRing);
+      parts.supplyChannelRing = gateRing;
+
+      // Incoming glucose / nutrient molecules passing through the pore
+      const cargoOrbs: THREE.Mesh[] = [];
+      const orbMat = new THREE.MeshStandardMaterial({
+        color: isGlut ? 0xfbbf24 : 0x67e8f9,
+        emissive: isGlut ? 0xd97706 : 0x0e7490,
+        emissiveIntensity: 0.65,
+        roughness: 0.22,
+        metalness: 0.3,
+      });
+      for (let i = 0; i < 4; i++) {
+        const orb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), orbMat);
+        orb.position.set(0, 1.15 - i * 0.55, 0);
+        coreGroup.add(orb);
+        cargoOrbs.push(orb);
+      }
+      parts.supplyCargoOrbs = cargoOrbs;
+      break;
+    }
+
+    case 'glucose_shuttle': {
+      // Glycolytic enzyme ring splitting 6-carbon glucose into twin glowing pyruvate fuel carriers
+      const enzymeMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.42,
+        roughness: 0.38,
+        metalness: 0.22,
+      });
+      flashMaterials.push({ mat: enzymeMat, baseIntensity: 0.42, baseHex: 0x38bdf8 });
+
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.2, 10, 24), enzymeMat);
+      coreGroup.add(ring);
+      parts.supplyChannelRing = ring;
+
+      const pyruvMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.72,
+        roughness: 0.24,
+        metalness: 0.45,
+      });
+      const cargoOrbs: THREE.Mesh[] = [];
+      for (let i = 0; i < 4; i++) {
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), pyruvMat);
+        const a = (i / 4) * Math.PI * 2;
+        crystal.position.set(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0);
+        coreGroup.add(crystal);
+        cargoOrbs.push(crystal);
+      }
+      parts.supplyCargoOrbs = cargoOrbs;
+      break;
+    }
+
+    case 'respiration_hub': {
+      // Mitochondrial cristae supply dock with a spinning golden F0F1 ATP Synthase crown
+      const cristaeMat = new THREE.MeshStandardMaterial({
+        color: 0xe68a38,
+        emissive: 0x7c2d12,
+        emissiveIntensity: 0.36,
+        roughness: 0.45,
+        metalness: 0.18,
+      });
+      flashMaterials.push({ mat: cristaeMat, baseIntensity: 0.36, baseHex: 0xe68a38 });
+
+      const baseFold = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.38, 0.36, 18), cristaeMat);
+      baseFold.position.y = -0.45;
+      coreGroup.add(baseFold);
+
+      const turbine = new THREE.Group();
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.2, 0.95, 10),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.5 })
+      );
+      shaft.position.y = 0.08;
+      turbine.add(shaft);
+
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.72,
+        roughness: 0.22,
+        metalness: 0.62,
+      });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), goldMat);
+        lobe.scale.set(0.85, 1.25, 0.85);
+        lobe.position.set(Math.cos(a) * 0.42, 0.58, Math.sin(a) * 0.42);
+        turbine.add(lobe);
+      }
+      coreGroup.add(turbine);
+      parts.supplyTurbine = turbine;
+
+      const atpOrbs: THREE.Mesh[] = [];
+      for (let i = 0; i < 4; i++) {
+        const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), goldMat);
+        coreGroup.add(orb);
+        atpOrbs.push(orb);
+      }
+      parts.supplyCargoOrbs = atpOrbs;
+      break;
+    }
   }
 
   // Simplified invisible hit proxy for smooth center-crosshair raycasting
@@ -2275,6 +2430,62 @@ export function animateMoleculeComplex(
           } else {
             orb.scale.setScalar(0.001);
           }
+        }
+      }
+      break;
+    }
+
+    case 'glut_transporter':
+    case 'nutrient_importer': {
+      if (parts.supplyChannelRing) {
+        parts.supplyChannelRing.rotation.z = elapsed * (0.6 + p * 1.8) * motionScale;
+        parts.supplyChannelRing.scale.setScalar(1 + p * 0.16);
+      }
+      if (parts.supplyCargoOrbs) {
+        for (let i = 0; i < parts.supplyCargoOrbs.length; i++) {
+          const orb = parts.supplyCargoOrbs[i];
+          const speed = 0.45 + p * 1.15;
+          const phase = (elapsed * speed + i * 0.25) % 1;
+          orb.position.set(
+            Math.sin(phase * Math.PI * 2 + i) * 0.18,
+            1.15 - phase * 1.85,
+            Math.cos(phase * Math.PI * 2 + i) * 0.18
+          );
+          orb.scale.setScalar(0.75 + p * 0.45);
+        }
+      }
+      break;
+    }
+
+    case 'glucose_shuttle': {
+      if (parts.supplyChannelRing) {
+        parts.supplyChannelRing.rotation.y = elapsed * (0.9 + p * 2.1) * motionScale;
+        parts.supplyChannelRing.rotation.x = Math.sin(elapsed * 1.3) * 0.25;
+      }
+      if (parts.supplyCargoOrbs) {
+        for (let i = 0; i < parts.supplyCargoOrbs.length; i++) {
+          const orb = parts.supplyCargoOrbs[i];
+          const a = elapsed * (1.2 + p * 2.2) + (i / parts.supplyCargoOrbs.length) * Math.PI * 2;
+          const r = 0.42 + p * 0.55;
+          orb.position.set(Math.cos(a) * r, Math.sin(a * 1.5) * 0.45, Math.sin(a) * r);
+          orb.rotation.y = elapsed * 2;
+        }
+      }
+      break;
+    }
+
+    case 'respiration_hub': {
+      if (parts.supplyTurbine) {
+        parts.supplyTurbine.rotation.y += dt * (1.2 + p * 5.2) * motionScale;
+      }
+      if (parts.supplyCargoOrbs) {
+        for (let i = 0; i < parts.supplyCargoOrbs.length; i++) {
+          const orb = parts.supplyCargoOrbs[i];
+          const phase = (elapsed * (0.55 + p * 1.25) + i * 0.25) % 1;
+          const a = elapsed * 1.5 + i * 1.57;
+          const r = 0.65 + phase * 0.65;
+          orb.position.set(Math.cos(a) * r, 0.35 + phase * 1.55, Math.sin(a) * r);
+          orb.scale.setScalar((0.55 + p * 0.65) * Math.sin(phase * Math.PI) + 0.15);
         }
       }
       break;

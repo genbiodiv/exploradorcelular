@@ -110,3 +110,64 @@ export function computeSwimVelocityTarget(
     z: vz * swimSpeed,
   };
 }
+
+export interface KeyboardControlAxes {
+  moveForward: number;
+  moveStrafe: number;
+  moveVertical: number;
+  rotateYaw: number;
+  rotatePitch: number;
+}
+
+/**
+ * Resolves desktop keyboard locomotion and rotation axes:
+ * - Hold Shift + Direction keys (Arrows or WASD) -> rotate camera (Left/Right yaw, Up/Down pitch) without diving/drifting.
+ * - Hold Space + Direction keys (Arrows or WASD) -> swim around fluidly in 3D along look direction.
+ * - Plain Direction keys (WASD / Arrows) -> swim around smoothly.
+ * - Standalone Space / C (or standalone Shift) -> vertical buoyancy rise / dive.
+ */
+export function resolveKeyboardSwimAndRotate(
+  keys: ReadonlySet<string>
+): KeyboardControlAxes {
+  const dirForward =
+    (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+    (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+  const dirRight =
+    (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
+    (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  const hasDir = dirForward !== 0 || dirRight !== 0;
+
+  const shiftHeld = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const spaceHeld = keys.has('Space');
+  const crouchHeld = keys.has('KeyC');
+
+  if (shiftHeld && hasDir) {
+    return {
+      moveForward: 0,
+      moveStrafe: 0,
+      moveVertical: 0,
+      rotateYaw: -dirRight,
+      rotatePitch: dirForward,
+    };
+  }
+
+  if (hasDir) {
+    const swimBoost = spaceHeld ? 1.15 : 1.0;
+    return {
+      moveForward: dirForward * swimBoost,
+      moveStrafe: dirRight * swimBoost,
+      moveVertical: crouchHeld ? -1 : 0,
+      rotateYaw: 0,
+      rotatePitch: 0,
+    };
+  }
+
+  return {
+    moveForward: 0,
+    moveStrafe: 0,
+    moveVertical: (spaceHeld ? 1 : 0) - (shiftHeld || crouchHeld ? 1 : 0),
+    rotateYaw: 0,
+    rotatePitch: 0,
+  };
+}
+

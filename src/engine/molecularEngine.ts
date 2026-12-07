@@ -463,6 +463,89 @@ export function evaluateMolecularInteraction(
     }
   }
 
+  // Multi-step Supply & Bioenergetics Side Quests (stageIndex === -2)
+  if (entity.stageIndex === -2) {
+    if (entity.completed) {
+      return {
+        nextState: runtime,
+        feedback: {
+          ok: true,
+          entityId,
+          message: {
+            en: `${entity.name.en} is already running and supplying the cell. Follow the golden supply guide or return to the main pathway.`,
+            es: `${entity.name.es} ya está activo suministrando a la célula. Sigue la guía dorada de suministro o vuelve a la vía principal.`,
+          },
+        },
+      };
+    }
+
+    const stepIdx = entity.sideQuestStepIndex ?? 0;
+    if (stepIdx > 0) {
+      const prevSideStep = runtime.entities.find(
+        (e) => e.stageIndex === -2 && (e.sideQuestStepIndex ?? 0) === stepIdx - 1
+      );
+      if (prevSideStep && !prevSideStep.completed) {
+        return {
+          nextState: {
+            ...runtime,
+            totalAttempts: runtime.totalAttempts + 1,
+          },
+          feedback: {
+            ok: false,
+            entityId,
+            message: {
+              en: `Supply step locked: first complete "${prevSideStep.name.en}" so raw fuel molecules arrive here.`,
+              es: `Paso de suministro bloqueado: completa primero "${prevSideStep.name.es}" para que lleguen las moléculas de combustible.`,
+            },
+          },
+        };
+      }
+    }
+
+    if (tool !== entity.requiredTool) {
+      return {
+        nextState: {
+          ...runtime,
+          totalAttempts: runtime.totalAttempts + 1,
+        },
+        feedback: {
+          ok: false,
+          entityId,
+          message: entity.wrongToolHint,
+        },
+      };
+    }
+
+    const nextEntities = runtime.entities.map((e, idx) =>
+      idx === entityIndex ? { ...e, completed: true, state: e.nextState } : e
+    );
+    const nextCellular = applyMolecularActionEffect(runtime.cellular, {
+      atpCost: 0,
+      resourceCost: 0,
+      foldingLoadDelta: entity.foldingLoadDelta ?? 0,
+      atpReward: entity.atpReward ?? 0,
+      resourceReward: entity.resourceReward ?? 0,
+      stressDelta: entity.stressDelta ?? 0,
+      membraneDelta: entity.membraneDelta ?? 0,
+    });
+
+    return {
+      nextState: {
+        ...runtime,
+        entities: nextEntities,
+        cellular: nextCellular,
+        totalAttempts: runtime.totalAttempts + 1,
+        validAttempts: runtime.validAttempts + 1,
+      },
+      feedback: {
+        ok: true,
+        entityId,
+        message: entity.successMessage,
+        atpDelta: entity.atpReward ?? 0,
+      },
+    };
+  }
+
   // Already completed mission stage entity
   if (entity.completed) {
     return {
@@ -543,8 +626,26 @@ export function evaluateMolecularInteraction(
         ok: false,
         entityId,
         message: {
-          en: `Insufficient ATP (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Energize a nearby Mitochondrial ATP Synthase with Catalyze [3] or wait for ATP recovery.`,
-          es: `ATP insuficiente (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Energiza una ATP Sintasa Mitocondrial cercana con Catalizar [3] o espera la recuperación.`,
+          en: `Insufficient ATP (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Complete the golden Supply Side Quest (Membrane Glucose → Pyruvate → Mitochondrial Respiration) or energize an ATP Synthase with Catalyze [3].`,
+          es: `ATP insuficiente (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Completa la Misión Secundaria dorada (Glucosa en Membrana → Piruvato → Respiración Mitocondrial) o activa una ATP Sintasa con Catalizar [3].`,
+        },
+      },
+    };
+  }
+
+  // Check molecular building-block materials availability
+  if (entity.resourceCost > 0 && runtime.cellular.resources < entity.resourceCost) {
+    return {
+      nextState: {
+        ...runtime,
+        totalAttempts: runtime.totalAttempts + 1,
+      },
+      feedback: {
+        ok: false,
+        entityId,
+        message: {
+          en: `Not enough raw molecular materials (${Math.round(runtime.cellular.resources)}/${entity.resourceCost}). Complete the golden Supply Side Quest at the membrane importer to bring in fresh building blocks!`,
+          es: `Faltan materiales moleculares básicos (${Math.round(runtime.cellular.resources)}/${entity.resourceCost}). ¡Completa la Misión Secundaria dorada en el importador de membrana para traer bloques nuevos!`,
         },
       },
     };

@@ -477,4 +477,56 @@ export const MOLECULAR_ATLAS: AtlasEntry[] = [
     accentColor: '#c084fc',
     symbol: 'p53',
   },
+  {
+    id: 'glut_transporter',
+    name: { en: 'GLUT Plasma Membrane Glucose Transporter', es: 'Transportador de Glucosa GLUT de Membrana' },
+    category: { en: 'Transmembrane Nutrient Carrier', es: 'Transportador Transmembrana de Nutrientes' },
+    compartment: { en: 'Outer Plasma Membrane', es: 'Membrana Plasmática Externa' },
+    summary: {
+      en: '12-transmembrane-helix uniporter embedded in the plasma membrane that facilitates passive glucose uptake into the cytosol.',
+      es: 'Uniportador de 12 hélices transmembrana en la membrana plasmática que facilita la entrada de glucosa al citosol.',
+    },
+    mechanism: {
+      en: 'Alternates between outward-facing and inward-facing conformations to import D-glucose down its concentration gradient, feeding glycolysis and cellular respiration.',
+      es: 'Alterna entre conformaciones abiertas hacia el exterior y el interior para importar D-glucosa, alimentando la glucólisis y la respiración celular.',
+    },
+    partners: { en: 'D-Glucose, Hexokinase, Glycolytic Enzymes', es: 'D-Glucosa, Hexoquinasa, Enzimas Glucolíticas' },
+    accentColor: '#34d399',
+    symbol: 'GLUT',
+  },
+  {
+    id: 'pyruvate_carrier',
+    name: { en: 'Glycolysis & Mitochondrial Pyruvate Carrier (MPC)', es: 'Glucólisis y Transportador Mitocondrial de Piruvato (MPC)' },
+    category: { en: 'Metabolic Fuel Shuttle', es: 'Lanzadera de Combustible Metabólico' },
+    compartment: { en: 'Cytosol → Mitochondria', es: 'Citosol → Mitocondria' },
+    summary: {
+      en: 'Cytosolic glycolytic enzymes split each 6-carbon glucose into two 3-carbon pyruvate molecules, which MPC imports into the mitochondrial matrix.',
+      es: 'Las enzimas glucolíticas dividen cada glucosa de 6 carbonos en dos piruvatos de 3 carbonos, que el MPC importa a la matriz mitocondrial.',
+    },
+    mechanism: {
+      en: 'Generates 2 net ATP in the cytosol and delivers pyruvate to pyruvate dehydrogenase and the TCA cycle, enabling ~30–32 ATP yield via aerobic respiration.',
+      es: 'Genera 2 ATP netos en el citosol y entrega piruvato al ciclo de Krebs, permitiendo producir ~30–32 ATP mediante respiración aeróbica.',
+    },
+    partners: { en: 'Glucose, Pyruvate, NAD⁺, Pyruvate Dehydrogenase', es: 'Glucosa, Piruvato, NAD⁺, Piruvato Deshidrogenasa' },
+    accentColor: '#fbbf24',
+    symbol: 'MPC',
+  },
+  {
+    id: 'lipid_raft',
+    name: { en: 'Cholesterol & Sphingolipid Lipid Raft', es: 'Balsa Lipídica de Colesterol y Esfingolípidos' },
+    category: { en: 'Plasma Membrane Microdomain', es: 'Microdominio de Membrana Plasmática' },
+    compartment: { en: 'Outer Plasma Membrane', es: 'Membrana Plasmática Externa' },
+    summary: {
+      en: 'Ordered, slightly thicker patch of cholesterol and sphingolipids floating within the fluid phospholipid bilayer of the outer plasma membrane.',
+      es: 'Parche ordenado y ligeramente más grueso de colesterol y esfingolípidos que flota en la bicapa fluida de la membrana plasmática.',
+    },
+    mechanism: {
+      en: 'Concentrates GPCRs, receptor tyrosine kinases, GPI-anchored proteins, and Caveolin-1 close together so extracellular signals ignite rapidly.',
+      es: 'Concentra GPCRs, receptores tirosina quinasa, proteínas ancladas a GPI y Caveolina-1 para encender señales extracelulares con rapidez.',
+    },
+    partners: { en: 'Cholesterol, Sphingolipids, Caveolin-1, GPCR/RTK Clusters', es: 'Colesterol, Esfingolípidos, Caveolina-1, Clústeres GPCR/RTK' },
+    accentColor: '#f5b942',
+    symbol: 'Raft',
+  },
 ];
+

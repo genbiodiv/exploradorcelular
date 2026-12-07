@@ -61,3 +61,64 @@ body,
 .bio-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(92, 214, 200, 0.55);
 }
+
+/* Compositor-only optical magnification transition animations */
+@keyframes zoom-ring-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+
+@keyframes zoom-ring-out {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes zoom-badge-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.animate-zoom-ring-in {
+  animation: zoom-ring-in 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-zoom-ring-out {
+  animation: zoom-ring-out 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-zoom-badge {
+  animation: zoom-badge-pop 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+

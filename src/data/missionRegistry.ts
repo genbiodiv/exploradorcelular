@@ -64,6 +64,14 @@ import {
   MSG_OUTSIDE_INITIAL_CELLULAR,
   MSG_OUTSIDE_STAGES,
 } from './missionsMembraneTraffic';
+import { createMissionSideQuestEntities } from './missionSideQuests';
+
+function withSideQuest(
+  missionId: string,
+  baseFactory: () => MoleculeEntity[]
+): () => MoleculeEntity[] {
+  return () => [...baseFactory(), ...createMissionSideQuestEntities(missionId)];
+}
 
 export interface PlayableMissionBlueprint {
   id: string;
@@ -98,7 +106,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#38bdf8',
     stages: GENE_TO_SIGNAL_STAGES,
     zones: GENE_TO_SIGNAL_ZONES,
-    createEntities: createGeneToSignalEntities,
+    createEntities: withSideQuest('from-gene-to-signal', createGeneToSignalEntities),
     createInitialCellular: (completedBefore) => createInitialCellularState(completedBefore),
   },
   'the-silent-gene': {
@@ -118,7 +126,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#8b7cf6',
     stages: SILENT_GENE_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createSilentGeneEntities,
+    createEntities: withSideQuest('the-silent-gene', createSilentGeneEntities),
     createInitialCellular: () => ({ ...SILENT_GENE_INITIAL_CELLULAR }),
   },
   'the-unfinished-message': {
@@ -138,7 +146,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#60a5fa',
     stages: UNFINISHED_MSG_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createUnfinishedMessageEntities,
+    createEntities: withSideQuest('the-unfinished-message', createUnfinishedMessageEntities),
     createInitialCellular: () => ({ ...UNFINISHED_MSG_INITIAL_CELLULAR }),
   },
   'build-the-machine': {
@@ -158,7 +166,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#38b29a',
     stages: BUILD_MACHINE_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createBuildMachineEntities,
+    createEntities: withSideQuest('build-the-machine', createBuildMachineEntities),
     createInitialCellular: () => ({ ...BUILD_MACHINE_INITIAL_CELLULAR }),
   },
   'the-protein-that-got-lost': {
@@ -178,7 +186,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#e07a5f',
     stages: LOST_PROTEIN_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createLostProteinEntities,
+    createEntities: withSideQuest('the-protein-that-got-lost', createLostProteinEntities),
     createInitialCellular: () => ({ ...LOST_PROTEIN_INITIAL_CELLULAR }),
   },
   'folding-under-pressure': {
@@ -198,7 +206,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#fb923c',
     stages: FOLDING_PRESSURE_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createFoldingPressureEntities,
+    createEntities: withSideQuest('folding-under-pressure', createFoldingPressureEntities),
     createInitialCellular: () => ({ ...FOLDING_PRESSURE_INITIAL_CELLULAR }),
   },
   'package-outside-world': {
@@ -218,7 +226,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#34d399',
     stages: PACKAGE_WORLD_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createPackageWorldEntities,
+    createEntities: withSideQuest('package-outside-world', createPackageWorldEntities),
     createInitialCellular: () => ({ ...PACKAGE_WORLD_INITIAL_CELLULAR }),
   },
   'the-message-from-outside': {
@@ -238,7 +246,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#38bdf8',
     stages: MSG_OUTSIDE_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createMessageOutsideEntities,
+    createEntities: withSideQuest('the-message-from-outside', createMessageOutsideEntities),
     createInitialCellular: () => ({ ...MSG_OUTSIDE_INITIAL_CELLULAR }),
   },
   'the-disappearing-receptor': {
@@ -258,7 +266,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#38bdf8',
     stages: DISAPPEARING_REC_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createDisappearingReceptorEntities,
+    createEntities: withSideQuest('the-disappearing-receptor', createDisappearingReceptorEntities),
     createInitialCellular: () => ({ ...DISAPPEARING_REC_INITIAL_CELLULAR }),
   },
   'take-out-the-garbage': {
@@ -278,7 +286,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#e85d75',
     stages: GARBAGE_STAGES,
     zones: GARBAGE_CLEANUP_ZONES,
-    createEntities: createGarbageEntities,
+    createEntities: withSideQuest('take-out-the-garbage', createGarbageEntities),
     createInitialCellular: () => ({ ...GARBAGE_INITIAL_CELLULAR }),
   },
   'energy-crisis': {
@@ -298,7 +306,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#f5b942',
     stages: ENERGY_CRISIS_STAGES,
     zones: ENERGY_CRISIS_ZONES,
-    createEntities: createEnergyCrisisEntities,
+    createEntities: withSideQuest('energy-crisis', createEnergyCrisisEntities),
     createInitialCellular: () => ({ ...ENERGY_CRISIS_INITIAL_CELLULAR }),
   },
   'the-broken-membrane': {
@@ -318,7 +326,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#e8a26a',
     stages: BROKEN_MEMBRANE_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createBrokenMembraneEntities,
+    createEntities: withSideQuest('the-broken-membrane', createBrokenMembraneEntities),
     createInitialCellular: () => ({ ...BROKEN_MEMBRANE_INITIAL_CELLULAR }),
   },
   'should-we-divide': {
@@ -338,7 +346,7 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     accentColor: '#c084fc',
     stages: DIVIDE_STAGES,
     zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: createDivideEntities,
+    createEntities: withSideQuest('should-we-divide', createDivideEntities),
     createInitialCellular: () => ({ ...DIVIDE_INITIAL_CELLULAR }),
   },
 };

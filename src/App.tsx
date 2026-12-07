@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  BiologicalZoomLevel,
   CellularDynamicsState,
   GameScreenState,
   GameSettings,
@@ -60,8 +61,15 @@ import {
 } from './components/VictoryCelebrationOverlay';
 import { MissionCompleteModal, PauseModal } from './components/StatusModals';
 import { MissionWelcomeModal } from './components/MissionWelcomeModal';
+import { ZoomTransitionOverlay } from './components/ZoomTransitionOverlay';
 import { getMissionReward } from './data/rewardsTrove';
 import { getMissionWelcome } from './data/missionWelcomes';
+import { getMissionSideQuestMeta } from './data/missionSideQuests';
+import {
+  BIOLOGICAL_ZOOM_ORDER,
+  getZoomDirection,
+  stepZoomLevel,
+} from './engine/zoomScale';
 
 type ActiveOverlay =
   | 'none'
@@ -116,6 +124,11 @@ export default function App() {
   const [welcomeIsRevisit, setWelcomeIsRevisit] = useState<boolean>(false);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
   const [rendererRetryCount, setRendererRetryCount] = useState<number>(0);
+  const [zoomLevel, setZoomLevel] = useState<BiologicalZoomLevel>('organelle');
+  const [zoomTransition, setZoomTransition] = useState<{
+    key: number;
+    direction: 'in' | 'out';
+  }>({ key: 0, direction: 'in' });
 
   const [cellular, setCellular] = useState<CellularDynamicsState>(() =>
     createInitialCellularState(initialSave.completedMissions.length > 0)
@@ -165,6 +178,7 @@ export default function App() {
   const overlayRef = useRef(activeOverlay);
   const toolRef = useRef(selectedTool);
   const cellularRef = useRef(cellular);
+  const zoomLevelRef = useRef<BiologicalZoomLevel>(zoomLevel);
   const nearbyPortalRef = useRef<OrganelleId | null>(null);
   const feedbackTimerRef = useRef<number>(0);
   const cellularSyncAccumRef = useRef<number>(0);
@@ -192,6 +206,7 @@ export default function App() {
   overlayRef.current = activeOverlay;
   toolRef.current = selectedTool;
   cellularRef.current = cellular;
+  zoomLevelRef.current = zoomLevel;
   calibrationRef.current = calibration;
 
   const showTransientFeedback = useCallback((fb: InteractionFeedback) => {
@@ -258,6 +273,34 @@ export default function App() {
     handleUpdateSettings({ cameraMode: nextMode });
     rendererRef.current?.setCameraMode(nextMode);
   }, [handleUpdateSettings]);
+
+  const handleSetZoomLevel = useCallback((next: BiologicalZoomLevel) => {
+    const prev = zoomLevelRef.current;
+    const dir = getZoomDirection(prev, next);
+    if (dir === 'same') return;
+    zoomLevelRef.current = next;
+    setZoomLevel(next);
+    rendererRef.current?.setZoomLevel(next);
+    bioAudio.playScan();
+    setZoomTransition((cur) => ({
+      key: cur.key + 1,
+      direction: dir,
+    }));
+  }, []);
+
+  // Mount/unmount the live 3D Protein NPC in front of the player during Mission Welcome RPG dialogue
+  useEffect(() => {
+    const showWelcomeNpc =
+      screenState === 'playing' &&
+      worldMode === 'mission' &&
+      activeOverlay === 'welcome';
+    if (showWelcomeNpc) {
+      const welcome = getMissionWelcome(activeMissionId);
+      rendererRef.current?.setWelcomeNpc(welcome.portraitKind, welcome.accentColor);
+    } else {
+      rendererRef.current?.setWelcomeNpc(null);
+    }
+  }, [screenState, worldMode, activeOverlay, activeMissionId, rendererRetryCount]);
 
   // Watch viewport size for responsive touch controls
   useEffect(() => {
@@ -459,6 +502,10 @@ export default function App() {
           onInspectRequest: (target) => {
             handleInspectTarget(target);
           },
+          onZoomWheelRequest: (direction) => {
+            const next = stepZoomLevel(zoomLevelRef.current, direction);
+            handleSetZoomLevel(next);
+          },
           onCellularTick: (dt) => {
             const isMission = worldModeRef.current === 'mission';
             const nextCell = tickCellularDynamics(
@@ -481,6 +528,7 @@ export default function App() {
 
       renderer.setWaypointOrganelle('nucleus');
       renderer.setSelectedTool(toolRef.current);
+      renderer.setZoomLevel(zoomLevelRef.current);
       renderer.setScreenState(screenStateRef.current);
       if (worldModeRef.current === 'mission') {
         const bp = getMissionBlueprint(missionRuntimeRef.current.missionId);
@@ -728,9 +776,8 @@ export default function App() {
         return;
       }
 
+      // RPG Welcome dialogue manages its own Enter/Space/Arrow stepping
       if (overlayRef.current === 'welcome' && (e.code === 'Enter' || e.code === 'Space')) {
-        e.preventDefault();
-        setActiveOverlay('none');
         return;
       }
 
@@ -797,6 +844,23 @@ export default function App() {
         setHudDrawerOpen((open) => !open);
         return;
       }
+      if ((e.code === 'BracketRight' || e.code === 'Equal') && overlayRef.current === 'none') {
+        e.preventDefault();
+        handleSetZoomLevel(stepZoomLevel(zoomLevelRef.current, 1));
+        return;
+      }
+      if ((e.code === 'BracketLeft' || e.code === 'Minus') && overlayRef.current === 'none') {
+        e.preventDefault();
+        handleSetZoomLevel(stepZoomLevel(zoomLevelRef.current, -1));
+        return;
+      }
+      if (e.code === 'KeyZ' && overlayRef.current === 'none') {
+        e.preventDefault();
+        const curIdx = BIOLOGICAL_ZOOM_ORDER.indexOf(zoomLevelRef.current);
+        const nextLevel = BIOLOGICAL_ZOOM_ORDER[(curIdx + 1) % BIOLOGICAL_ZOOM_ORDER.length];
+        handleSetZoomLevel(nextLevel);
+        return;
+      }
 
       // Molecular Tool selection 1-6
       if (overlayRef.current === 'none' && e.key >= '1' && e.key <= '6') {
@@ -808,7 +872,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleStartGame, handleToggleCameraMode, scannedTarget]);
+  }, [handleSetZoomLevel, handleStartGame, handleToggleCameraMode, scannedTarget]);
 
   const lang = settings.language;
   const activeBlueprint = getMissionBlueprint(activeMissionId);
@@ -944,17 +1008,34 @@ export default function App() {
           hudDrawerOpen={hudDrawerOpen}
           onToggleHudDrawer={() => setHudDrawerOpen((open) => !open)}
           onToggleCameraMode={handleToggleCameraMode}
+          zoomLevel={zoomLevel}
+          onSetZoomLevel={handleSetZoomLevel}
+          sideQuestMeta={worldMode === 'mission' ? getMissionSideQuestMeta(activeMissionId) : null}
         />
       )}
 
-      {/* MISSION START PROTEIN WELCOME BRIEFING */}
+      {/* OPTICAL MAGNIFICATION ZOOM TRANSITION OVERLAY */}
+      {screenState === 'playing' && activeOverlay === 'none' && zoomTransition.key > 0 && (
+        <ZoomTransitionOverlay
+          zoomLevel={zoomLevel}
+          direction={zoomTransition.direction}
+          triggerKey={zoomTransition.key}
+          lang={lang}
+          reducedMotion={settings.reducedMotion}
+        />
+      )}
+
+      {/* MISSION START 3D PROTEIN RPG WELCOME DIALOGUE */}
       <MissionWelcomeModal
         open={screenState === 'playing' && worldMode === 'mission' && activeOverlay === 'welcome'}
         lang={lang}
         missionTitle={activeBlueprint.title}
         stageCount={activeBlueprint.stages.length}
         briefing={getMissionWelcome(activeMissionId)}
+        sideQuestMeta={getMissionSideQuestMeta(activeMissionId)}
         isRevisit={welcomeIsRevisit}
+        webglUnavailable={webglUnavailable}
+        onDialogueAdvance={() => rendererRef.current?.pulseWelcomeNpc()}
         onBegin={() => setActiveOverlay('none')}
         onReturnToLobby={handleReturnToLobby}
       />

@@ -6,6 +6,8 @@ export type WorldMode = 'lobby' | 'mission';
 
 export type CameraMode = 'first_person' | 'aerial';
 
+export type BiologicalZoomLevel = 'whole_cell' | 'organelle' | 'complex' | 'molecule';
+
 export type OrganelleId =
   | 'nucleus'
   | 'rough_er'
@@ -219,7 +221,12 @@ export type MolecularVisualKind =
   | 'damaged_mito_sensor'
   | 'autophagosome_cup'
   | 'vatpase_pump'
-  | 'autolysosome_fusion';
+  | 'autolysosome_fusion'
+  // Side-Quest Supply & Membrane Bioenergetics Stations
+  | 'glut_transporter'
+  | 'glucose_shuttle'
+  | 'respiration_hub'
+  | 'nutrient_importer';
 
 export interface MoleculeEntity {
   id: string;
@@ -251,6 +258,11 @@ export interface MoleculeEntity {
   wrongToolHint: LocalizedText;
   successMessage: LocalizedText;
   completed: boolean;
+  /** Optional multi-step supply side quest metadata (stageIndex === -2) */
+  sideQuestStepIndex?: number;
+  sideQuestTotalSteps?: number;
+  sideQuestTitle?: LocalizedText;
+  sideQuestWhy?: LocalizedText;
 }
 
 export interface MissionStageDef {

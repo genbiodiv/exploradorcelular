@@ -48,6 +48,7 @@ import {
   computeSwimVelocityTarget,
   getLabyrinthFloorHeight,
   getLobbyFloorHeight,
+  resolveKeyboardSwimAndRotate,
 } from './topology';
 import { computeVictoryCelebrationFrame } from './victoryCinematics';
 import {
@@ -57,6 +58,13 @@ import {
   getMissionReward,
 } from '../data/rewardsTrove';
 import { MISSION_WELCOMES, getMissionWelcome } from '../data/missionWelcomes';
+import {
+  BIOLOGICAL_ZOOM_ORDER,
+  BIOLOGICAL_ZOOM_SPECS,
+  getZoomDirection,
+  stepZoomLevel,
+} from './zoomScale';
+import { getMissionSideQuestMeta } from '../data/missionSideQuests';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -701,6 +709,132 @@ test('all 13 playable missions have a unique key protein welcome briefing with p
     assert.ok(welcome.ifItFails.en.length >= 25 && welcome.ifItFails.es.length >= 25);
   }
 });
+
+test('desktop keyboard controls map Shift+direction keys to rotation and Space+direction keys to 3D swimming', () => {
+  // Shift + Left rotates left (+yaw) without moving or diving
+  const rotLeft = resolveKeyboardSwimAndRotate(new Set(['ShiftLeft', 'ArrowLeft']));
+  assert.equal(rotLeft.rotateYaw, 1);
+  assert.equal(rotLeft.rotatePitch, 0);
+  assert.equal(rotLeft.moveForward, 0);
+  assert.equal(rotLeft.moveStrafe, 0);
+  assert.equal(rotLeft.moveVertical, 0);
+
+  // Shift + Right / W rotates right (-yaw) and tilts up (+pitch)
+  const rotRightUp = resolveKeyboardSwimAndRotate(new Set(['ShiftRight', 'KeyD', 'KeyW']));
+  assert.equal(rotRightUp.rotateYaw, -1);
+  assert.equal(rotRightUp.rotatePitch, 1);
+  assert.equal(rotRightUp.moveForward, 0);
+  assert.equal(rotRightUp.moveVertical, 0);
+
+  // Space + direction keys swims fluidly without forced upward drift
+  const swimSpaceFwd = resolveKeyboardSwimAndRotate(new Set(['Space', 'ArrowUp']));
+  assert.ok(swimSpaceFwd.moveForward > 1.0);
+  assert.equal(swimSpaceFwd.moveStrafe, 0);
+  assert.equal(swimSpaceFwd.moveVertical, 0);
+  assert.equal(swimSpaceFwd.rotateYaw, 0);
+
+  // Space + Left strafes/swims left cleanly
+  const swimSpaceLeft = resolveKeyboardSwimAndRotate(new Set(['Space', 'ArrowLeft']));
+  assert.ok(swimSpaceLeft.moveStrafe < -1.0);
+  assert.equal(swimSpaceLeft.moveVertical, 0);
+  assert.equal(swimSpaceLeft.rotateYaw, 0);
+
+  // Plain WASD / Arrows still swim smoothly
+  const plainSwim = resolveKeyboardSwimAndRotate(new Set(['KeyW']));
+  assert.equal(plainSwim.moveForward, 1);
+  assert.equal(plainSwim.moveVertical, 0);
+
+  // Standalone Space rises and standalone Shift/C dives
+  assert.equal(resolveKeyboardSwimAndRotate(new Set(['Space'])).moveVertical, 1);
+  assert.equal(resolveKeyboardSwimAndRotate(new Set(['ShiftLeft'])).moveVertical, -1);
+  assert.equal(resolveKeyboardSwimAndRotate(new Set(['KeyC'])).moveVertical, -1);
+});
+
+test('multi-scale biological zoom transitions smoothly across Whole Cell, Organelle, Complex, and Molecule scales', () => {
+  assert.deepEqual(BIOLOGICAL_ZOOM_ORDER, ['whole_cell', 'organelle', 'complex', 'molecule']);
+
+  // FOV must strictly narrow as magnification increases from 50 µm down to 2 nm
+  const fovs = BIOLOGICAL_ZOOM_ORDER.map((lvl) => BIOLOGICAL_ZOOM_SPECS[lvl].fov);
+  assert.ok(fovs[0] > fovs[1] && fovs[1] > fovs[2] && fovs[2] > fovs[3], `Expected strictly narrowing FOVs, got ${fovs.join(' > ')}`);
+  assert.equal(BIOLOGICAL_ZOOM_SPECS.whole_cell.revealMicroParticles, false);
+  assert.equal(BIOLOGICAL_ZOOM_SPECS.organelle.revealMicroParticles, false);
+  assert.equal(BIOLOGICAL_ZOOM_SPECS.complex.revealMicroParticles, true);
+  assert.equal(BIOLOGICAL_ZOOM_SPECS.molecule.revealMicroParticles, true);
+
+  // Stepping & direction clamps cleanly at endpoints
+  assert.equal(stepZoomLevel('whole_cell', -1), 'whole_cell');
+  assert.equal(stepZoomLevel('whole_cell', 1), 'organelle');
+  assert.equal(stepZoomLevel('organelle', 1), 'complex');
+  assert.equal(stepZoomLevel('complex', 1), 'molecule');
+  assert.equal(stepZoomLevel('molecule', 1), 'molecule');
+  assert.equal(stepZoomLevel('molecule', -1), 'complex');
+
+  assert.equal(getZoomDirection('whole_cell', 'molecule'), 'in');
+  assert.equal(getZoomDirection('molecule', 'organelle'), 'out');
+  assert.equal(getZoomDirection('complex', 'complex'), 'same');
+});
+
+test('all 13 playable missions embed a 3-step Supply Side Quest enforcing sequential glucose-to-ATP/material replenishment', () => {
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    const meta = getMissionSideQuestMeta(bp.id);
+    assert.equal(meta.missionId, bp.id);
+    assert.ok(meta.demandSummary.en.length > 20 && meta.energyNote.en.length > 20);
+
+    const entities = bp.createEntities();
+    const sqSteps = entities
+      .filter((e) => e.stageIndex === -2)
+      .sort((a, b) => (a.sideQuestStepIndex ?? 0) - (b.sideQuestStepIndex ?? 0));
+    assert.equal(sqSteps.length, 3, `${bp.id} should have 3 Supply Side Quest stations`);
+    for (let i = 0; i < sqSteps.length; i++) {
+      assert.equal(sqSteps[i].sideQuestStepIndex, i);
+      assert.equal(
+        isInsideZones(sqSteps[i].position.x, sqSteps[i].position.z, bp.zones),
+        true,
+        `${bp.id} side quest step ${i + 1} out of navigable bounds`
+      );
+    }
+  }
+
+  // End-to-end bioenergetics check on From Gene to Signal when ATP & Materials are critically depleted
+  const g2s = PLAYABLE_MISSIONS['from-gene-to-signal'];
+  const depletedCellular = { ...g2s.createInitialCellular(false), atp: 2, resources: 1 };
+  let runtime = createMissionRuntime(
+    g2s.id,
+    g2s.createEntities(),
+    g2s.stages.length,
+    depletedCellular
+  );
+
+  // Main Stage 1 is blocked by depleted ATP/Materials
+  const blockedMain = evaluateMolecularInteraction(runtime, 'g2s_chromatin', 'catalyst');
+  assert.equal(blockedMain.feedback.ok, false);
+  assert.match(blockedMain.feedback.message.en, /ATP|materials/i);
+
+  const sqSteps = runtime.entities
+    .filter((e) => e.stageIndex === -2)
+    .sort((a, b) => (a.sideQuestStepIndex ?? 0) - (b.sideQuestStepIndex ?? 0));
+
+  // Skipping straight to Step 3 (Mitochondrial Respiration) before membrane GLUT glucose intake is blocked
+  const prematureResp = evaluateMolecularInteraction(runtime, sqSteps[2].id, sqSteps[2].requiredTool);
+  assert.equal(prematureResp.feedback.ok, false);
+
+  // Complete Step 1 (GLUT intake) -> Step 2 (Glycolysis Pyruvate Shuttle) -> Step 3 (Mitochondrial Respiration)
+  for (const step of sqSteps) {
+    const res = evaluateMolecularInteraction(runtime, step.id, step.requiredTool);
+    assert.equal(res.feedback.ok, true, `Side quest ${step.id} failed: ${res.feedback.message.en}`);
+    runtime = res.nextState;
+  }
+
+  assert.ok(runtime.cellular.atp >= 50, `Expected ATP surge >= 50 after supply chain, got ${runtime.cellular.atp}`);
+  assert.ok(runtime.cellular.resources >= 40, `Expected Materials surge >= 40 after supply chain, got ${runtime.cellular.resources}`);
+
+  // Main Stage 1 is now unlocked and succeeds!
+  const unlockedMain = evaluateMolecularInteraction(runtime, 'g2s_chromatin', 'catalyst');
+  assert.equal(unlockedMain.feedback.ok, true);
+  assert.equal(unlockedMain.nextState.currentStageIndex, 1);
+});
+
+
 
 
 

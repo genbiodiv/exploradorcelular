@@ -18,8 +18,12 @@ import {
   Award,
   X,
   MessageCircle,
+  ZoomIn,
+  Zap,
+  CheckCircle2,
 } from 'lucide-react';
 import type {
+  BiologicalZoomLevel,
   CameraMode,
   CellularDynamicsState,
   GameSettings,
@@ -34,6 +38,7 @@ import type {
   WorldMode,
 } from '../types/game';
 import type { ProjectedLabel } from '../three/CellWorldRenderer';
+import type { MissionSideQuestMeta } from '../data/missionSideQuests';
 import { MOLECULAR_TOOLS, UI_STRINGS, t } from '../i18n/translations';
 import { ORGANELLES } from '../data/organelles';
 import {
@@ -42,6 +47,7 @@ import {
   evaluateReticleCue,
   formatDistanceLabel,
 } from '../engine/guidance';
+import { BIOLOGICAL_ZOOM_ORDER, getZoomSpec } from '../engine/zoomScale';
 
 interface GameHUDProps {
   worldMode: WorldMode;
@@ -83,6 +89,9 @@ interface GameHUDProps {
   onTriggerInspect: () => void;
   onJumpCheckpoint: () => void;
   onOpenBriefing: () => void;
+  zoomLevel: BiologicalZoomLevel;
+  onSetZoomLevel: (level: BiologicalZoomLevel) => void;
+  sideQuestMeta: MissionSideQuestMeta | null;
 }
 
 function renderToolIcon(toolId: MolecularToolId, color: string) {
@@ -171,6 +180,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onTriggerInspect,
   onJumpCheckpoint,
   onOpenBriefing,
+  zoomLevel,
+  onSetZoomLevel,
+  sideQuestMeta,
 }) => {
   const lang = settings.language;
   const [dockCollapsed, setDockCollapsed] = useState(false);
@@ -204,6 +216,23 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           activeStageEntity?.name
         )
       : null;
+
+  const sideQuestEntities =
+    worldMode === 'mission'
+      ? missionEntities
+          .filter((e) => e.stageIndex === -2)
+          .sort((a, b) => (a.sideQuestStepIndex ?? 0) - (b.sideQuestStepIndex ?? 0))
+      : [];
+  const sideQuestCompletedCount = sideQuestEntities.filter((e) => e.completed).length;
+  const activeSideQuestEntity = sideQuestEntities.find((e) => !e.completed) ?? null;
+  const activeSideQuestBearing = activeSideQuestEntity
+    ? computeRelativeBearing(playerPos, playerYaw, activeSideQuestEntity.position, 2.4)
+    : null;
+  const activeSideQuestTool = activeSideQuestEntity
+    ? MOLECULAR_TOOLS.find((m) => m.id === activeSideQuestEntity.requiredTool) ?? null
+    : null;
+
+  const activeZoomSpec = getZoomSpec(zoomLevel);
 
   const nearbyOrg = nearbyPortalOrganelle
     ? ORGANELLES.find((o) => o.id === nearbyPortalOrganelle)
@@ -440,37 +469,129 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             )}
 
-            {/* Compact Cellular Dynamics Strip inside the collapsible drawer */}
+            {/* Supply & Bioenergetics Side Quest Tracker (Energy & Raw Material Demands) */}
+            {worldMode === 'mission' && sideQuestMeta && sideQuestEntities.length > 0 && (
+              <div
+                data-testid="supply-side-quest-panel"
+                className="pt-2 border-t border-[#fbbf24]/22 space-y-1 text-[11px]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#fbbf24] min-w-0 truncate">
+                    <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t(UI_STRINGS.supplySideQuest, lang)}</span>
+                  </span>
+                  <span className="font-mono-num text-[10px] text-[#fde68a] shrink-0">
+                    {sideQuestCompletedCount}/{sideQuestEntities.length}
+                  </span>
+                </div>
+
+                {activeSideQuestEntity && activeSideQuestBearing ? (
+                  <>
+                    <div className="text-[#d7f1ec] min-w-0 truncate">
+                      <span className="font-mono-num text-[#34d399] mr-1">
+                        {activeSideQuestBearing.arrow}{' '}
+                        {formatDistanceLabel(activeSideQuestBearing.distance, lang)}
+                      </span>
+                      <span className="font-medium text-white">
+                        {t(activeSideQuestEntity.name, lang)}
+                      </span>
+                    </div>
+                    {activeSideQuestTool && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-[#9ec4ce] truncate">
+                          {t(activeSideQuestTool.name, lang)} [{activeSideQuestTool.keyHint}] · +
+                          {activeSideQuestEntity.atpReward} ATP · +
+                          {activeSideQuestEntity.resourceReward} {t(UI_STRINGS.materialsLabel, lang)}
+                        </span>
+                        {selectedTool !== activeSideQuestTool.id && (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={(e) => {
+                              e.currentTarget.blur();
+                              onSelectTool(activeSideQuestTool.id);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-[#143734] hover:bg-[#1b4d48] border border-[#34d399]/50 text-[10px] font-semibold text-[#6ee7b7] cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            {t(UI_STRINGS.equipNow, lang)} [{activeSideQuestTool.keyHint}]
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {activeSideQuestEntity.sideQuestWhy && (
+                      <p className="text-[10px] text-[#bfe3eb] leading-snug">
+                        {t(activeSideQuestEntity.sideQuestWhy, lang)}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6ee7b7]">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t(UI_STRINGS.supplyComplete, lang)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Compact Cellular Dynamics Strip inside the collapsible drawer (ATP & Materials prominently paired) */}
             <div
-              className="pt-2 border-t border-[#5cd6c8]/15 grid grid-cols-4 gap-2 text-[11px]"
+              className="pt-2 border-t border-[#5cd6c8]/15 space-y-1.5 text-[11px]"
               data-testid="cellular-status-strip"
             >
-              {[
-                { label: t(UI_STRINGS.atp, lang), val: cellular.atp, color: '#fbbf24' },
-                { label: t(UI_STRINGS.foldingCap, lang), val: cellular.foldingCapacity, color: '#a78bfa' },
-                { label: t(UI_STRINGS.signaling, lang), val: cellular.signalingActivity, color: '#38bdf8' },
-                {
-                  label: t(UI_STRINGS.stress, lang),
-                  val: cellular.cellularStress,
-                  color: cellular.cellularStress > 55 ? '#f87171' : '#34d399',
-                },
-              ].map((m) => (
-                <div key={m.label} className="min-w-0">
-                  <div className="flex items-center justify-between gap-1 text-[10px] text-[#9ec4ce]">
-                    <span className="truncate">{m.label}</span>
-                    <span className="font-mono-num text-[#eff9fb] shrink-0">{Math.round(m.val)}</span>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { label: t(UI_STRINGS.atp, lang), val: cellular.atp, color: '#fbbf24' },
+                  { label: t(UI_STRINGS.materialsLabel, lang), val: cellular.resources, color: '#34d399' },
+                ].map((m) => (
+                  <div key={m.label} className="min-w-0">
+                    <div className="flex items-center justify-between gap-1 text-[10px] text-[#bfe3eb]">
+                      <span className="truncate font-medium">{m.label}</span>
+                      <span className="font-mono-num text-[#eff9fb] shrink-0">
+                        {Math.round(m.val)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 mt-0.5 rounded-full bg-[#0f2938] overflow-hidden">
+                      <div
+                        className="h-full transition-transform duration-150 origin-left"
+                        style={{
+                          backgroundColor: m.color,
+                          transform: `scaleX(${Math.max(0.02, m.val / 100)})`,
+                        }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-1.5 mt-1 rounded-full bg-[#0f2938] overflow-hidden">
-                    <div
-                      className="h-full transition-transform duration-150 origin-left"
-                      style={{
-                        backgroundColor: m.color,
-                        transform: `scaleX(${Math.max(0.02, m.val / 100)})`,
-                      }}
-                    />
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: t(UI_STRINGS.foldingCap, lang), val: cellular.foldingCapacity, color: '#a78bfa' },
+                  { label: t(UI_STRINGS.signaling, lang), val: cellular.signalingActivity, color: '#38bdf8' },
+                  {
+                    label: t(UI_STRINGS.stress, lang),
+                    val: cellular.cellularStress,
+                    color: cellular.cellularStress > 55 ? '#f87171' : '#34d399',
+                  },
+                ].map((m) => (
+                  <div key={m.label} className="min-w-0">
+                    <div className="flex items-center justify-between gap-1 text-[10px] text-[#9ec4ce]">
+                      <span className="truncate">{m.label}</span>
+                      <span className="font-mono-num text-[#eff9fb] shrink-0">
+                        {Math.round(m.val)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 mt-0.5 rounded-full bg-[#0f2938] overflow-hidden">
+                      <div
+                        className="h-full transition-transform duration-150 origin-left"
+                        style={{
+                          backgroundColor: m.color,
+                          transform: `scaleX(${Math.max(0.02, m.val / 100)})`,
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
 
@@ -589,6 +710,48 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-lg bg-[#071620]/88 hover:bg-[#133245] border border-[#5cd6c8]/22 flex items-center justify-center text-[#d8f1f5] transition-colors cursor-pointer"
               >
                 <Icon className="w-4 h-4" />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Multi-Scale Biological Zoom Bar (Whole Cell · Organelle · Complex · Molecule) */}
+        <div
+          role="group"
+          aria-label={t(UI_STRINGS.zoomScaleLabel, lang)}
+          data-testid="biological-zoom-bar"
+          className="flex items-center gap-0.5 p-1 rounded-lg bg-[#071620]/90 border border-[#5cd6c8]/24 shadow-lg"
+        >
+          <span
+            className="hidden sm:inline-flex items-center gap-1 px-1.5 text-[10px] font-mono-num text-[#8dc7d2] whitespace-nowrap"
+            title={t(UI_STRINGS.zoomShortcutHint, lang)}
+          >
+            <ZoomIn className="w-3.5 h-3.5" style={{ color: activeZoomSpec.accentColor }} aria-hidden="true" />
+            <span style={{ color: activeZoomSpec.accentColor }}>{activeZoomSpec.scaleBarText}</span>
+          </span>
+          {BIOLOGICAL_ZOOM_ORDER.map((lvl) => {
+            const spec = getZoomSpec(lvl);
+            const active = zoomLevel === lvl;
+            return (
+              <button
+                key={lvl}
+                type="button"
+                tabIndex={-1}
+                aria-pressed={active}
+                data-testid={`zoom-level-${lvl}`}
+                title={`${t(spec.label, lang)} (${spec.scaleBarText} · ${spec.magnificationText}) — ${t(UI_STRINGS.zoomShortcutHint, lang)}`}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onSetZoomLevel(lvl);
+                }}
+                className={`px-2 py-1 rounded-md text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap border ${
+                  active
+                    ? 'bg-[#12384a] text-white'
+                    : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
+                }`}
+                style={active ? { borderColor: `${spec.accentColor}99` } : undefined}
+              >
+                {t(spec.shortLabel, lang)}
               </button>
             );
           })}

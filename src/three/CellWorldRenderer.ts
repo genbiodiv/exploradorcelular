@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type {
+  BiologicalZoomLevel,
   CameraMode,
   GameScreenState,
   GameSettings,
@@ -45,9 +46,21 @@ import {
   computeSwimVelocityTarget,
   getLabyrinthFloorHeight,
   getLobbyFloorHeight,
+  resolveKeyboardSwimAndRotate,
 } from '../engine/topology';
 import { computeVictoryCelebrationFrame } from '../engine/victoryCinematics';
 import { buildRelicModel } from './relicBuilder';
+import {
+  buildPlasmaMembraneFeatures,
+  type MembraneFeatureTarget,
+} from './membraneBuilder';
+import {
+  animateProteinNpc,
+  buildProteinNpcModel,
+  type ProteinNpcHandle,
+} from './proteinNpcBuilder';
+import { getZoomDirection, getZoomSpec } from '../engine/zoomScale';
+import type { ProteinPortraitKind } from '../data/missionWelcomes';
 import type { MissionRelic } from '../data/rewardsTrove';
 import type { VictoryCelebrationHudState } from '../components/VictoryCelebrationOverlay';
 
@@ -82,6 +95,7 @@ export interface CellWorldCallbacks {
   onInteractRequest: (target: InspectedTarget | null) => void;
   onInspectRequest: (target: InspectedTarget | null) => void;
   onCellularTick: (dt: number) => void;
+  onZoomWheelRequest?: (direction: 1 | -1) => void;
 }
 
 // Pre-allocated scratch math helpers to avoid per-frame GC allocations
@@ -143,12 +157,34 @@ export class CellWorldRenderer {
   private labyrinthGroup = new THREE.Group();
   private organelleHandles: OrganelleMeshHandle[] = [];
   private organelleColliders: SphereCollider[] = [];
+  private membraneInspectables: MembraneFeatureTarget[] = [];
+  private membraneAnimatedParts: THREE.Object3D[] = [];
   private moleculeHandles = new Map<string, MoleculeMeshHandle>();
   private moleculeEntities: MoleculeEntity[] = [];
   private activeMissionStageIndex = 0;
   private activeMissionStages: MissionStageDef[] = GENE_TO_SIGNAL_STAGES;
   private activeMissionZones: CorridorZone[] = GENE_TO_SIGNAL_ZONES;
   private activeMissionBiome: MissionBiome = 'gene_to_signal';
+
+  // Live 3D Welcome RPG Protein Host NPC (camera-mounted so zero extra WebGL contexts are created)
+  private welcomeNpcAnchor = new THREE.Group();
+  private welcomeNpcLight!: THREE.PointLight;
+  private welcomeNpcHandle: ProteinNpcHandle | null = null;
+
+  // 4-Tier Biological Magnification / Zoom System + 3D Scale Warp Animation
+  private zoomLevel: BiologicalZoomLevel = 'organelle';
+  private zoomFovCurrent = 72;
+  private zoomPullbackCurrent = 0;
+  private zoomHeightCurrent = 0;
+  private zoomDollyCurrent = 0;
+  private zoomWarpLife = 0;
+  private zoomWarpDuration = 0.62;
+  private zoomWarpDirection: 'in' | 'out' = 'in';
+  private zoomWarpRing!: THREE.Mesh;
+  private zoomWarpRingOuter!: THREE.Mesh;
+  private microOrbitalGroup = new THREE.Group();
+  private microOrbitalMeshes: THREE.Mesh[] = [];
+  private lastWheelZoomMs = 0;
 
   private ambientMesh!: THREE.InstancedMesh;
   private ambientBaseData: Array<{ x: number; y: number; z: number; phase: number; speed: number; scale: number }> = [];
@@ -304,6 +340,16 @@ export class CellWorldRenderer {
     this.buildLobbyScene();
     this.buildAmbientParticles();
     this.buildBurstParticles();
+    this.buildZoomEffects();
+
+    // Camera-mounted RPG Welcome Protein NPC showcase anchor
+    this.welcomeNpcAnchor.position.set(0, 0.44, -3.55);
+    this.welcomeNpcAnchor.visible = false;
+    this.welcomeNpcLight = new THREE.PointLight(0xdff8ff, 9, 10, 1.5);
+    this.welcomeNpcLight.position.set(1.2, 1.4, -1.6);
+    this.welcomeNpcLight.visible = false;
+    this.camera.add(this.welcomeNpcAnchor);
+    this.camera.add(this.welcomeNpcLight);
 
     // Build Bio-Explorer player avatar (1st-person arms on camera + full-body aerial rig in world)
     this.avatar = buildPlayerAvatar();
@@ -315,6 +361,7 @@ export class CellWorldRenderer {
     this.scene.add(this.lobbyGroup);
     this.scene.add(this.labyrinthGroup);
     this.labyrinthGroup.visible = false;
+    this.zoomFovCurrent = initialSettings.fov;
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -531,6 +578,12 @@ export class CellWorldRenderer {
       this.lobbyGroup.add(ring);
     }
 
+    // 2b. Outer Plasma Membrane Embedded Transmembrane Proteins & Cholesterol-Rich Lipid Rafts
+    const membraneDecor = buildPlasmaMembraneFeatures(CELL_RADIUS);
+    this.lobbyGroup.add(membraneDecor.group);
+    this.membraneInspectables = membraneDecor.inspectables;
+    this.membraneAnimatedParts = membraneDecor.animatedParts;
+
     // 3. True 3D Multi-Elevation Cytoskeletal Microtubule Highways & Volumetric Overhead Arches
     const trackMat = new THREE.MeshStandardMaterial({
       color: 0x2d7d90,
@@ -604,6 +657,57 @@ export class CellWorldRenderer {
         radius: org.radius * 0.62,
       });
     }
+  }
+
+  private buildZoomEffects(): void {
+    // Concentric optical magnification warp rings mounted in front of the camera
+    this.zoomWarpRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.018, 8, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x5cd6c8,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      })
+    );
+    this.zoomWarpRing.position.set(0, 0, -2.4);
+    this.zoomWarpRing.visible = false;
+    this.camera.add(this.zoomWarpRing);
+
+    this.zoomWarpRingOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(1.32, 0.012, 8, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      })
+    );
+    this.zoomWarpRingOuter.position.set(0, 0, -2.5);
+    this.zoomWarpRingOuter.visible = false;
+    this.camera.add(this.zoomWarpRingOuter);
+
+    // Sub-nanometer molecular orbitals revealed when zoomed into Complex (50 nm) or Molecule (2 nm)
+    this.microOrbitalGroup.visible = false;
+    const colors = [0xfbbf24, 0x38bdf8, 0x34d399, 0xc084fc];
+    for (let i = 0; i < 16; i++) {
+      const col = colors[i % colors.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: col,
+        emissiveIntensity: 0.85,
+        roughness: 0.25,
+        metalness: 0.35,
+      });
+      const geo =
+        i % 3 === 0
+          ? new THREE.OctahedronGeometry(0.11, 0)
+          : new THREE.IcosahedronGeometry(0.085, 0);
+      const m = new THREE.Mesh(geo, mat);
+      this.microOrbitalGroup.add(m);
+      this.microOrbitalMeshes.push(m);
+    }
+    this.scene.add(this.microOrbitalGroup);
   }
 
   private buildAmbientParticles(): void {
@@ -1358,12 +1462,68 @@ export class CellWorldRenderer {
         haloMat.emissive.setHex(entity.visualKind === 'atp_node' ? 0xb45309 : 0x991b1b);
         haloMat.emissiveIntensity = 0.6;
         handle.targetProgress = 0;
+      } else if (entity.stageIndex === -2) {
+        // Highlight next active Supply Side Quest step in vivid emerald-gold
+        const stepIdx = entity.sideQuestStepIndex ?? 0;
+        const prevDone =
+          stepIdx === 0 ||
+          Boolean(
+            entities.find((e) => e.stageIndex === -2 && (e.sideQuestStepIndex ?? 0) === stepIdx - 1)
+              ?.completed
+          );
+        if (prevDone) {
+          haloMat.color.setHex(0x34d399);
+          haloMat.emissive.setHex(0xd97706);
+          haloMat.emissiveIntensity = 0.92;
+        } else {
+          haloMat.color.setHex(0x64748b);
+          haloMat.emissive.setHex(0x1e293b);
+          haloMat.emissiveIntensity = 0.35;
+        }
+        handle.targetProgress = 0;
       } else {
         haloMat.color.setHex(0x64748b);
         haloMat.emissive.setHex(0x1e293b);
         haloMat.emissiveIntensity = 0.25;
         handle.targetProgress = 0;
       }
+    }
+  }
+
+  public setWelcomeNpc(kind: ProteinPortraitKind | null, accentColor = '#38bdf8'): void {
+    if (this.welcomeNpcHandle) {
+      this.welcomeNpcAnchor.remove(this.welcomeNpcHandle.group);
+      this.welcomeNpcHandle.dispose();
+      this.welcomeNpcHandle = null;
+    }
+    if (!kind) {
+      this.welcomeNpcAnchor.visible = false;
+      this.welcomeNpcLight.visible = false;
+      return;
+    }
+    const npc = buildProteinNpcModel(kind, accentColor);
+    this.welcomeNpcHandle = npc;
+    this.welcomeNpcAnchor.add(npc.group);
+    this.welcomeNpcAnchor.visible = true;
+    this.welcomeNpcLight.color.set(accentColor);
+    this.welcomeNpcLight.visible = true;
+  }
+
+  public pulseWelcomeNpc(): void {
+    if (this.welcomeNpcHandle) {
+      this.welcomeNpcHandle.talkPulse = 1;
+    }
+  }
+
+  public setZoomLevel(level: BiologicalZoomLevel): void {
+    if (this.zoomLevel === level) return;
+    const dir = getZoomDirection(this.zoomLevel, level);
+    this.zoomLevel = level;
+    if (dir !== 'same') {
+      this.zoomWarpDirection = dir;
+      this.zoomWarpLife = this.settings.reducedMotion ? 0.12 : this.zoomWarpDuration;
+      const spec = getZoomSpec(level);
+      (this.zoomWarpRing.material as THREE.MeshBasicMaterial).color.set(spec.accentColor);
     }
   }
 
@@ -1715,6 +1875,7 @@ export class CellWorldRenderer {
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('mouseup', this.onMouseUp);
     dom.addEventListener('contextmenu', this.onContextMenu);
+    dom.addEventListener('wheel', this.onWheelZoom, { passive: true });
     dom.addEventListener('webglcontextlost', this.onContextLost);
     dom.addEventListener('webglcontextrestored', this.onContextRestored);
 
@@ -1727,6 +1888,15 @@ export class CellWorldRenderer {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (this.screenState !== 'playing') return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (
+      e.code === 'Space' ||
+      e.code === 'ArrowUp' ||
+      e.code === 'ArrowDown' ||
+      e.code === 'ArrowLeft' ||
+      e.code === 'ArrowRight'
+    ) {
+      e.preventDefault();
+    }
     this.keys.add(e.code);
   };
 
@@ -1805,6 +1975,16 @@ export class CellWorldRenderer {
     e.preventDefault();
   };
 
+  private onWheelZoom = (e: WheelEvent): void => {
+    if (this.screenState !== 'playing') return;
+    if (Math.abs(e.deltaY) < 12) return;
+    const now = performance.now();
+    if (now - this.lastWheelZoomMs < 260) return;
+    this.lastWheelZoomMs = now;
+    const dir: 1 | -1 = e.deltaY < 0 ? 1 : -1;
+    this.callbacks.onZoomWheelRequest?.(dir);
+  };
+
   private onContextLost = (e: Event): void => {
     e.preventDefault();
     this.contextLost = true;
@@ -1822,10 +2002,72 @@ export class CellWorldRenderer {
     this.renderer.setSize(width, height);
   };
 
-  private updateCameraTransform(): void {
+  private findZoomFocusPoint(): Vec3 | null {
+    if (this.worldMode === 'mission') {
+      if (this.lastReticleTarget?.kind === 'molecule' && this.lastReticleTarget.entityRef) {
+        return this.lastReticleTarget.entityRef.position;
+      }
+      const activeStageDef = this.activeMissionStages[this.activeMissionStageIndex];
+      const activeEnt = activeStageDef
+        ? this.moleculeEntities.find((e) => e.id === activeStageDef.targetEntityId)
+        : null;
+      if (activeEnt) {
+        const d = Math.hypot(
+          activeEnt.position.x - this.playerPos.x,
+          activeEnt.position.z - this.playerPos.z
+        );
+        if (d < 18) return activeEnt.position;
+      }
+      // Nearest entity within 16m
+      let best: Vec3 | null = null;
+      let bestD = 16;
+      for (const e of this.moleculeEntities) {
+        const d = Math.hypot(e.position.x - this.playerPos.x, e.position.z - this.playerPos.z);
+        if (d < bestD) {
+          bestD = d;
+          best = e.position;
+        }
+      }
+      return best;
+    }
+
+    // Lobby mode: focus nearest membrane protein/raft or organelle in front
+    if (this.lastReticleTarget?.kind === 'organelle') {
+      const mem = this.membraneInspectables.find((m) => m.id === this.lastReticleTarget?.id);
+      if (mem) return mem.position;
+      const org = ORGANELLES.find((o) => o.id === this.lastReticleTarget?.id);
+      if (org) return org.position;
+    }
+    return null;
+  }
+
+  private updateCameraTransform(dt = 0.016): void {
     const shakeSq = this.cameraTrauma * this.cameraTrauma;
     const shakeYaw = shakeSq > 0.001 ? Math.sin(this.elapsedSec * 52) * shakeSq * 0.032 : 0;
     const shakePitch = shakeSq > 0.001 ? Math.cos(this.elapsedSec * 47) * shakeSq * 0.022 : 0;
+
+    const zoomSpec = getZoomSpec(this.zoomLevel);
+    const targetFov = this.zoomLevel === 'organelle' ? this.settings.fov : zoomSpec.fov;
+    const targetPullback =
+      this.worldMode === 'lobby' ? zoomSpec.cameraPullbackLobby : zoomSpec.cameraPullbackMission;
+    const targetHeight =
+      this.worldMode === 'lobby'
+        ? zoomSpec.cameraHeightLobby
+        : this.zoomLevel === 'whole_cell'
+          ? 6.2
+          : 0;
+    const targetDolly = zoomSpec.focusDollyFactor;
+
+    const damp = this.settings.reducedMotion ? 1 : 1 - Math.exp(-7.5 * dt);
+    this.zoomFovCurrent += (targetFov - this.zoomFovCurrent) * damp;
+    this.zoomPullbackCurrent += (targetPullback - this.zoomPullbackCurrent) * damp;
+    this.zoomHeightCurrent += (targetHeight - this.zoomHeightCurrent) * damp;
+    this.zoomDollyCurrent += (targetDolly - this.zoomDollyCurrent) * damp;
+
+    if (Math.abs(this.camera.fov - this.zoomFovCurrent) > 0.04) {
+      this.camera.fov = this.zoomFovCurrent;
+      this.camera.updateProjectionMatrix();
+    }
 
     const pose = computeCameraPose(
       this.cameraMode,
@@ -1838,9 +2080,34 @@ export class CellWorldRenderer {
       shakePitch
     );
 
-    this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
-    if (pose.useLookAt) {
-      this.camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+    const yawTotal = this.playerYaw + this.sensorYawOffset;
+    let camX = pose.position.x + Math.sin(yawTotal) * this.zoomPullbackCurrent;
+    let camY = pose.position.y + this.zoomHeightCurrent;
+    let camZ = pose.position.z + Math.cos(yawTotal) * this.zoomPullbackCurrent;
+
+    // Smooth dolly toward focused molecule/complex when zoomed into Complex (50 nm) or Molecule (2 nm)
+    const focusPt = this.zoomDollyCurrent > 0.02 ? this.findZoomFocusPoint() : null;
+    if (focusPt) {
+      const dx = focusPt.x - camX;
+      const dy = focusPt.y - camY;
+      const dz = focusPt.z - camZ;
+      const dist = Math.hypot(dx, dy, dz);
+      const minStandOff = this.zoomLevel === 'molecule' ? 2.1 : 3.2;
+      if (dist > minStandOff) {
+        const moveAmt = Math.min(dist - minStandOff, dist * this.zoomDollyCurrent);
+        camX += (dx / dist) * moveAmt;
+        camY += (dy / dist) * moveAmt;
+        camZ += (dz / dist) * moveAmt;
+      }
+    }
+
+    this.camera.position.set(camX, camY, camZ);
+    if (pose.useLookAt || this.zoomPullbackCurrent > 1.5) {
+      this.camera.lookAt(
+        pose.useLookAt ? pose.lookAt.x : this.playerPos.x,
+        pose.useLookAt ? pose.lookAt.y : this.playerPos.y,
+        pose.useLookAt ? pose.lookAt.z : this.playerPos.z
+      );
     } else {
       _euler.set(pose.pitch, pose.yaw, 0, 'YXZ');
       this.camera.quaternion.setFromEuler(_euler);
@@ -1914,11 +2181,37 @@ export class CellWorldRenderer {
         hits = this.raycaster.intersectObjects(proxies, false);
       }
 
-      if (hits.length === 0) return null;
-      const orgId = hits[0].object.userData.organelleId as OrganelleId;
-      const def = ORGANELLES.find((o) => o.id === orgId);
-      if (!def) return null;
-      return this.buildOrganelleTarget(def, hits[0].distance);
+      if (hits.length > 0) {
+        const orgId = hits[0].object.userData.organelleId as OrganelleId;
+        const def = ORGANELLES.find((o) => o.id === orgId);
+        if (def) return this.buildOrganelleTarget(def, hits[0].distance);
+      }
+
+      // Check outer plasma membrane proteins & cholesterol-rich lipid rafts!
+      const membraneProxies = this.membraneInspectables.map((m) => m.hitProxy);
+      this.raycaster.setFromCamera(_centerNdc, this.camera);
+      this.raycaster.far = 42;
+      const memHits = this.raycaster.intersectObjects(membraneProxies, false);
+      if (memHits.length > 0) {
+        const featId = memHits[0].object.userData.membraneFeatureId as string;
+        const feat = this.membraneInspectables.find((m) => m.id === featId);
+        if (feat) {
+          return {
+            kind: 'organelle',
+            id: feat.id,
+            name: feat.name,
+            compartment: feat.compartment,
+            functionDesc: feat.functionDesc,
+            stateLabel: feat.stateLabel,
+            partners: feat.partners,
+            actionHint: feat.actionHint,
+            distance: memHits[0].distance,
+            accentColor: feat.accentColor,
+            portalOrganelleId: 'plasma_membrane',
+          };
+        }
+      }
+      return null;
     } else {
       const proxies = Array.from(this.moleculeHandles.values()).map((h) => h.hitProxy);
       let hits = this.raycaster.intersectObjects(proxies, false);
@@ -2174,19 +2467,21 @@ export class CellWorldRenderer {
         done?.();
       }
     } else if (this.screenState === 'playing') {
-      // 2. Fluid 3D Cytosolic Swimming Locomotion + Buoyancy
-      const moveZ =
-        (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) +
-        this.touchMoveZ;
-      const moveX =
-        (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
-        (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) +
-        this.touchMoveX;
-      const moveY =
-        (this.keys.has('Space') ? 1 : 0) -
-        (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.keys.has('KeyC') ? 1 : 0) +
-        this.touchMoveY;
+      // 2. Fluid 3D Cytosolic Swimming Locomotion + Shift-Direction Rotation + Buoyancy
+      const kb = resolveKeyboardSwimAndRotate(this.keys);
+      if (kb.rotateYaw !== 0 || kb.rotatePitch !== 0) {
+        const yawRate = 1.95 * this.settings.cameraSensitivity;
+        const pitchRate = 1.35 * this.settings.cameraSensitivity;
+        this.playerYaw += kb.rotateYaw * yawRate * dt;
+        this.playerPitch = Math.max(
+          -1.25,
+          Math.min(1.25, this.playerPitch + kb.rotatePitch * pitchRate * dt)
+        );
+      }
+
+      const moveZ = kb.moveForward + this.touchMoveZ;
+      const moveX = kb.moveStrafe + this.touchMoveX;
+      const moveY = kb.moveVertical + this.touchMoveY;
 
       this.lastMoveForward = Math.max(-1, Math.min(1, moveZ));
       this.lastMoveStrafe = Math.max(-1, Math.min(1, moveX));
@@ -2243,17 +2538,72 @@ export class CellWorldRenderer {
         }
       }
 
-      this.updateCameraTransform();
+      this.updateCameraTransform(dt);
       this.callbacks.onCellularTick(dt);
     } else {
       this.lastMoveForward = 0;
       this.lastMoveStrafe = 0;
     }
 
+    // Animate 3D RPG Welcome Protein NPC (stays alive & expressive even while gameplay is paused for dialogue!)
+    if (this.welcomeNpcHandle && this.welcomeNpcAnchor.visible) {
+      animateProteinNpc(this.welcomeNpcHandle, this.elapsedSec, dt);
+    }
+
+    // Animate 3D Zoom-Scale Optical Warp Ring & Micro-Scale Molecular Orbitals
+    if (this.zoomWarpLife > 0) {
+      this.zoomWarpLife = Math.max(0, this.zoomWarpLife - dt);
+      const tProg = 1 - this.zoomWarpLife / Math.max(0.05, this.zoomWarpDuration);
+      const fade = Math.sin(tProg * Math.PI);
+      const innerScale =
+        this.zoomWarpDirection === 'in'
+          ? THREE.MathUtils.lerp(1.7, 0.45, tProg)
+          : THREE.MathUtils.lerp(0.45, 1.75, tProg);
+      const outerScale =
+        this.zoomWarpDirection === 'in'
+          ? THREE.MathUtils.lerp(2.15, 0.72, tProg)
+          : THREE.MathUtils.lerp(0.72, 2.2, tProg);
+      this.zoomWarpRing.visible = true;
+      this.zoomWarpRingOuter.visible = true;
+      this.zoomWarpRing.scale.setScalar(innerScale);
+      this.zoomWarpRingOuter.scale.setScalar(outerScale);
+      this.zoomWarpRing.rotation.z = this.elapsedSec * 2.2;
+      this.zoomWarpRingOuter.rotation.z = -this.elapsedSec * 1.5;
+      (this.zoomWarpRing.material as THREE.MeshBasicMaterial).opacity = fade * 0.58;
+      (this.zoomWarpRingOuter.material as THREE.MeshBasicMaterial).opacity = fade * 0.36;
+    } else if (this.zoomWarpRing.visible) {
+      this.zoomWarpRing.visible = false;
+      this.zoomWarpRingOuter.visible = false;
+    }
+
+    const zoomSpecNow = getZoomSpec(this.zoomLevel);
+    const focusMicro =
+      this.screenState === 'playing' && zoomSpecNow.revealMicroParticles
+        ? this.findZoomFocusPoint()
+        : null;
+    if (focusMicro) {
+      this.microOrbitalGroup.visible = true;
+      this.microOrbitalGroup.position.set(focusMicro.x, focusMicro.y, focusMicro.z);
+      const orbitRad = this.zoomLevel === 'molecule' ? 1.05 : 1.75;
+      for (let i = 0; i < this.microOrbitalMeshes.length; i++) {
+        const m = this.microOrbitalMeshes[i];
+        const a = this.elapsedSec * (1.1 + (i % 4) * 0.32) + i * 0.85;
+        const elev = Math.sin(this.elapsedSec * 1.6 + i * 1.1) * 0.82;
+        m.position.set(Math.cos(a) * orbitRad, elev, Math.sin(a) * orbitRad);
+        m.rotation.x = a;
+        m.rotation.y = a * 1.3;
+      }
+    } else if (this.microOrbitalGroup.visible) {
+      this.microOrbitalGroup.visible = false;
+    }
+
     // Update Bio-Explorer Avatar visibility & per-frame swimming animation (skipped during victory_celebration which drives avatar directly)
     if (this.avatar && !this.victoryActive) {
-      const vis = resolveAvatarRigVisibility(this.aerialBlend, this.screenState === 'playing');
-      this.avatar.firstPersonGroup.visible = vis.showFirstPersonRig;
+      const vis = resolveAvatarRigVisibility(
+        this.aerialBlend,
+        this.screenState === 'playing' && this.zoomLevel !== 'molecule'
+      );
+      this.avatar.firstPersonGroup.visible = vis.showFirstPersonRig && this.zoomLevel !== 'complex';
       this.avatar.worldGroup.visible = vis.showWorldAvatar;
       if (this.screenState === 'playing') {
         const curFloorY =
@@ -2286,6 +2636,10 @@ export class CellWorldRenderer {
           const part = h.animatedParts[i];
           part.rotation.y += dt * (0.28 + i * 0.1) * motionScale * activityBoost;
         }
+      }
+      for (let i = 0; i < this.membraneAnimatedParts.length; i++) {
+        const mp = this.membraneAnimatedParts[i];
+        mp.rotation.y += dt * (0.65 + (i % 3) * 0.25) * motionScale;
       }
     }
 
@@ -2525,8 +2879,12 @@ export class CellWorldRenderer {
     window.removeEventListener('mousemove', this.onMouseMove);
     window.removeEventListener('mouseup', this.onMouseUp);
     dom.removeEventListener('contextmenu', this.onContextMenu);
+    dom.removeEventListener('wheel', this.onWheelZoom);
     dom.removeEventListener('webglcontextlost', this.onContextLost);
     dom.removeEventListener('webglcontextrestored', this.onContextRestored);
+
+    this.welcomeNpcHandle?.dispose();
+    this.welcomeNpcHandle = null;
 
     this.resizeObserver?.disconnect();
     this.textures.dispose();

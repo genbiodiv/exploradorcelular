@@ -26,8 +26,8 @@ export const UI_STRINGS = {
     es: 'Calibración de Sensores',
   },
   controlsHintDesktop: {
-    en: 'WASD Swim 3D · Space / Shift Rise & Dive · Mouse Look · E / Click Interact · V Camera · I Inventory & Trove · M Map · Esc Pause',
-    es: 'WASD Nadar 3D · Espacio / Shift Subir y Bajar · Ratón Mirar · E / Clic Interactuar · V Cámara · I Inventario y Tesoro · M Mapa · Esc Pausa',
+    en: 'Space + Arrows/WASD Swim · Shift + Arrows/WASD Rotate · Mouse Drag Look · E / Click Interact · V Camera · I Trove · M Map · Esc Pause',
+    es: 'Espacio + Flechas/WASD Nadar · Shift + Flechas/WASD Girar · Ratón Mirar · E / Clic Interactuar · V Cámara · I Tesoro · M Mapa · Esc Pausa',
   },
   controlsHintMobile: {
     en: 'Left Stick Swim · Up/Down Dive · Right Drag Look · Action Buttons to Interact & Scan',
@@ -70,8 +70,8 @@ export const UI_STRINGS = {
     es: 'Abrir Portal de Misión',
   },
   clickToLock: {
-    en: 'Click viewport for mouse look · Drag also rotates view',
-    es: 'Haz clic para fijar ratón · Arrastrar también gira la vista',
+    en: 'Shift + Arrows/WASD to rotate · Space + Arrows/WASD to swim · Drag also looks',
+    es: 'Shift + Flechas/WASD para girar · Espacio + Flechas/WASD para nadar · Arrastrar también mira',
   },
   map: {
     en: 'Cell Map',
@@ -208,6 +208,42 @@ export const UI_STRINGS = {
   continueMission: {
     en: 'Continue Mission',
     es: 'Continuar Misión',
+  },
+  dialogueNext: {
+    en: 'Next',
+    es: 'Siguiente',
+  },
+  dialogueBack: {
+    en: 'Back',
+    es: 'Atrás',
+  },
+  dialogueSkip: {
+    en: 'Skip Intro',
+    es: 'Saltar Intro',
+  },
+  energyDemandHeading: {
+    en: 'Energy & Raw Materials Needed',
+    es: 'Energía y Materiales Necesarios',
+  },
+  zoomScaleLabel: {
+    en: 'Zoom Scale',
+    es: 'Escala de Zoom',
+  },
+  zoomShortcutHint: {
+    en: 'Wheel or [ / ] / Z',
+    es: 'Rueda o [ / ] / Z',
+  },
+  supplySideQuest: {
+    en: 'Supply Side Quest',
+    es: 'Misión de Suministro',
+  },
+  supplyComplete: {
+    en: 'Energy & Materials Recharged',
+    es: 'Energía y Materiales Recargados',
+  },
+  materialsLabel: {
+    en: 'Materials',
+    es: 'Materiales',
   },
   howToAdvance: {
     en: 'How to Advance',
