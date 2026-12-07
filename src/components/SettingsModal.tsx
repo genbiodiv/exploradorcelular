@@ -260,6 +260,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {lang === 'en' ? 'Camera, Touch & Motion Sensors' : 'Cámara, Táctil y Sensores'}
             </h3>
 
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{t(UI_STRINGS.cameraView, lang)} [V]</span>
+              <div className="flex gap-1.5">
+                {(['first_person', 'aerial'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onUpdate({ cameraMode: mode })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border ${
+                      settings.cameraMode === mode
+                        ? 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3]'
+                        : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20'
+                    }`}
+                  >
+                    {mode === 'aerial'
+                      ? t(UI_STRINGS.cameraAerial, lang)
+                      : t(UI_STRINGS.cameraFirstPerson, lang)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <label className="flex items-center justify-between gap-4">
               <span>
                 {lang === 'en' ? 'Field of View (FOV)' : 'Campo de Visión (FOV)'}{' '}

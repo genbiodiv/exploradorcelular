@@ -8,11 +8,17 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   HelpCircle,
   Compass,
   DoorOpen,
+  Eye,
+  Orbit,
+  X,
 } from 'lucide-react';
 import type {
+  CameraMode,
   CellularDynamicsState,
   GameSettings,
   InspectedTarget,
@@ -56,6 +62,11 @@ interface GameHUDProps {
   waypointOrganelleId: OrganelleId | null;
   feedback: InteractionFeedback | null;
   transitionBanner: string | null;
+  cameraMode: CameraMode;
+  showMobileControls: boolean;
+  hudDrawerOpen: boolean;
+  onToggleHudDrawer: () => void;
+  onToggleCameraMode: () => void;
   onSelectTool: (tool: MolecularToolId) => void;
   onOpenMap: () => void;
   onOpenJournal: () => void;
@@ -136,6 +147,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   waypointOrganelleId,
   feedback,
   transitionBanner,
+  cameraMode,
+  showMobileControls,
+  hudDrawerOpen,
+  onToggleHudDrawer,
+  onToggleCameraMode,
   onSelectTool,
   onOpenMap,
   onOpenJournal,
@@ -193,8 +209,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     ? computeRelativeBearing(playerPos, playerYaw, lobbyGuideOrg.position, lobbyGuideOrg.radius + 4.2)
     : null;
 
+  // Avoid showing both a nearby portal prompt AND a reticle target prompt for the same organelle
+  const showNearbyPortalBtn =
+    worldMode === 'lobby' &&
+    Boolean(nearbyOrg) &&
+    !(reticleTarget?.kind === 'organelle' && reticleTarget.portalOrganelleId === nearbyOrg?.id);
+
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none ui-scaled">
+    <div className="fixed inset-0 z-20 pointer-events-none ui-scaled">
       {/* World-projected Organelle Labels in Cell Lobby */}
       {worldMode === 'lobby' &&
         settings.showOrganelleLabels &&
@@ -225,55 +247,80 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           );
         })}
 
-      {/* TOP-LEFT: Minimal Mission Objective, Step-by-Step Advancement Guide & Cellular Dynamics */}
-      <div className="fixed top-13 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-auto sm:max-w-[390px] flex flex-col gap-1.5 sm:gap-2 pointer-events-auto">
+      {/* LEFT COLLAPSIBLE SIDE DRAWER: Mission Guide & Cellular Dynamics (opens/closes cleanly from the left edge) */}
+      <aside
+        aria-label={t(UI_STRINGS.guideTab, lang)}
+        className="fixed left-0 top-14 sm:top-4 z-20 flex items-start pointer-events-none"
+      >
         <div
-          className="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-lg bg-[#071620]/90 border border-[#5cd6c8]/24"
           data-testid="mission-guide-card"
+          className={`transition-transform duration-200 ease-out pointer-events-auto flex items-start ${
+            hudDrawerOpen ? 'translate-x-0' : '-translate-x-[calc(100%-34px)]'
+          }`}
         >
-          <div className="flex items-center justify-between gap-2 text-[11px] text-[#7ddcd1] font-medium">
-            <span className="whitespace-nowrap">
-              {worldMode === 'lobby'
-                ? t(UI_STRINGS.cellLobby, lang)
-                : `${t(missionTitle, lang)} · ${t(UI_STRINGS.stage, lang)} ${missionStageIndex + 1} / ${missionStages.length}`}
-            </span>
-            {worldMode === 'mission' && activeStage && (
-              <span className="text-[#a9d1da] truncate">{t(activeStage.compartment, lang)}</span>
-            )}
-            {worldMode === 'lobby' && lobbyGuideOrg && lobbyBearing && (
-              <span className="text-[#a9d1da] font-mono-num whitespace-nowrap">
-                {lobbyBearing.arrow} {t(lobbyGuideOrg.name, lang)} · {formatDistanceLabel(lobbyBearing.distance, lang)}
+          {/* Drawer Body */}
+          <div
+            aria-hidden={!hudDrawerOpen}
+            className="w-[min(340px,82vw)] flex flex-col gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-r-xl bg-[#071620]/92 border border-l-0 border-[#5cd6c8]/26 shadow-xl"
+          >
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#7ddcd1] font-medium">
+              <span className="whitespace-nowrap truncate">
+                {worldMode === 'lobby'
+                  ? t(UI_STRINGS.cellLobby, lang)
+                  : `${t(missionTitle, lang)} · ${t(UI_STRINGS.stage, lang)} ${missionStageIndex + 1} / ${missionStages.length}`}
               </span>
-            )}
-          </div>
-
-          <div className="text-xs sm:text-sm font-semibold text-[#eff9fb] mt-1 leading-snug">
-            {worldMode === 'lobby'
-              ? missionCompleted
-                ? t(UI_STRINGS.lobbyObjectiveDone, lang)
-                : t(UI_STRINGS.lobbyObjectiveIdle, lang)
-              : activeStage
-                ? t(activeStage.title, lang)
-                : ''}
-          </div>
-
-          {/* Lobby actionable next-step cue */}
-          {worldMode === 'lobby' && (
-            <div className="mt-1.5 pt-1.5 border-t border-[#5cd6c8]/14 text-[11px] text-[#bfe3eb] leading-snug">
-              <span className="text-[#f5b942] font-medium mr-1">
-                {t(UI_STRINGS.howToAdvance, lang)}:
-              </span>
-              {nearbyOrg
-                ? t(UI_STRINGS.lobbyNextStepNear, lang)
-                : t(UI_STRINGS.lobbyNextStepIdle, lang)}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {worldMode === 'mission' && activeStage && (
+                  <span className="text-[#a9d1da] truncate max-w-[115px]">{t(activeStage.compartment, lang)}</span>
+                )}
+                {worldMode === 'lobby' && lobbyGuideOrg && lobbyBearing && (
+                  <span className="text-[#a9d1da] font-mono-num whitespace-nowrap">
+                    {lobbyBearing.arrow} {formatDistanceLabel(lobbyBearing.distance, lang)}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="close-hud-drawer"
+                  aria-label={t(UI_STRINGS.hideGuidePanel, lang)}
+                  title={t(UI_STRINGS.hideGuidePanel, lang)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.currentTarget.blur();
+                    onToggleHudDrawer();
+                  }}
+                  className="w-6 h-6 rounded-md bg-[#0f2938]/90 hover:bg-[#19445b] border border-[#5cd6c8]/25 text-[#9ec4ce] hover:text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-          )}
 
-          {/* Mission actionable step-by-step advancement panel */}
-          {worldMode === 'mission' && activeStage && stepGuidance && (
-            <div className="mt-1.5 pt-1.5 border-t border-[#5cd6c8]/15 space-y-1.5 text-[11px]">
-              {/* Live Target Location + Required Tool Status Row */}
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="text-xs sm:text-sm font-semibold text-[#eff9fb] leading-snug">
+              {worldMode === 'lobby'
+                ? missionCompleted
+                  ? t(UI_STRINGS.lobbyObjectiveDone, lang)
+                  : t(UI_STRINGS.lobbyObjectiveIdle, lang)
+                : activeStage
+                  ? t(activeStage.title, lang)
+                  : ''}
+            </div>
+
+            {/* Lobby actionable next-step cue */}
+            {worldMode === 'lobby' && (
+              <div className="pt-1.5 border-t border-[#5cd6c8]/14 text-[11px] text-[#bfe3eb] leading-snug">
+                <span className="text-[#f5b942] font-medium mr-1">
+                  {t(UI_STRINGS.howToAdvance, lang)}:
+                </span>
+                {nearbyOrg
+                  ? t(UI_STRINGS.lobbyNextStepNear, lang)
+                  : t(UI_STRINGS.lobbyNextStepIdle, lang)}
+              </div>
+            )}
+
+            {/* Mission actionable step-by-step advancement panel */}
+            {worldMode === 'mission' && activeStage && stepGuidance && (
+              <div className="pt-1.5 border-t border-[#5cd6c8]/15 space-y-1.5 text-[11px]">
                 <div className="text-[#cbe9ef] min-w-0 truncate">
                   <span className="text-[#7daab5] mr-1">{t(UI_STRINGS.targetStation, lang)}:</span>
                   <span className="font-mono-num text-[#fbbf24] mr-1">
@@ -283,141 +330,166 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     {t(stepGuidance.targetName, lang)}
                   </span>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-[#cbe9ef] flex items-center gap-1.5 min-w-0">
-                  <span className="text-[#7daab5] shrink-0">{t(UI_STRINGS.requiredToolLabel, lang)}:</span>
-                  <span
-                    className="font-medium truncate"
-                    style={{ color: stepGuidance.requiredToolColor }}
-                  >
-                    {t(stepGuidance.requiredToolName, lang)} [{stepGuidance.requiredToolKey}]
-                  </span>
-                  <span className="text-[#6e99a6] font-mono-num shrink-0">
-                    · {stepGuidance.atpCost} ATP
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[#cbe9ef] flex items-center gap-1.5 min-w-0">
+                    <span className="text-[#7daab5] shrink-0">{t(UI_STRINGS.requiredToolLabel, lang)}:</span>
+                    <span
+                      className="font-medium truncate"
+                      style={{ color: stepGuidance.requiredToolColor }}
+                    >
+                      {t(stepGuidance.requiredToolName, lang)} [{stepGuidance.requiredToolKey}]
+                    </span>
+                    <span className="text-[#6e99a6] font-mono-num shrink-0">
+                      · {stepGuidance.atpCost} ATP
+                    </span>
+                  </div>
+                  {stepGuidance.toolEquipped ? (
+                    <span className="text-[10px] font-semibold text-[#34d399] whitespace-nowrap shrink-0">
+                      ✓ {t(UI_STRINGS.equippedCheck, lang)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        onSelectTool(stepGuidance.requiredTool);
+                      }}
+                      className="px-2 py-0.5 rounded bg-[#163d4f] hover:bg-[#1d526a] border border-[#f5b942]/55 text-[10px] font-semibold text-[#fde68a] cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {t(UI_STRINGS.equipNow, lang)} [{stepGuidance.requiredToolKey}]
+                    </button>
+                  )}
                 </div>
-                {stepGuidance.toolEquipped ? (
-                  <span className="text-[10px] font-semibold text-[#34d399] whitespace-nowrap shrink-0">
-                    ✓ {t(UI_STRINGS.equippedCheck, lang)}
-                  </span>
-                ) : (
+
+                <div
+                  className="text-[11px] leading-snug font-medium"
+                  style={{
+                    color:
+                      !stepGuidance.hasEnoughAtp
+                        ? '#fca5a5'
+                        : stepGuidance.isAimingAtTarget && stepGuidance.toolEquipped
+                          ? '#6ee7b7'
+                          : '#fde68a',
+                  }}
+                >
+                  {t(stepGuidance.primaryCallout, lang)}
+                </div>
+
+                <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
                   <button
                     type="button"
                     tabIndex={-1}
                     onClick={(e) => {
                       e.currentTarget.blur();
-                      onSelectTool(stepGuidance.requiredTool);
+                      setShowHint((v) => !v);
                     }}
-                    className="px-2 py-0.5 rounded bg-[#163d4f] hover:bg-[#1d526a] border border-[#f5b942]/55 text-[10px] font-semibold text-[#fde68a] cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 text-[#f5b942] hover:text-[#fde68a] cursor-pointer whitespace-nowrap"
                   >
-                    {t(UI_STRINGS.equipNow, lang)} [{stepGuidance.requiredToolKey}]
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>{t(UI_STRINGS.showHint, lang)}</span>
                   </button>
-                )}
+                  <span className="text-[#3e6b78]">·</span>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onJumpCheckpoint();
+                    }}
+                    className="text-[#8dc7d2] hover:text-white cursor-pointer whitespace-nowrap"
+                  >
+                    {t(UI_STRINGS.jumpToCheckpoint, lang)}
+                  </button>
+                </div>
               </div>
+            )}
 
-              {/* Plain-language immediate action instruction */}
-              <div
-                className="text-[11px] leading-snug font-medium"
-                style={{
-                  color:
-                    !stepGuidance.hasEnoughAtp
-                      ? '#fca5a5'
-                      : stepGuidance.isAimingAtTarget && stepGuidance.toolEquipped
-                        ? '#6ee7b7'
-                        : '#fde68a',
-                }}
-              >
-                {t(stepGuidance.primaryCallout, lang)}
+            {worldMode === 'mission' && showHint && activeStage && (
+              <div className="pt-2 border-t border-[#5cd6c8]/15 space-y-1.5 text-xs leading-snug">
+                <p className="text-[#fde68a]">{t(activeStage.hint, lang)}</p>
+                <p className="text-[#a9d1da]">
+                  <span className="text-[#5cd6c8] font-medium mr-1">
+                    {t(UI_STRINGS.whyItMatters, lang)}:
+                  </span>
+                  {t(activeStage.biologyNote, lang)}
+                </p>
               </div>
+            )}
 
-              {/* Quick utility actions: Biology Guide, Face Target [R], Checkpoint */}
-              <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    setShowHint((v) => !v);
-                  }}
-                  className="inline-flex items-center gap-1 text-[#f5b942] hover:text-[#fde68a] cursor-pointer whitespace-nowrap"
-                >
-                  <HelpCircle className="w-3.5 h-3.5" />
-                  <span>{t(UI_STRINGS.showHint, lang)}</span>
-                </button>
-                <span className="text-[#3e6b78]">·</span>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onRecenter();
-                  }}
-                  className="text-[#7ddcd1] hover:text-white cursor-pointer whitespace-nowrap"
-                >
-                  {t(UI_STRINGS.faceTarget, lang)}
-                </button>
-                <span className="text-[#3e6b78]">·</span>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onJumpCheckpoint();
-                  }}
-                  className="text-[#8dc7d2] hover:text-white cursor-pointer whitespace-nowrap"
-                >
-                  {t(UI_STRINGS.jumpToCheckpoint, lang)}
-                </button>
-              </div>
+            {/* Compact Cellular Dynamics Strip inside the collapsible drawer */}
+            <div
+              className="pt-2 border-t border-[#5cd6c8]/15 grid grid-cols-4 gap-2 text-[11px]"
+              data-testid="cellular-status-strip"
+            >
+              {[
+                { label: t(UI_STRINGS.atp, lang), val: cellular.atp, color: '#fbbf24' },
+                { label: t(UI_STRINGS.foldingCap, lang), val: cellular.foldingCapacity, color: '#a78bfa' },
+                { label: t(UI_STRINGS.signaling, lang), val: cellular.signalingActivity, color: '#38bdf8' },
+                {
+                  label: t(UI_STRINGS.stress, lang),
+                  val: cellular.cellularStress,
+                  color: cellular.cellularStress > 55 ? '#f87171' : '#34d399',
+                },
+              ].map((m) => (
+                <div key={m.label} className="min-w-0">
+                  <div className="flex items-center justify-between gap-1 text-[10px] text-[#9ec4ce]">
+                    <span className="truncate">{m.label}</span>
+                    <span className="font-mono-num text-[#eff9fb] shrink-0">{Math.round(m.val)}</span>
+                  </div>
+                  <div className="h-1.5 mt-1 rounded-full bg-[#0f2938] overflow-hidden">
+                    <div
+                      className="h-full transition-transform duration-150 origin-left"
+                      style={{
+                        backgroundColor: m.color,
+                        transform: `scaleX(${Math.max(0.02, m.val / 100)})`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-          )}
+          </div>
 
-          {worldMode === 'mission' && showHint && activeStage && (
-            <div className="mt-2 pt-2 border-t border-[#5cd6c8]/15 space-y-1.5 text-xs leading-snug">
-              <p className="text-[#fde68a]">{t(activeStage.hint, lang)}</p>
-              <p className="text-[#a9d1da]">
-                <span className="text-[#5cd6c8] font-medium mr-1">
-                  {t(UI_STRINGS.whyItMatters, lang)}:
-                </span>
-                {t(activeStage.biologyNote, lang)}
-              </p>
-            </div>
-          )}
+          {/* Attached Side Edge Pull-Tab to Open / Close from the Left Side */}
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="toggle-hud-drawer"
+            aria-expanded={hudDrawerOpen}
+            aria-label={
+              hudDrawerOpen
+                ? t(UI_STRINGS.hideGuidePanel, lang)
+                : t(UI_STRINGS.showGuidePanel, lang)
+            }
+            title={
+              hudDrawerOpen
+                ? t(UI_STRINGS.hideGuidePanel, lang)
+                : t(UI_STRINGS.showGuidePanel, lang)
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              e.currentTarget.blur();
+              onToggleHudDrawer();
+            }}
+            className="mt-2 w-[34px] py-3 rounded-r-lg bg-[#071620]/92 hover:bg-[#133245] border border-l-0 border-[#5cd6c8]/32 text-[#7ddcd1] hover:text-white flex flex-col items-center justify-center gap-1.5 cursor-pointer shadow-lg shrink-0"
+          >
+            {hudDrawerOpen ? (
+              <ChevronLeft className="w-4 h-4" />
+            ) : (
+              <ChevronRight className="w-4 h-4" />
+            )}
+            <span className="text-[9px] font-semibold uppercase tracking-wider [writing-mode:vertical-rl] rotate-180">
+              {worldMode === 'mission'
+                ? `${missionStageIndex + 1}/${missionStages.length}`
+                : t(UI_STRINGS.guideTab, lang)}
+            </span>
+          </button>
         </div>
+      </aside>
 
-        {/* Compact Cellular Dynamics Strip (ATP, Folding, Signaling, Stress) */}
-        <div
-          className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg bg-[#071620]/84 border border-[#5cd6c8]/18 grid grid-cols-4 gap-2 text-[11px]"
-          data-testid="cellular-status-strip"
-        >
-          {[
-            { label: t(UI_STRINGS.atp, lang), val: cellular.atp, color: '#fbbf24' },
-            { label: t(UI_STRINGS.foldingCap, lang), val: cellular.foldingCapacity, color: '#a78bfa' },
-            { label: t(UI_STRINGS.signaling, lang), val: cellular.signalingActivity, color: '#38bdf8' },
-            { label: t(UI_STRINGS.stress, lang), val: cellular.cellularStress, color: cellular.cellularStress > 55 ? '#f87171' : '#34d399' },
-          ].map((m) => (
-            <div key={m.label} className="min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[10px] text-[#9ec4ce]">
-                <span className="truncate">{m.label}</span>
-                <span className="font-mono-num text-[#eff9fb] shrink-0">{Math.round(m.val)}</span>
-              </div>
-              <div className="h-1.5 mt-1 rounded-full bg-[#0f2938] overflow-hidden">
-                <div
-                  className="h-full transition-transform duration-150 origin-left"
-                  style={{
-                    backgroundColor: m.color,
-                    transform: `scaleX(${Math.max(0.02, m.val / 100)})`,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* TOP-RIGHT: Compact Utility Buttons + Optional FPS + Optional Minimap */}
+      {/* TOP-RIGHT: Single Unified Utility Bar (Zero Duplicates) + Optional FPS + Optional Radar */}
       <div className="fixed top-2 right-2.5 sm:top-4 sm:right-4 flex flex-col items-end gap-2 pointer-events-auto">
         <div className="flex items-center gap-1 sm:gap-1.5">
           {settings.showFps && (
@@ -425,6 +497,38 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               {fps} FPS · {Math.round(effectiveScale * 100)}%
             </div>
           )}
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="camera-mode-toggle"
+            aria-label={`${t(UI_STRINGS.cameraView, lang)}: ${
+              cameraMode === 'aerial'
+                ? t(UI_STRINGS.cameraAerial, lang)
+                : t(UI_STRINGS.cameraFirstPerson, lang)
+            } [V]`}
+            title={`${t(UI_STRINGS.cameraView, lang)} [V]`}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleCameraMode();
+            }}
+            className={`h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg border flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              cameraMode === 'aerial'
+                ? 'bg-[#12384a] border-[#5cd6c8]/75 text-[#eaf9fb]'
+                : 'bg-[#071620]/88 hover:bg-[#133245] border-[#5cd6c8]/22 text-[#d8f1f5]'
+            }`}
+          >
+            {cameraMode === 'aerial' ? (
+              <Orbit className="w-4 h-4 text-[#5cd6c8] shrink-0" />
+            ) : (
+              <Eye className="w-4 h-4 text-[#5cd6c8] shrink-0" />
+            )}
+            <span className="hidden md:inline">
+              {cameraMode === 'aerial'
+                ? t(UI_STRINGS.cameraAerial, lang)
+                : t(UI_STRINGS.cameraFirstPerson, lang)}
+            </span>
+            <span className="hidden lg:inline font-mono-num text-[10px] text-[#7ddcd1]">[V]</span>
+          </button>
           {[
             { label: `${t(UI_STRINGS.map, lang)} [M]`, icon: MapIcon, onClick: onOpenMap },
             { label: `${t(UI_STRINGS.journal, lang)} [J]`, icon: BookOpen, onClick: onOpenJournal },
@@ -453,17 +557,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           })}
         </div>
 
-        {/* Optional Radar Minimap */}
+        {/* Optional Radar Minimap (non-redundant passive spatial radar on desktop) */}
         {settings.showMinimap && (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={t(UI_STRINGS.map, lang)}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenMap();
-            }}
-            className="hidden sm:block w-28 h-28 rounded-full bg-[#071620]/86 border border-[#5cd6c8]/28 relative overflow-hidden cursor-pointer hover:border-[#5cd6c8]/60 transition-colors"
+          <div
+            aria-hidden="true"
+            className="hidden sm:block w-24 h-24 rounded-full bg-[#071620]/84 border border-[#5cd6c8]/26 relative overflow-hidden pointer-events-none"
           >
             <svg viewBox="-50 -50 100 100" className="w-full h-full">
               <circle cx="0" cy="0" r="46" fill="none" stroke="rgba(92,214,200,0.22)" strokeWidth="1" />
@@ -532,35 +630,35 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </>
               )}
             </svg>
-          </button>
+          </div>
         )}
       </div>
 
-      {/* CENTER EXACT (0, 0) INTERACTION CROSSHAIR & SMART CONTEXT TOOLTIP */}
+      {/* CENTER EXACT (0, 0) MINIMAL RETICLE ONLY — Zero opaque text boxes over the 3D scene */}
       <div
-        className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center"
+        className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
         aria-hidden="true"
       >
-        <svg viewBox="0 0 32 32" width="28" height="28">
+        <svg viewBox="0 0 32 32" width="24" height="24">
           <circle
             cx="16"
             cy="16"
-            r={reticleTarget ? '11' : '7'}
+            r={reticleTarget ? '10' : '6.5'}
             fill="none"
             stroke={
               reticleCue
                 ? reticleCue.accentColor
                 : reticleTarget
                   ? reticleTarget.accentColor
-                  : 'rgba(218, 245, 248, 0.62)'
+                  : 'rgba(218, 245, 248, 0.52)'
             }
-            strokeWidth={reticleTarget ? '1.8' : '1.2'}
-            strokeDasharray={reticleTarget ? '6 3' : 'none'}
+            strokeWidth={reticleTarget ? '1.8' : '1.1'}
+            strokeDasharray={reticleTarget ? '5 3' : 'none'}
           />
           <circle
             cx="16"
             cy="16"
-            r="2"
+            r="1.8"
             fill={
               reticleCue
                 ? reticleCue.accentColor
@@ -570,193 +668,199 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             }
           />
         </svg>
-
-        {reticleTarget && (
-          <div
-            className="mt-2 px-3 py-1.5 rounded-md bg-[#071620]/94 border text-center max-w-xs"
-            style={{
-              borderColor: reticleCue ? `${reticleCue.accentColor}66` : 'rgba(92,214,200,0.28)',
-            }}
-          >
-            <div className="text-xs font-semibold text-[#f0fafb] whitespace-nowrap">
-              {t(reticleTarget.name, lang)}
-            </div>
-            {reticleCue ? (
-              <>
-                <div
-                  className="text-[11px] font-semibold mt-0.5"
-                  style={{ color: reticleCue.accentColor }}
-                >
-                  {t(reticleCue.badge, lang)}
-                </div>
-                <div className="text-[10px] text-[#cbe9ef] mt-0.5 leading-snug">
-                  {t(reticleCue.detail, lang)}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="text-[11px] text-[#8dc7d2] mt-0.5">
-                  {t(reticleTarget.stateLabel, lang)}
-                  {reticleTarget.targetingSignal && reticleTarget.targetingSignal !== 'none'
-                    ? ` · ${reticleTarget.targetingSignal.replace(/_/g, ' ')}`
-                    : ''}
-                </div>
-                <div className="text-[10px] text-[#f5b942] mt-0.5">
-                  {t(reticleTarget.actionHint, lang)}
-                </div>
-              </>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* TRANSIENT BIOLOGICAL FEEDBACK TOAST (Clears mobile thumb controls by anchoring in upper-mid on <md) */}
-      {feedback && (
+      {/* STATUS / TARGET READOUT / PORTAL PROMPT — sits cleanly above tool dock on desktop, and dynamically above joystick/touch buttons on mobile */}
+      {(feedback || reticleTarget || (showNearbyPortalBtn && nearbyOrg)) && (
         <div
-          role="status"
-          data-testid="biological-feedback"
-          className="fixed left-1/2 -translate-x-1/2 top-64 md:top-auto md:bottom-28 max-w-lg w-[92vw] px-3.5 py-2.5 rounded-lg border text-xs sm:text-sm leading-snug pointer-events-none"
+          className="fixed left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none max-w-[calc(100vw-24px)]"
           style={{
-            backgroundColor: feedback.ok ? 'rgba(6, 36, 36, 0.94)' : 'rgba(46, 16, 22, 0.94)',
-            borderColor: feedback.ok ? 'rgba(52, 211, 153, 0.5)' : 'rgba(248, 113, 113, 0.55)',
-            color: feedback.ok ? '#d1fae5' : '#fee2e2',
+            bottom: showMobileControls
+              ? `${Math.round(98 + 112 * settings.touchControlSize)}px`
+              : dockCollapsed
+                ? '48px'
+                : '112px',
           }}
         >
-          <div className="font-medium">{t(feedback.message, lang)}</div>
-          {feedback.biologyReason && (
-            <div className="text-xs opacity-85 mt-1">{t(feedback.biologyReason, lang)}</div>
-          )}
+          {feedback ? (
+            <div
+              role="status"
+              data-testid="biological-feedback"
+              className="max-w-lg w-[90vw] sm:w-auto px-3.5 py-2 rounded-lg border text-xs leading-snug text-center pointer-events-none"
+              style={{
+                backgroundColor: feedback.ok ? 'rgba(6, 36, 36, 0.94)' : 'rgba(46, 16, 22, 0.94)',
+                borderColor: feedback.ok ? 'rgba(52, 211, 153, 0.5)' : 'rgba(248, 113, 113, 0.55)',
+                color: feedback.ok ? '#d1fae5' : '#fee2e2',
+              }}
+            >
+              <div className="font-medium">{t(feedback.message, lang)}</div>
+              {feedback.biologyReason && (
+                <div className="text-[11px] opacity-85 mt-0.5">{t(feedback.biologyReason, lang)}</div>
+              )}
+            </div>
+          ) : reticleTarget ? (
+            <div
+              data-testid="target-readout-bar"
+              className="px-3 py-1.5 rounded-lg bg-[#071620]/90 border text-center max-w-[90vw] sm:max-w-md pointer-events-none"
+              style={{
+                borderColor: reticleCue ? `${reticleCue.accentColor}66` : 'rgba(92,214,200,0.32)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs">
+                <span className="font-semibold text-[#f0fafb]">{t(reticleTarget.name, lang)}</span>
+                <span className="text-[#4a7482]">·</span>
+                <span
+                  className="font-medium text-[11px]"
+                  style={{
+                    color: reticleCue ? reticleCue.accentColor : '#8dc7d2',
+                  }}
+                >
+                  {reticleCue ? t(reticleCue.badge, lang) : t(reticleTarget.stateLabel, lang)}
+                </span>
+              </div>
+              {!showMobileControls ? (
+                <div className="text-[10px] text-[#a9d1da] mt-0.5 leading-snug">
+                  {reticleCue ? t(reticleCue.detail, lang) : t(reticleTarget.actionHint, lang)}
+                </div>
+              ) : reticleCue ? (
+                <div className="text-[10px] text-[#a9d1da] mt-0.5 leading-snug">
+                  {t(reticleCue.detail, lang)}
+                </div>
+              ) : null}
+            </div>
+          ) : showNearbyPortalBtn && nearbyOrg ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenPortal(nearbyOrg.id);
+              }}
+              className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#0d2a38]/94 hover:bg-[#154155] border border-[#5cd6c8]/45 text-xs font-medium text-[#eff9fb] cursor-pointer whitespace-nowrap shadow-lg"
+            >
+              <DoorOpen className="w-4 h-4 text-[#5cd6c8]" />
+              <span>
+                {t(nearbyOrg.name, lang)} · {t(UI_STRINGS.enterPortal, lang)}
+                {!showMobileControls ? ' [E]' : ''}
+              </span>
+            </button>
+          ) : null}
         </div>
       )}
 
-      {/* NEARBY ORGANELLE PORTAL ACTION PROMPT (Lobby Only) */}
-      {worldMode === 'lobby' && nearbyOrg && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-24 pointer-events-auto">
+      {/* BOTTOM-CENTER: Collapsible Molecular Tool Dock */}
+      <div className="fixed bottom-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none max-w-[97vw]">
+        {/* Collapsible Molecular Tool Dock */}
+        <div className="flex flex-col items-center pointer-events-auto">
           <button
             type="button"
             tabIndex={-1}
             onClick={(e) => {
               e.currentTarget.blur();
-              onOpenPortal(nearbyOrg.id);
+              setDockCollapsed((c) => !c);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0d2a38]/94 hover:bg-[#154155] border border-[#5cd6c8]/45 text-xs sm:text-sm font-medium text-[#eff9fb] cursor-pointer whitespace-nowrap shadow-lg"
+            className="mb-1 px-2.5 py-0.5 rounded-t-md bg-[#071620]/84 border border-b-0 border-[#5cd6c8]/22 text-[10px] text-[#8dc7d2] hover:text-white inline-flex items-center gap-1 cursor-pointer"
           >
-            <DoorOpen className="w-4 h-4 text-[#5cd6c8]" />
-            <span>
-              {t(nearbyOrg.name, lang)} · {t(UI_STRINGS.enterPortal, lang)} [E]
-            </span>
+            {dockCollapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            <span>{dockCollapsed ? t(UI_STRINGS.showTools, lang) : t(UI_STRINGS.hideTools, lang)}</span>
           </button>
-        </div>
-      )}
 
-      {/* BOTTOM-CENTER COLLAPSIBLE MOLECULAR TOOL DOCK (Zero horizontal clipping on desktop & 390px mobile) */}
-      <div className="fixed bottom-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-auto max-w-[97vw]">
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            setDockCollapsed((c) => !c);
-          }}
-          className="mb-1 px-2.5 py-0.5 rounded-t-md bg-[#071620]/84 border border-b-0 border-[#5cd6c8]/22 text-[10px] text-[#8dc7d2] hover:text-white inline-flex items-center gap-1 cursor-pointer"
-        >
-          {dockCollapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          <span>{dockCollapsed ? t(UI_STRINGS.showTools, lang) : t(UI_STRINGS.hideTools, lang)}</span>
-        </button>
-
-        {!dockCollapsed && (
-          <div className="px-1.5 sm:px-2 py-1.5 rounded-xl bg-[#071620]/90 border border-[#5cd6c8]/24 flex items-center gap-1 sm:gap-1.5">
-            {MOLECULAR_TOOLS.map((tool) => {
-              const active = selectedTool === tool.id;
-              const isStageRecommended =
-                settings.showNavAssist &&
-                worldMode === 'mission' &&
-                stepGuidance?.requiredTool === tool.id;
-              return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  tabIndex={-1}
-                  aria-pressed={active}
-                  aria-label={`[${tool.keyHint}] ${t(tool.name, lang)} — ${t(tool.role, lang)}`}
-                  title={`${t(tool.name, lang)} — ${t(tool.role, lang)}`}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onSelectTool(tool.id);
-                  }}
-                  className={`px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border ${
-                    active
-                      ? 'bg-[#12384a] border-[#5cd6c8]/75 text-white'
-                      : isStageRecommended
-                        ? 'bg-[#1c2b26] border-[#f5b942]/75 text-[#fde68a] hover:bg-[#243832]'
-                        : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
-                  }`}
-                >
-                  <span
-                    className={`font-mono-num text-[10px] ${
-                      isStageRecommended && !active ? 'text-[#fbbf24] font-semibold' : 'text-[#7ddcd1]'
+          {!dockCollapsed && (
+            <div className="px-1.5 sm:px-2 py-1.5 rounded-xl bg-[#071620]/90 border border-[#5cd6c8]/24 flex items-center gap-1 sm:gap-1.5">
+              {MOLECULAR_TOOLS.map((tool) => {
+                const active = selectedTool === tool.id;
+                const isStageRecommended =
+                  settings.showNavAssist &&
+                  worldMode === 'mission' &&
+                  stepGuidance?.requiredTool === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    tabIndex={-1}
+                    aria-pressed={active}
+                    aria-label={`[${tool.keyHint}] ${t(tool.name, lang)} — ${t(tool.role, lang)}`}
+                    title={`${t(tool.name, lang)} — ${t(tool.role, lang)}`}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onSelectTool(tool.id);
+                    }}
+                    className={`px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border ${
+                      active
+                        ? 'bg-[#12384a] border-[#5cd6c8]/75 text-white'
+                        : isStageRecommended
+                          ? 'bg-[#1c2b26] border-[#f5b942]/75 text-[#fde68a] hover:bg-[#243832]'
+                          : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
                     }`}
                   >
-                    {tool.keyHint}
-                  </span>
-                  {renderToolIcon(tool.id, tool.color)}
-                  <span className="text-xs font-medium leading-tight whitespace-nowrap hidden xl:inline">
-                    {t(tool.name, lang)}
-                  </span>
-                </button>
-              );
-            })}
+                    <span
+                      className={`font-mono-num text-[10px] ${
+                        isStageRecommended && !active ? 'text-[#fbbf24] font-semibold' : 'text-[#7ddcd1]'
+                      }`}
+                    >
+                      {tool.keyHint}
+                    </span>
+                    {renderToolIcon(tool.id, tool.color)}
+                    <span className="text-xs font-medium leading-tight whitespace-nowrap hidden xl:inline">
+                      {t(tool.name, lang)}
+                    </span>
+                  </button>
+                );
+              })}
 
-            {/* Quick desktop interact/scan buttons for click-and-drag players */}
-            <div className="hidden md:flex items-center gap-1.5 pl-2 ml-1 border-l border-[#5cd6c8]/20">
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  onTriggerInteract();
-                }}
-                className="px-3 py-1.5 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-semibold text-xs whitespace-nowrap cursor-pointer"
-              >
-                {t(UI_STRINGS.interactPrompt, lang)} [E]
-              </button>
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  onTriggerInspect();
-                }}
-                className="px-2.5 py-1.5 rounded-lg bg-[#0f2938] hover:bg-[#173c51] text-[#d8f1f5] text-xs whitespace-nowrap cursor-pointer border border-[#5cd6c8]/25"
-              >
-                {t(UI_STRINGS.inspectPrompt, lang)}
-              </button>
+              {/* Desktop Interact / Scan buttons — hidden when mobile touch buttons are active so controls never duplicate */}
+              {!showMobileControls && (
+                <div className="hidden md:flex items-center gap-1.5 pl-2 ml-1 border-l border-[#5cd6c8]/20">
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onTriggerInteract();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-semibold text-xs whitespace-nowrap cursor-pointer"
+                  >
+                    {t(UI_STRINGS.interactPrompt, lang)} [E]
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onTriggerInspect();
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#0f2938] hover:bg-[#173c51] text-[#d8f1f5] text-xs whitespace-nowrap cursor-pointer border border-[#5cd6c8]/25"
+                  >
+                    {t(UI_STRINGS.inspectPrompt, lang)}
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {!dockCollapsed && (
-          <div className="hidden sm:flex items-center gap-2 mt-1 text-[11px] text-[#9ec4ce] hud-text-shadow">
-            {(() => {
-              const cur = MOLECULAR_TOOLS.find((m) => m.id === selectedTool);
-              return cur ? (
-                <span>
-                  <strong className="text-[#eff9fb] font-medium">{t(cur.name, lang)}</strong> ·{' '}
-                  {t(cur.role, lang)}
-                </span>
-              ) : null;
-            })()}
-            {!pointerLocked && (
-              <>
-                <span className="text-[#4a7482]">·</span>
-                <span className="inline-flex items-center gap-1 text-[#8ab4be]">
-                  <Compass className="w-3 h-3 text-[#5cd6c8]" />
-                  {t(UI_STRINGS.clickToLock, lang)}
-                </span>
-              </>
-            )}
-          </div>
-        )}
+          {!dockCollapsed && !showMobileControls && (
+            <div className="hidden sm:flex items-center gap-2 mt-1 text-[11px] text-[#9ec4ce] hud-text-shadow">
+              {(() => {
+                const cur = MOLECULAR_TOOLS.find((m) => m.id === selectedTool);
+                return cur ? (
+                  <span>
+                    <strong className="text-[#eff9fb] font-medium">{t(cur.name, lang)}</strong> ·{' '}
+                    {t(cur.role, lang)}
+                  </span>
+                ) : null;
+              })()}
+              {!pointerLocked && (
+                <>
+                  <span className="text-[#4a7482]">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#8ab4be]">
+                    <Compass className="w-3 h-3 text-[#5cd6c8]" />
+                    {t(UI_STRINGS.clickToLock, lang)}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* MAGNIFICATION WARP TRANSITION OVERLAY */}

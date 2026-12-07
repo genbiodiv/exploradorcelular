@@ -112,10 +112,13 @@ export default function App() {
   });
 
   // Mobile touch & sensor state
-  const [isTouchViewport, setIsTouchViewport] = useState<boolean>(() => {
+  const detectTouchViewport = () => {
     if (typeof window === 'undefined') return false;
-    return window.innerWidth < 768 || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  });
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    return window.innerWidth < 768 || (coarse && window.innerWidth < 1024);
+  };
+  const [isTouchViewport, setIsTouchViewport] = useState<boolean>(detectTouchViewport);
+  const [hudDrawerOpen, setHudDrawerOpen] = useState<boolean>(() => !detectTouchViewport());
   const [forceShowTouch, setForceShowTouch] = useState<boolean>(false);
   const [sensorAvailable, setSensorAvailable] = useState<boolean>(false);
   const [sensorPermission, setSensorPermission] = useState<
@@ -219,12 +222,21 @@ export default function App() {
     bioAudio.configure(settings.masterVolume, settings.muted);
   }, [settings.uiScale, settings.masterVolume, settings.muted]);
 
+  useEffect(() => {
+    rendererRef.current?.setSelectedTool(selectedTool);
+  }, [selectedTool]);
+
+  const handleToggleCameraMode = useCallback(() => {
+    const nextMode = settingsRef.current.cameraMode === 'aerial' ? 'first_person' : 'aerial';
+    handleUpdateSettings({ cameraMode: nextMode });
+    rendererRef.current?.setCameraMode(nextMode);
+  }, [handleUpdateSettings]);
+
   // Watch viewport size for responsive touch controls
   useEffect(() => {
     const onResize = () => {
-      setIsTouchViewport(
-        window.innerWidth < 768 || 'ontouchstart' in window || navigator.maxTouchPoints > 0
-      );
+      const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+      setIsTouchViewport(window.innerWidth < 768 || (coarse && window.innerWidth < 1024));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -413,6 +425,7 @@ export default function App() {
     );
 
     renderer.setWaypointOrganelle('nucleus');
+    renderer.setSelectedTool(toolRef.current);
     renderer.setScreenState(autostart ? 'playing' : 'title');
     rendererRef.current = renderer;
 
@@ -678,6 +691,16 @@ export default function App() {
         rendererRef.current?.triggerInteract();
         return;
       }
+      if (e.code === 'KeyV' && overlayRef.current === 'none') {
+        e.preventDefault();
+        handleToggleCameraMode();
+        return;
+      }
+      if (e.code === 'KeyH' && overlayRef.current === 'none') {
+        e.preventDefault();
+        setHudDrawerOpen((open) => !open);
+        return;
+      }
 
       // Molecular Tool selection 1-6
       if (overlayRef.current === 'none' && e.key >= '1' && e.key <= '6') {
@@ -689,7 +712,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleStartGame, scannedTarget]);
+  }, [handleStartGame, handleToggleCameraMode, scannedTarget]);
 
   const lang = settings.language;
   const activeBlueprint = getMissionBlueprint(activeMissionId);
@@ -759,6 +782,11 @@ export default function App() {
           onTriggerInteract={() => rendererRef.current?.triggerInteract()}
           onTriggerInspect={() => rendererRef.current?.triggerInspect()}
           onJumpCheckpoint={handleJumpToCheckpoint}
+          cameraMode={settings.cameraMode}
+          showMobileControls={showMobileControls}
+          hudDrawerOpen={hudDrawerOpen}
+          onToggleHudDrawer={() => setHudDrawerOpen((open) => !open)}
+          onToggleCameraMode={handleToggleCameraMode}
         />
       )}
 
@@ -770,9 +798,6 @@ export default function App() {
         onLookDelta={(dx, dy) => rendererRef.current?.addTouchLook(dx, dy)}
         onInteract={() => rendererRef.current?.triggerInteract()}
         onInspect={() => rendererRef.current?.triggerInspect()}
-        onOpenMap={() => setActiveOverlay('map')}
-        onRecenter={() => rendererRef.current?.recenterView()}
-        onPause={() => setScreenState('paused')}
       />
 
       {/* MOLECULAR SCANNER INSPECTOR */}

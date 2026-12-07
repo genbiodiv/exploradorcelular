@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Scan, Hand, Map as MapIcon, RotateCcw, Pause } from 'lucide-react';
+import { Scan, Hand } from 'lucide-react';
 import type { GameSettings } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 
@@ -10,16 +10,13 @@ interface MobileControlsProps {
   onLookDelta: (dx: number, dy: number) => void;
   onInteract: () => void;
   onInspect: () => void;
-  onOpenMap: () => void;
-  onRecenter: () => void;
-  onPause: () => void;
 }
 
 /**
  * Independent multitouch controls for smartphones and tablets:
  * - Left thumb virtual joystick for 2D movement.
  * - Right-side touch drag surface for simultaneous smooth camera rotation.
- * - Dedicated tactile buttons for Interact, Scan, Map, Recenter, and Pause.
+ * - Right-thumb Interact & Scan buttons (utility actions live solely in the top-right HUD bar to prevent duplicate buttons).
  */
 export const MobileControls: React.FC<MobileControlsProps> = ({
   settings,
@@ -28,9 +25,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   onLookDelta,
   onInteract,
   onInspect,
-  onOpenMap,
-  onRecenter,
-  onPause,
 }) => {
   const lang = settings.language;
   const joyTouchId = useRef<number | null>(null);
@@ -122,7 +116,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-15 pointer-events-none" style={{ opacity }}>
+    <div className="fixed inset-0 z-10 pointer-events-none" style={{ opacity }}>
       {/* Right-half transparent multitouch drag-to-look zone */}
       <div
         className="fixed top-16 right-0 bottom-24 left-1/2 pointer-events-auto"
@@ -153,53 +147,24 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         />
       </div>
 
-      {/* Right tactile action buttons */}
-      <div className="fixed right-3.5 bottom-22 flex flex-col items-end gap-2 pointer-events-auto">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={t(UI_STRINGS.inspectPrompt, lang)}
-            onClick={onInspect}
-            className="w-12 h-12 rounded-full bg-[#0d2635]/90 border border-[#5cd6c8]/40 text-[#5cd6c8] flex items-center justify-center active:scale-95"
-          >
-            <Scan className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            aria-label={t(UI_STRINGS.interactPrompt, lang)}
-            onClick={onInteract}
-            className="w-14 h-14 rounded-full bg-[#2db5a3] text-[#04171d] font-bold flex items-center justify-center shadow-lg active:scale-95"
-          >
-            <Hand className="w-6 h-6" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            aria-label={t(UI_STRINGS.map, lang)}
-            onClick={onOpenMap}
-            className="w-10 h-10 rounded-full bg-[#071620]/88 border border-[#5cd6c8]/30 text-[#d8f1f5] flex items-center justify-center"
-          >
-            <MapIcon className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={t(UI_STRINGS.recenter, lang)}
-            onClick={onRecenter}
-            className="w-10 h-10 rounded-full bg-[#071620]/88 border border-[#5cd6c8]/30 text-[#d8f1f5] flex items-center justify-center"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={t(UI_STRINGS.pause, lang)}
-            onClick={onPause}
-            className="w-10 h-10 rounded-full bg-[#071620]/88 border border-[#5cd6c8]/30 text-[#d8f1f5] flex items-center justify-center"
-          >
-            <Pause className="w-4 h-4" />
-          </button>
-        </div>
+      {/* Right-thumb tactile Interact & Scan controls (single source on touch devices) */}
+      <div className="fixed right-3.5 bottom-22 flex items-center gap-2 pointer-events-auto">
+        <button
+          type="button"
+          aria-label={t(UI_STRINGS.inspectPrompt, lang)}
+          onClick={onInspect}
+          className="w-12 h-12 rounded-full bg-[#0d2635]/90 border border-[#5cd6c8]/40 text-[#5cd6c8] flex items-center justify-center active:scale-95"
+        >
+          <Scan className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          aria-label={t(UI_STRINGS.interactPrompt, lang)}
+          onClick={onInteract}
+          className="w-14 h-14 rounded-full bg-[#2db5a3] text-[#04171d] font-bold flex items-center justify-center shadow-lg active:scale-95"
+        >
+          <Hand className="w-6 h-6" />
+        </button>
       </div>
     </div>
   );

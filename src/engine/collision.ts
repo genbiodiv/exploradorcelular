@@ -107,6 +107,16 @@ export const GARBAGE_CLEANUP_ZONES: CorridorZone[] = [
   { minX: -12, maxX: 12, minZ: -66, maxZ: -42 },
 ];
 
+/**
+ * Connected three-chamber molecular labyrinth for all 6-stage organelle campaigns.
+ * Overlaps cleanly across Entry Chamber (z: 14..-18), Central Processing Hall (z: -16..-40), and Terminal Chamber (z: -38..-60).
+ */
+export const STANDARD_SIX_STAGE_ZONES: CorridorZone[] = [
+  { minX: -11, maxX: 11, minZ: -18, maxZ: 14 },
+  { minX: -12, maxX: 12, minZ: -40, maxZ: -16 },
+  { minX: -11, maxX: 11, minZ: -60, maxZ: -38 },
+];
+
 export function isInsideZones(x: number, z: number, zones: CorridorZone[]): boolean {
   for (const zone of zones) {
     if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) {

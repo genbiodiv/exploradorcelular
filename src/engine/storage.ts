@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showMinimap: true,
   showOrganelleLabels: true,
   showNavAssist: true,
+  cameraMode: 'first_person',
   sensorMode: 'touch_only',
   sensorSmoothing: 0.22,
   sensorSensitivity: 1.0,

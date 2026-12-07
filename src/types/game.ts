@@ -4,6 +4,8 @@ export type GameScreenState = 'title' | 'playing' | 'paused' | 'gameover';
 
 export type WorldMode = 'lobby' | 'mission';
 
+export type CameraMode = 'first_person' | 'aerial';
+
 export type OrganelleId =
   | 'nucleus'
   | 'rough_er'
@@ -70,7 +72,13 @@ export interface MissionCatalogItem {
 export type MissionBiome =
   | 'gene_to_signal'
   | 'mitochondria_cristae'
-  | 'proteostasis_vault';
+  | 'proteostasis_vault'
+  | 'nucleus_chromatin'
+  | 'ribosome_cytosol'
+  | 'er_labyrinth'
+  | 'golgi_secretory'
+  | 'membrane_signaling'
+  | 'endosome_trafficking';
 
 export type MoleculeActivationState =
   | 'condensed'
@@ -120,7 +128,67 @@ export type TargetingSignal =
   | 'K48_PolyUbiquitin'
   | 'Mitophagy_Tagged'
   | 'Autophagosome_Sealed'
-  | 'Lysosome_Acidified';
+  | 'Lysosome_Acidified'
+  // The Silent Gene
+  | 'Heterochromatin_Cleared'
+  | 'Euchromatin_Open'
+  | 'Enhancer_Looped'
+  | 'PIC_Assembled'
+  | 'PolII_Released'
+  // The Unfinished Message
+  | 'Cap5_Protected'
+  | 'Spliceosome_Docked'
+  | 'Exons_Spliced'
+  | 'PolyA_Stabilized'
+  | 'Export_Competent_mRNP'
+  // Build the Machine
+  | 'Charged_tRNA_Pool'
+  | 'Start_Codon_Scanned'
+  | 'Ribosome_80S_Active'
+  | 'Polypeptide_Elongating'
+  | 'Stop_Codon_Reached'
+  // Should We Divide?
+  | 'Damage_Detected'
+  | 'p53_Stabilized'
+  | 'Cell_Cycle_Arrested'
+  | 'DNA_Repaired'
+  | 'Checkpoint_Cleared'
+  // The Protein That Got Lost
+  | 'Mutant_Tag_Cleared'
+  | 'NLS_Restored'
+  | 'Nuclear_Cargo_Delivered'
+  | 'MTS_Targeted'
+  | 'Mito_Cargo_Folded'
+  // Folding Under Pressure
+  | 'UPR_Triggered'
+  | 'Chaperones_Upregulated'
+  | 'Load_Attenuated'
+  | 'Aggregates_Resolved'
+  | 'Native_Structure_Restored'
+  // A Package for the Outside World
+  | 'COPII_Budded'
+  | 'COPI_Retrieved'
+  | 'Golgi_Sorted'
+  | 'Kinesin_Hauling'
+  | 'SNARE_Docked'
+  // The Message from Outside
+  | 'Gas_Activated'
+  | 'cAMP_Surge'
+  | 'PKA_Active'
+  | 'RTK_CrossTalk'
+  | 'Balanced_Signal'
+  // The Disappearing Receptor
+  | 'Arrestin_Tagged'
+  | 'Clathrin_Pit_Formed'
+  | 'Vesicle_Scissioned'
+  | 'Endosome_Sorted'
+  | 'Receptor_Resensitized'
+  // The Broken Membrane
+  | 'Ca2_Alarm_Sensed'
+  | 'Patch_Lipids_Ready'
+  | 'Patch_Vesicles_Arrived'
+  | 'Patch_Fused'
+  | 'Lesion_Excised';
 
 export type MolecularVisualKind =
   | 'chromatin_gene'
@@ -247,6 +315,7 @@ export interface GameSettings {
   showMinimap: boolean;
   showOrganelleLabels: boolean;
   showNavAssist: boolean;
+  cameraMode: CameraMode;
   sensorMode: SensorNavigationMode;
   sensorSmoothing: number; // 0.05 - 0.5
   sensorSensitivity: number; // 0.4 - 2.0

@@ -36,11 +36,14 @@ import {
   GARBAGE_STAGES,
 } from '../data/missionGarbage';
 import { PLAYABLE_MISSIONS, PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
+import { MISSION_CATALOG, ORGANELLES } from '../data/organelles';
+import { MOLECULAR_ATLAS } from '../data/molecules';
 import {
   computeRelativeBearing,
   computeMissionStepGuidance,
   evaluateReticleCue,
 } from './guidance';
+import { computeCameraPose, resolveAvatarRigVisibility } from './cameraRig';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -275,11 +278,19 @@ test('mission guidance and reticle cue identify tool mismatch, locked upstream s
   assert.equal(readyCue.status, 'ready');
 });
 
-test('playable mission registry exposes all three playable campaigns cleanly', () => {
-  assert.equal(PLAYABLE_MISSION_LIST.length, 3);
-  assert.ok(PLAYABLE_MISSIONS['from-gene-to-signal']);
-  assert.ok(PLAYABLE_MISSIONS['energy-crisis']);
-  assert.ok(PLAYABLE_MISSIONS['take-out-the-garbage']);
+test('playable mission registry and catalog expose all 13 playable campaigns cleanly', () => {
+  assert.equal(PLAYABLE_MISSION_LIST.length, 13);
+  assert.equal(MISSION_CATALOG.length, 13);
+  for (const item of MISSION_CATALOG) {
+    assert.equal(item.status, 'playable', `Catalog mission ${item.id} should be playable`);
+    assert.ok(PLAYABLE_MISSIONS[item.id], `Missing blueprint for ${item.id}`);
+    assert.equal(
+      PLAYABLE_MISSIONS[item.id].stages.length,
+      item.stageCount,
+      `Stage count mismatch for ${item.id}`
+    );
+  }
+  assert.equal(PLAYABLE_MISSIONS['from-gene-to-signal'].stages.length, 13);
   assert.equal(PLAYABLE_MISSIONS['energy-crisis'].stages.length, 7);
   assert.equal(PLAYABLE_MISSIONS['take-out-the-garbage'].stages.length, 7);
 });
@@ -415,4 +426,136 @@ test('complete 7-stage Take Out the Garbage campaign clears ER stress and restor
   assert.ok(runtime.acquiredSignals.includes('Autophagosome_Sealed'));
   assert.ok(runtime.acquiredSignals.includes('Lysosome_Acidified'));
 });
+
+test('camera rig computes 1st-person and elevated aerial poses and switches avatar visibility cleanly', () => {
+  const playerPos = { x: 0, y: 3.1, z: 13.5 };
+  const fpPose = computeCameraPose('first_person', 'lobby', playerPos, 0, 0, 0);
+  assert.equal(fpPose.useLookAt, false);
+  assert.deepEqual(fpPose.position, playerPos);
+
+  const aerialLobby = computeCameraPose('aerial', 'lobby', playerPos, 0, 0, 1);
+  assert.equal(aerialLobby.useLookAt, true);
+  assert.ok(aerialLobby.position.y > playerPos.y + 8, 'Aerial lobby camera should elevate high above avatar');
+  assert.ok(aerialLobby.position.z > playerPos.z + 6, 'Aerial lobby camera should trail behind avatar');
+  assert.ok(aerialLobby.lookAt.z < playerPos.z, 'Aerial lobby camera should look ahead of avatar');
+
+  const aerialMission = computeCameraPose('aerial', 'mission', { x: 0, y: 1.85, z: 9.5 }, 0, 0, 1);
+  assert.ok(aerialMission.position.y > 6 && aerialMission.position.y < aerialLobby.position.y);
+
+  assert.deepEqual(resolveAvatarRigVisibility(0, true), {
+    showFirstPersonRig: true,
+    showWorldAvatar: false,
+  });
+  assert.deepEqual(resolveAvatarRigVisibility(0.2, true), {
+    showFirstPersonRig: true,
+    showWorldAvatar: false,
+  });
+  assert.deepEqual(resolveAvatarRigVisibility(0.3, true), {
+    showFirstPersonRig: false,
+    showWorldAvatar: true,
+  });
+  assert.deepEqual(resolveAvatarRigVisibility(1, true), {
+    showFirstPersonRig: false,
+    showWorldAvatar: true,
+  });
+  assert.deepEqual(resolveAvatarRigVisibility(1, false), {
+    showFirstPersonRig: false,
+    showWorldAvatar: false,
+  });
+});
+
+test('all 13 playable missions have valid navigable zones, matching target entities, and valid Atlas references', () => {
+  const atlasIds = new Set(MOLECULAR_ATLAS.map((a) => a.id));
+  for (const org of ORGANELLES) {
+    for (const aid of org.atlasMolecules) {
+      assert.ok(atlasIds.has(aid), `Organelle ${org.id} references unknown atlas molecule "${aid}"`);
+    }
+  }
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    const entities = bp.createEntities();
+    for (const stage of bp.stages) {
+      assert.equal(
+        isInsideZones(stage.checkpointPosition.x, stage.checkpointPosition.z, bp.zones),
+        true,
+        `${bp.id} stage ${stage.index} checkpoint out of bounds`
+      );
+      const target = entities.find((e) => e.id === stage.targetEntityId);
+      assert.ok(target, `${bp.id} stage ${stage.index} missing target entity ${stage.targetEntityId}`);
+      assert.equal(target.stageIndex, stage.index, `${bp.id} stage index mismatch on ${target.id}`);
+    }
+    for (const entity of entities) {
+      assert.equal(
+        isInsideZones(entity.position.x, entity.position.z, bp.zones),
+        true,
+        `${bp.id} entity ${entity.id} out of bounds`
+      );
+      assert.ok(
+        atlasIds.has(entity.atlasId),
+        `${bp.id} entity ${entity.id} references unknown atlasId "${entity.atlasId}"`
+      );
+    }
+  }
+});
+
+test('all 10 newly implemented missions enforce biological signal prerequisites and complete end-to-end cleanly', () => {
+  const newMissionIds = [
+    'the-silent-gene',
+    'the-unfinished-message',
+    'build-the-machine',
+    'the-protein-that-got-lost',
+    'folding-under-pressure',
+    'package-outside-world',
+    'the-message-from-outside',
+    'the-disappearing-receptor',
+    'the-broken-membrane',
+    'should-we-divide',
+  ];
+
+  for (const missionId of newMissionIds) {
+    const bp = PLAYABLE_MISSIONS[missionId];
+    assert.ok(bp, `Missing blueprint ${missionId}`);
+    const entities = bp.createEntities();
+    let runtime = createMissionRuntime(
+      bp.id,
+      entities,
+      bp.stages.length,
+      bp.createInitialCellular(false)
+    );
+
+    // Jumping straight to the final stage must be rejected by missing biological signal
+    const finalStage = bp.stages[bp.stages.length - 1];
+    const finalEntity = entities.find((e) => e.id === finalStage.targetEntityId)!;
+    const premature = evaluateMolecularInteraction(runtime, finalEntity.id, finalEntity.requiredTool);
+    assert.equal(
+      premature.feedback.ok,
+      false,
+      `${missionId} should block premature final stage ${finalEntity.id}`
+    );
+    assert.ok(
+      premature.feedback.message.en.length > 20,
+      `${missionId} missing descriptive rejection feedback`
+    );
+
+    // Execute every stage in biological order using each stage's required tool
+    for (const stage of bp.stages) {
+      const target = runtime.entities.find((e) => e.id === stage.targetEntityId)!;
+      if (runtime.cellular.atp < target.atpCost) {
+        const atpNode = runtime.entities.find((e) => e.visualKind === 'atp_node');
+        assert.ok(atpNode, `${missionId} needs ambient ATP node when ATP runs low`);
+        runtime = evaluateMolecularInteraction(runtime, atpNode.id, 'catalyst').nextState;
+      }
+      const res = evaluateMolecularInteraction(runtime, target.id, target.requiredTool);
+      assert.equal(
+        res.feedback.ok,
+        true,
+        `${missionId} stage ${stage.index + 1} (${target.id}) failed: ${res.feedback.message.en}`
+      );
+      runtime = res.nextState;
+    }
+
+    assert.equal(runtime.completed, true, `${missionId} did not reach completed=true`);
+    assert.equal(runtime.validAttempts, bp.stages.length);
+  }
+});
+
 

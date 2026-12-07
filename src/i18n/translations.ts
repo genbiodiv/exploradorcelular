@@ -26,8 +26,8 @@ export const UI_STRINGS = {
     es: 'Calibración de Sensores',
   },
   controlsHintDesktop: {
-    en: 'WASD Move · Mouse Look · E / Click Interact · Right-Click Scan · M Map · R Recenter · Esc Pause',
-    es: 'WASD Mover · Ratón Mirar · E / Clic Interactuar · Clic Der. Escanear · M Mapa · R Centrar · Esc Pausa',
+    en: 'WASD Move · Mouse Look · E / Click Interact · Right-Click Scan · V Camera (1st / Aerial) · M Map · R Recenter · Esc Pause',
+    es: 'WASD Mover · Ratón Mirar · E / Clic Interactuar · Clic Der. Escanear · V Cámara (1ª / Aérea) · M Mapa · R Centrar · Esc Pausa',
   },
   controlsHintMobile: {
     en: 'Left Stick Move · Right Drag Look · Tap Action Buttons to Interact & Scan',
@@ -96,6 +96,18 @@ export const UI_STRINGS = {
   recenter: {
     en: 'Recenter',
     es: 'Centrar',
+  },
+  cameraView: {
+    en: 'Camera View',
+    es: 'Vista de Cámara',
+  },
+  cameraFirstPerson: {
+    en: '1st Person',
+    es: '1ª Persona',
+  },
+  cameraAerial: {
+    en: 'Aerial View',
+    es: 'Vista Aérea',
   },
   returnToLobby: {
     en: 'Return to Cell Lobby',
@@ -188,6 +200,18 @@ export const UI_STRINGS = {
   showTools: {
     en: 'Show Tools',
     es: 'Mostrar Herramientas',
+  },
+  guideTab: {
+    en: 'Guide',
+    es: 'Guía',
+  },
+  hideGuidePanel: {
+    en: 'Close Guide Panel [H]',
+    es: 'Cerrar Panel Guía [H]',
+  },
+  showGuidePanel: {
+    en: 'Open Guide Panel [H]',
+    es: 'Abrir Panel Guía [H]',
   },
   magnifyEnter: {
     en: 'Magnifying to Molecular Scale (×100,000)...',

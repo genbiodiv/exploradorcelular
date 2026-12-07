@@ -14,7 +14,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#8b7cf6',
     hexColor: 0x5c46b8,
     missionIds: ['from-gene-to-signal', 'the-silent-gene', 'the-unfinished-message', 'should-we-divide'],
-    atlasMolecules: ['chromatin_dna', 'hat_remodeler', 'rna_pol_ii', 'spliceosome', 'nuclear_pore', 'transcription_factor'],
+    atlasMolecules: ['chromatin_dna', 'hat_remodeler', 'rna_pol_ii', 'spliceosome', 'nuclear_pore', 'transcription_factor', 'p53_checkpoint'],
   },
   {
     id: 'rough_er',
@@ -44,7 +44,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#e8a26a',
     hexColor: 0xd4865a,
     missionIds: ['the-broken-membrane'],
-    atlasMolecules: ['membrane_lipids'],
+    atlasMolecules: ['membrane_lipids', 'escrt_repair'],
   },
   {
     id: 'ribosomes',
@@ -74,7 +74,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#34d399',
     hexColor: 0x2a8f7a,
     missionIds: ['from-gene-to-signal', 'package-outside-world'],
-    atlasMolecules: ['golgi_glycosyl', 'secretory_vesicle'],
+    atlasMolecules: ['golgi_glycosyl', 'copii_coat', 'secretory_vesicle'],
   },
   {
     id: 'mitochondria',
@@ -134,7 +134,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#38bdf8',
     hexColor: 0x2b9ed8,
     missionIds: ['the-disappearing-receptor'],
-    atlasMolecules: ['secretory_vesicle'],
+    atlasMolecules: ['clathrin_endosome', 'secretory_vesicle'],
   },
   {
     id: 'cytoskeleton',
@@ -164,7 +164,7 @@ export const ORGANELLES: OrganelleDef[] = [
     accentColor: '#38bdf8',
     hexColor: 0x1d7ea8,
     missionIds: ['from-gene-to-signal', 'the-message-from-outside', 'the-broken-membrane'],
-    atlasMolecules: ['membrane_receptor', 'extracellular_ligand', 'mapk_cascade'],
+    atlasMolecules: ['membrane_receptor', 'gpcr_camp', 'extracellular_ligand', 'mapk_cascade', 'escrt_repair'],
   },
 ];
 
@@ -193,7 +193,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Remodela dominios de heterocromatina y ensambla potenciadores para activar un locus metabólico reprimido.',
     },
     organelleId: 'nucleus',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'the-unfinished-message',
@@ -204,7 +205,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Resuelve defectos de empalme alternativo y acopla receptores de exportación antes de que el transcrito se degrade.',
     },
     organelleId: 'nucleus',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'build-the-machine',
@@ -215,7 +217,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Coordina factores de iniciación, ARNt cargados y elongación ribosómica bajo escasez de aminoácidos.',
     },
     organelleId: 'ribosomes',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'the-protein-that-got-lost',
@@ -226,7 +229,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Diagnostica péptidos señal mutados (NLS, MTS, señal RE) que desvían enzimas hacia orgánulos equivocados.',
     },
     organelleId: 'rough_er',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'folding-under-pressure',
@@ -237,7 +241,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Equilibra la respuesta a proteínas desplegadas (UPR) cuando el choque térmico inunda el lumen del RE.',
     },
     organelleId: 'rough_er',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'package-outside-world',
@@ -248,7 +253,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Dirige el tráfico vesicular mediado por COPII, COPI y SNARE desde el RE hasta la exocitosis regulada.',
     },
     organelleId: 'golgi',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'the-message-from-outside',
@@ -259,7 +265,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Desenreda la señalización cruzada entre receptores GPCR y cascadas de fosforilación de receptores tirosina quinasa.',
     },
     organelleId: 'plasma_membrane',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'the-disappearing-receptor',
@@ -270,7 +277,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Guía vesículas recubiertas de clatrina y endosomas tempranos para regular la desensibilización del receptor.',
     },
     organelleId: 'endosomes',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'take-out-the-garbage',
@@ -311,7 +319,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Detecta la entrada de Ca²⁺ ante una lesión de membrana y recluta vesículas lipídicas y complejos ESCRT para sellarla.',
     },
     organelleId: 'plasma_membrane',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
   {
     id: 'should-we-divide',
@@ -322,7 +331,8 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
       es: 'Evalúa los puntos de control de daño al ADN mediados por p53 para decidir entre reparación, mitosis o apoptosis.',
     },
     organelleId: 'nucleus',
-    status: 'coming_soon',
+    status: 'playable',
+    stageCount: 6,
   },
 ];
 

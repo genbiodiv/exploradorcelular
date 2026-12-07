@@ -100,6 +100,216 @@ const SIGNAL_MISSING_MESSAGES: Record<TargetingSignal, { en: string; es: string 
     en: 'Acid hydrolases are inactive at neutral pH! Pump protons with the lysosomal V-ATPase to acidify the lumen to pH 4.5 first.',
     es: '¡Las hidrolasas ácidas están inactivas a pH neutro! Bombea protones con la V-ATPasa para acidificar el lisosoma a pH 4.5.',
   },
+  // The Silent Gene
+  Heterochromatin_Cleared: {
+    en: 'Histone acetyltransferases are blocked by repressive H3K9me3 methyl marks! Demethylate heterochromatin first.',
+    es: '¡Las acetiltransferasas están bloqueadas por marcas represivas H3K9me3! Desmetila la heterocromatina primero.',
+  },
+  Euchromatin_Open: {
+    en: 'DNA remains wrapped too tightly around histones for enhancer looping—acetylate histone tails first.',
+    es: 'El ADN sigue demasiado enrollado en histonas para formar el bucle potenciador: acetila las colas de histonas primero.',
+  },
+  Enhancer_Looped: {
+    en: 'General transcription factors need the distal enhancer-Mediator bridge before docking at the promoter.',
+    es: 'Los factores generales necesitan el puente potenciador-Mediador antes de acoplarse al promotor.',
+  },
+  PIC_Assembled: {
+    en: 'TFIIH cannot phosphorylate RNA Pol II until the Pre-Initiation Complex (TFIID/TFII) docks at the promoter.',
+    es: 'TFIIH no puede fosforilar la ARN Pol II hasta que el Complejo de Preiniciación se acople al promotor.',
+  },
+  PolII_Released: {
+    en: 'RNA Pol II is still paused at the promoter! Phosphorylate its CTD tail with TFIIH to trigger productive elongation.',
+    es: '¡La ARN Pol II sigue pausada en el promotor! Fosforila su cola CTD con TFIIH para iniciar la elongación.',
+  },
+  // The Unfinished Message
+  Cap5_Protected: {
+    en: 'Uncapped pre-mRNA is vulnerable to nuclear exonucleases! Add the 5′ m7G protective cap before spliceosome assembly.',
+    es: '¡El pre-ARNm sin caperuza es vulnerable a exonucleasas! Añade la caperuza 5′ m7G antes de ensamblar el espliceosoma.',
+  },
+  Spliceosome_Docked: {
+    en: 'Cannot excise introns yet—U1/U2 snRNPs must recognize and mark the 5′ and 3′ splice junctions first.',
+    es: 'Aún no pueden cortarse los intrones: los snRNP U1/U2 deben reconocer primero las uniones de empalme 5′ y 3′.',
+  },
+  Exons_Spliced: {
+    en: 'Polyadenylation waits for intron removal and proper exon ligation at the spliceosome.',
+    es: 'La poliadenilación espera la eliminación de intrones y la ligadura correcta de exones en el espliceosoma.',
+  },
+  PolyA_Stabilized: {
+    en: 'Export receptors reject unstable transcripts lacking a 3′ poly-A tail—polyadenylate the spliced mRNA first.',
+    es: 'Los receptores de exportación rechazan transcritos sin cola poli-A 3′: poliadenila el ARNm primero.',
+  },
+  Export_Competent_mRNP: {
+    en: 'Nuclear Pore FG-nucleoporins block naked mRNA! Load NXF1/NXT1 export receptors onto the mature mRNP first.',
+    es: '¡Las nucleoporinas FG bloquean el ARNm desnudo! Carga los receptores de exportación NXF1/NXT1 primero.',
+  },
+  // Build the Machine
+  Charged_tRNA_Pool: {
+    en: 'Initiation requires aminoacylated tRNAs! Charge initiator Met-tRNA via aminoacyl-tRNA synthetase first.',
+    es: '¡La iniciación requiere ARNt cargados! Carga el Met-ARNt iniciador mediante la aminoacil-ARNt sintetasa primero.',
+  },
+  Start_Codon_Scanned: {
+    en: 'The 60S large subunit cannot join until the 43S pre-initiation complex locates the AUG start codon.',
+    es: 'La subunidad mayor 60S no puede unirse hasta que el complejo 43S localice el codón de inicio AUG.',
+  },
+  Ribosome_80S_Active: {
+    en: 'Peptide bond formation requires an intact 80S ribosome with P-site Met-tRNA aligned at the peptidyl transferase center.',
+    es: 'La formación del enlace peptídico requiere un ribosoma 80S completo alineado en el centro peptidil transferasa.',
+  },
+  Polypeptide_Elongating: {
+    en: 'Ribosomal translocation cannot step forward until a peptide bond transfers the nascent chain onto the A-site tRNA.',
+    es: 'La translocación ribosómica no puede avanzar hasta catalizar el enlace peptídico hacia el ARNt del sitio A.',
+  },
+  Stop_Codon_Reached: {
+    en: 'Release factors and cytosolic chaperones cannot terminate synthesis until elongation translocates to the stop codon.',
+    es: 'Los factores de liberación y chaperonas no pueden terminar la síntesis hasta llegar al codón de terminación.',
+  },
+  // Should We Divide?
+  Damage_Detected: {
+    en: 'Checkpoint kinases remain silent until ATM/ATR sensors bind the double-strand DNA break.',
+    es: 'Las quinasas de control siguen inactivas hasta que los sensores ATM/ATR detecten la rotura de doble cadena.',
+  },
+  p53_Stabilized: {
+    en: 'Cannot arrest the cell cycle yet—Chk2 must phosphorylate and stabilize p53 against rapid degradation.',
+    es: 'Aún no puede detenerse el ciclo celular: Chk2 debe fosforilar y estabilizar p53 primero.',
+  },
+  Cell_Cycle_Arrested: {
+    en: 'DNA repair cannot finish safely while S-phase replication runs! Induce p21 CDK inhibitor to pause the cell cycle first.',
+    es: '¡La reparación del ADN no puede completarse mientras corre la fase S! Induce p21 para pausar el ciclo primero.',
+  },
+  DNA_Repaired: {
+    en: 'Never clear p53 while double-strand breaks remain! Complete homologous/NHEJ DNA ligation first.',
+    es: '¡Nunca elimines p53 mientras persistan roturas en el ADN! Completa primero la ligadura y reparación.',
+  },
+  Checkpoint_Cleared: {
+    en: 'Mitosis remains locked by stabilized p53—turn over excess p53 via MDM2 ubiquitination before entering division.',
+    es: 'La mitosis sigue bloqueada por p53: degrada el exceso de p53 vía MDM2 antes de dividir la célula.',
+  },
+  // The Protein That Got Lost
+  Mutant_Tag_Cleared: {
+    en: 'The corrupted hydrophobic patch is still trapping this enzyme in the cytosol! Excise the mutant misrouting tag first.',
+    es: '¡El parche mutado aún atrapa la enzima en el citosol! Elimina primero la etiqueta defectuosa.',
+  },
+  NLS_Restored: {
+    en: 'The Nuclear Pore rejects this enzyme because it lacks a functional basic NLS bound by Importin-α/β.',
+    es: 'El Poro Nuclear rechaza esta enzima porque carece de una señal NLS básica unida a Importina-α/β.',
+  },
+  Nuclear_Cargo_Delivered: {
+    en: 'Finish routing the nuclear enzyme through the NPC before correcting the mitochondrial precursor peptide.',
+    es: 'Termina de entregar la enzima nuclear por el NPC antes de corregir el precursor mitocondrial.',
+  },
+  MTS_Targeted: {
+    en: 'Matrix mtHsp70 cannot fold this enzyme until its N-terminal Mitochondrial Targeting Sequence (MTS) docks at TOM/TIM.',
+    es: 'La chaperona mtHsp70 no puede plegar esta enzima hasta que su secuencia MTS se acople al complejo TOM/TIM.',
+  },
+  Mito_Cargo_Folded: {
+    en: 'Stabilize the imported mitochondrial enzyme before retrieving the ER-resident KDEL chaperone.',
+    es: 'Estabiliza la enzima mitocondrial importada antes de recuperar la chaperona residente del RE (KDEL).',
+  },
+  // Folding Under Pressure
+  UPR_Triggered: {
+    en: 'XBP1 splicing stays off until ER stress sensor IRE1 releases BiP and senses unfolded lumen load.',
+    es: 'El empalme de XBP1 permanece apagado hasta que el sensor IRE1 detecte el estrés del lumen del RE.',
+  },
+  Chaperones_Upregulated: {
+    en: 'Attenuating translation works best once IRE1/XBP1 boosts ER folding gene expression—splice XBP1 first.',
+    es: 'Empalma XBP1 primero mediante IRE1 para potenciar la síntesis de chaperonas del RE.',
+  },
+  Load_Attenuated: {
+    en: 'New nascent chains are still flooding the ER! Phosphorylate eIF2α via PERK to pause global protein influx first.',
+    es: '¡Siguen entrando cadenas nuevas al RE! Fosforila eIF2α mediante PERK para pausar la carga primero.',
+  },
+  Aggregates_Resolved: {
+    en: 'Protein Disulfide Isomerase cannot lock native bridges while hydrophobic clumps persist—unravel aggregates with BiP first.',
+    es: 'La disulfuro isomerasa no puede fijar puentes nativos mientras haya agregados: deshazlos con BiP primero.',
+  },
+  Native_Structure_Restored: {
+    en: 'Finish restoring native disulfide folds before disposing of terminally damaged ERAD remnants.',
+    es: 'Termina de restaurar el plegamiento nativo antes de eliminar los restos terminales por ERAD.',
+  },
+  // A Package for the Outside World
+  COPII_Budded: {
+    en: 'Golgi sorting cannot begin until ER exit cargo buds inside a COPII-coated vesicle.',
+    es: 'La clasificación en el Golgi no inicia hasta que la carga brote del RE en una vesícula COPII.',
+  },
+  COPI_Retrieved: {
+    en: 'Escaped ER-resident enzymes are clogging cis-Golgi cisternae! Return them via COPI retrograde transport first.',
+    es: '¡Enzimas residentes del RE obstruyen el cis-Golgi! Devuélvelas mediante transporte retrógrado COPI primero.',
+  },
+  Golgi_Sorted: {
+    en: 'Kinesin motors only haul cargo carrying mature trans-Golgi secretory sorting tags—process glycans first.',
+    es: 'La quinesina solo transporta carga con etiquetas maduras del trans-Golgi: procesa primero los glicanos.',
+  },
+  Kinesin_Hauling: {
+    en: 'The secretory vesicle has not reached the plasma membrane yet! Haul it along microtubules with Kinesin first.',
+    es: '¡La vesícula secretora aún no llega a la membrana plasmática! Transpórtala por microtúbulos con Quinesina primero.',
+  },
+  SNARE_Docked: {
+    en: 'Membrane fusion cannot occur without tight v-SNARE / t-SNARE zippering—dock the SNARE complex first.',
+    es: 'La fusión de membranas requiere el cierre v-SNARE / t-SNARE: acopla primero el complejo SNARE.',
+  },
+  // The Message from Outside
+  Gas_Activated: {
+    en: 'Adenylyl Cyclase remains dormant until the ligand-bound GPCR activates Gαs-GTP.',
+    es: 'La adenilil ciclasa sigue inactiva hasta que el GPCR unido al ligando active Gαs-GTP.',
+  },
+  cAMP_Surge: {
+    en: 'Protein Kinase A regulatory subunits remain locked until Adenylyl Cyclase generates second-messenger cAMP.',
+    es: 'Las subunidades reguladoras de PKA siguen bloqueadas hasta que la adenilil ciclasa produzca AMPc.',
+  },
+  PKA_Active: {
+    en: 'Coordinate the GPCR-PKA priming arm before integrating the parallel RTK growth receptor branch.',
+    es: 'Activa primero la vía GPCR-PKA antes de integrar la rama paralela del receptor RTK.',
+  },
+  RTK_CrossTalk: {
+    en: 'MAPK/CREB integration requires both PKA priming and dimerized RTK Grb2/SOS recruitment first.',
+    es: 'La integración MAPK/CREB requiere primero el reclutamiento de Grb2/SOS en el RTK dimerizado.',
+  },
+  Balanced_Signal: {
+    en: 'Nuclear transcription factors await the phosphorylated MAPK/CREB relay before translocating through the NPC.',
+    es: 'Los factores nucleares esperan la señal fosforilada MAPK/CREB antes de entrar por el poro nuclear.',
+  },
+  // The Disappearing Receptor
+  Arrestin_Tagged: {
+    en: 'Clathrin adaptors (AP2) cannot capture the receptor until GRK phosphorylation recruits β-Arrestin.',
+    es: 'Los adaptadores de clatrina (AP2) no capturan el receptor hasta que β-Arrestina se una tras su fosforilación.',
+  },
+  Clathrin_Pit_Formed: {
+    en: 'Dynamin cannot pinch off a vesicle until the clathrin triskelion coat invaginates the membrane pit.',
+    es: 'La dinamina no puede cortar la vesícula hasta que la cubierta de clatrina invagine la membrana.',
+  },
+  Vesicle_Scissioned: {
+    en: 'The endocytic vesicle is still tethered to the plasma membrane! Scission its neck with Dynamin GTPase first.',
+    es: '¡La vesícula endocítica sigue atada a la membrana! Corta su cuello con la GTPasa Dinamina primero.',
+  },
+  Endosome_Sorted: {
+    en: 'Ligand dissociation and resensitization happen inside the mildly acidic Rab5 Early Endosome—deliver the vesicle there first.',
+    es: 'La disociación del ligando y resensibilización ocurren en el Endosoma Temprano Rab5: entrega la vesícula primero.',
+  },
+  Receptor_Resensitized: {
+    en: 'Never recycle a still-desensitized receptor! Dephosphorylate and strip β-Arrestin inside the sorting endosome first.',
+    es: '¡No recicles un receptor aún desensibilizado! Desfosforílalo y libera β-Arrestina en el endosoma primero.',
+  },
+  // The Broken Membrane
+  Ca2_Alarm_Sensed: {
+    en: 'Smooth ER lipid mobilization requires the emergency extracellular Ca²⁺ influx alarm at the lesion site first.',
+    es: 'La movilización lipídica del RE liso requiere detectar primero la entrada de emergencia de Ca²⁺ en la lesión.',
+  },
+  Patch_Lipids_Ready: {
+    en: 'No repair vesicles are loaded yet—synthesize emergency phospholipids in the Smooth ER first.',
+    es: 'Aún no hay vesículas de reparación cargadas: sintetiza fosfolípidos de emergencia en el RE liso primero.',
+  },
+  Patch_Vesicles_Arrived: {
+    en: 'SNAREs have no lipid patch to fuse yet—traffick Smooth ER vesicles to the membrane tear first.',
+    es: 'Los SNARE aún no tienen parche lipídico: transporta las vesículas del RE liso hasta la rotura primero.',
+  },
+  Patch_Fused: {
+    en: 'ESCRT-III can only shed the scarred pore rim after lipid patch vesicles fuse over the breach.',
+    es: 'ESCRT-III solo puede recortar el borde dañado después de fusionar el parche lipídico sobre la brecha.',
+  },
+  Lesion_Excised: {
+    en: 'Cortical actin remodeling waits for ESCRT-III to excise the damaged membrane rim first.',
+    es: 'La remodelación de actina cortical espera a que ESCRT-III elimine primero el borde dañado de la membrana.',
+  },
 };
 
 export function createMissionRuntime(

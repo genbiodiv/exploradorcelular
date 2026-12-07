@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type {
+  CameraMode,
   GameScreenState,
   GameSettings,
   InspectedTarget,
@@ -33,6 +34,13 @@ import {
   buildMoleculeModel,
   type MoleculeMeshHandle,
 } from './moleculeBuilders';
+import {
+  animatePlayerAvatar,
+  buildPlayerAvatar,
+  setAvatarToolColor,
+  type PlayerAvatarHandle,
+} from './avatarBuilder';
+import { computeCameraPose, resolveAvatarRigVisibility } from '../engine/cameraRig';
 
 export interface ProjectedLabel {
   id: OrganelleId;
@@ -74,6 +82,8 @@ const _beamMid = new THREE.Vector3();
 const _beamDir = new THREE.Vector3();
 const _upAxis = new THREE.Vector3(0, 1, 0);
 const _beamQuat = new THREE.Quaternion();
+const _avatarOrigin = new THREE.Vector3();
+const _avatarForward = new THREE.Vector3();
 
 const CELL_RADIUS = 46;
 const AMBIENT_COUNT = 240;
@@ -140,10 +150,13 @@ export class CellWorldRenderer {
   private waypointBeam!: THREE.Mesh;
   private waypointOrganelleId: OrganelleId | null = null;
   private missionGuideBeacon!: THREE.Mesh;
+  private avatar!: PlayerAvatarHandle;
 
   private screenState: GameScreenState = 'title';
   private worldMode: WorldMode = 'lobby';
   private settings: GameSettings;
+  private cameraMode: CameraMode = 'first_person';
+  private aerialBlend = 0;
   private completedMissionIds: string[] = [];
   private missionCompletedInLobby = false;
 
@@ -156,6 +169,8 @@ export class CellWorldRenderer {
   private keys = new Set<string>();
   private touchMoveX = 0;
   private touchMoveZ = 0;
+  private lastMoveForward = 0;
+  private lastMoveStrafe = 0;
 
   // Pointer lock & drag fallback
   private pointerLocked = false;
@@ -220,8 +235,11 @@ export class CellWorldRenderer {
     this.scene.background = new THREE.Color(0x07141d);
     this.scene.fog = new THREE.FogExp2(0x07141d, 0.0115);
 
-    this.camera = new THREE.PerspectiveCamera(initialSettings.fov, width / height, 0.15, 190);
+    this.camera = new THREE.PerspectiveCamera(initialSettings.fov, width / height, 0.12, 190);
     this.camera.rotation.order = 'YXZ';
+    this.cameraMode = initialSettings.cameraMode ?? 'first_person';
+    this.aerialBlend = this.cameraMode === 'aerial' ? 1 : 0;
+    this.scene.add(this.camera);
 
     // Mandatory procedural RoomEnvironment for PBR reflections on every device
     const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
@@ -234,6 +252,13 @@ export class CellWorldRenderer {
     this.buildLobbyScene();
     this.buildAmbientParticles();
     this.buildBurstParticles();
+
+    // Build Bio-Explorer player avatar (1st-person arms on camera + full-body aerial rig in world)
+    this.avatar = buildPlayerAvatar();
+    this.scene.add(this.avatar.worldGroup);
+    this.camera.add(this.avatar.firstPersonGroup);
+    this.avatar.worldGroup.visible = false;
+    this.avatar.firstPersonGroup.visible = false;
 
     this.scene.add(this.lobbyGroup);
     this.scene.add(this.labyrinthGroup);
@@ -554,6 +579,10 @@ export class CellWorldRenderer {
     (this.shockwaveMesh.material as THREE.MeshBasicMaterial).color.setHex(toolHex);
     this.shockwaveMesh.visible = true;
 
+    if (this.avatar) {
+      this.avatar.actionPulse = 1.0;
+    }
+
     if (!this.settings.reducedMotion) {
       this.cameraTrauma = Math.min(1, this.cameraTrauma + (success ? 0.24 : 0.42));
     }
@@ -796,6 +825,201 @@ export class CellWorldRenderer {
       const l4 = new THREE.PointLight(0xf43f5e, 26, 36, 1.4);
       l4.position.set(0, 6.5, -59);
       this.labyrinthGroup.add(l1, l2, l3, l4);
+    } else if (blueprint.biome !== 'gene_to_signal') {
+      // ===== ORGANELLE-SPECIFIC 6-STAGE BIOMES (6 Distinct Atmospheric Worlds) =====
+      const biomeTheme: Record<
+        Exclude<MissionBiome, 'gene_to_signal' | 'mitochondria_cristae' | 'proteostasis_vault'>,
+        {
+          floorTint: number;
+          arches: number[];
+          wallColor: number;
+          wallEmissive: number;
+          spineColor: number;
+          spineEmissive: number;
+          lights: [number, number, number, number];
+          structureKind: 'pillars' | 'rails' | 'cisternae' | 'curtains' | 'rings';
+        }
+      > = {
+        nucleus_chromatin: {
+          floorTint: 0xc9c2ff,
+          arches: [0x5b42b8, 0x7c3aed, 0x8b5cf6, 0x6366f1, 0xa855f7, 0x38bdf8],
+          wallColor: 0x4c1d95,
+          wallEmissive: 0x2e1065,
+          spineColor: 0xc084fc,
+          spineEmissive: 0x7e22ce,
+          lights: [0xa78bfa, 0x818cf8, 0xc084fc, 0x38bdf8],
+          structureKind: 'pillars',
+        },
+        ribosome_cytosol: {
+          floorTint: 0xbaf5eb,
+          arches: [0x0f766e, 0x14b8a6, 0x2dd4bf, 0x0d9488, 0x34d399, 0x38bdf8],
+          wallColor: 0x115e59,
+          wallEmissive: 0x042f2e,
+          spineColor: 0x5eead4,
+          spineEmissive: 0x0f766e,
+          lights: [0x2dd4bf, 0x34d399, 0x5eead4, 0x38bdf8],
+          structureKind: 'rails',
+        },
+        er_labyrinth: {
+          floorTint: 0xffd0be,
+          arches: [0xc2410c, 0xe07a5f, 0xea580c, 0xf97316, 0xf59e0b, 0x34d399],
+          wallColor: 0x9a3412,
+          wallEmissive: 0x431407,
+          spineColor: 0xfdba74,
+          spineEmissive: 0xc2410c,
+          lights: [0xfb923c, 0xe07a5f, 0xf59e0b, 0xfde047],
+          structureKind: 'cisternae',
+        },
+        golgi_secretory: {
+          floorTint: 0xbef5dc,
+          arches: [0x047857, 0x10b981, 0x34d399, 0x14b8a6, 0x0ea5e9, 0x38bdf8],
+          wallColor: 0x065f46,
+          wallEmissive: 0x022c22,
+          spineColor: 0x34d399,
+          spineEmissive: 0x047857,
+          lights: [0x34d399, 0x10b981, 0x2dd4bf, 0x38bdf8],
+          structureKind: 'cisternae',
+        },
+        membrane_signaling: {
+          floorTint: 0xbce6ff,
+          arches: [0x0369a1, 0x0284c7, 0x38bdf8, 0x0ea5e9, 0xf59e0b, 0x34d399],
+          wallColor: 0x075985,
+          wallEmissive: 0x082f49,
+          spineColor: 0x38bdf8,
+          spineEmissive: 0x0284c7,
+          lights: [0x38bdf8, 0x0ea5e9, 0xf59e0b, 0x34d399],
+          structureKind: 'curtains',
+        },
+        endosome_trafficking: {
+          floorTint: 0xcbd8ff,
+          arches: [0x1d4ed8, 0x3b82f6, 0x6366f1, 0x8b5cf6, 0x06b6d4, 0x38bdf8],
+          wallColor: 0x1e3a8a,
+          wallEmissive: 0x172554,
+          spineColor: 0x60a5fa,
+          spineEmissive: 0x2563eb,
+          lights: [0x60a5fa, 0x818cf8, 0x38bdf8, 0xa78bfa],
+          structureKind: 'rings',
+        },
+      };
+
+      const theme = biomeTheme[blueprint.biome];
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: theme.floorTint,
+        map: this.textures.floorCytoplasmAlbedo,
+        bumpMap: this.textures.membraneBump,
+        bumpScale: 0.14,
+        roughness: 0.74,
+        metalness: 0.08,
+      });
+      const mainFloor = new THREE.Mesh(new THREE.PlaneGeometry(44, 92), floorMat);
+      mainFloor.rotation.x = -Math.PI / 2;
+      mainFloor.position.set(0, 0, -24);
+      mainFloor.receiveShadow = true;
+      this.labyrinthGroup.add(mainFloor);
+
+      // Six organic biological vault arches framing each stage chamber
+      const archZs = [8, -4, -15, -26, -38, -50];
+      archZs.forEach((z, idx) => {
+        addArch(z, 0, idx % 2 === 0 ? 9.8 : 9.4, theme.arches[idx] ?? theme.arches[0]);
+      });
+
+      // Organelle-specific side architectural ribs/curtains/pillars/rings
+      const sideMat = new THREE.MeshStandardMaterial({
+        color: theme.wallColor,
+        emissive: theme.wallEmissive,
+        emissiveIntensity: 0.3,
+        roughness: 0.36,
+        metalness: 0.14,
+        transparent: true,
+        opacity: 0.52,
+        bumpMap: this.textures.membraneBump,
+        bumpScale: 0.18,
+      });
+
+      for (const z of [-10, -22, -34, -46]) {
+        if (theme.structureKind === 'pillars') {
+          // Chromatin histone columns
+          const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 8.6, 8), sideMat);
+          pL.position.set(-9.4, 4.3, z);
+          const pR = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 8.6, 8), sideMat);
+          pR.position.set(9.4, 4.3, z);
+          this.labyrinthGroup.add(pL, pR);
+        } else if (theme.structureKind === 'rails') {
+          // Cytosolic mRNA / tRNA guide beams
+          const rL = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 12, 7), sideMat);
+          rL.rotation.x = Math.PI / 2;
+          rL.position.set(-9.2, 3.2, z);
+          const rR = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 12, 7), sideMat);
+          rR.rotation.x = Math.PI / 2;
+          rR.position.set(9.2, 3.2, z);
+          this.labyrinthGroup.add(rL, rR);
+        } else if (theme.structureKind === 'rings') {
+          // Clathrin & endosome geodesic sorting hoops
+          const ringL = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.24, 6, 12), sideMat);
+          ringL.position.set(-9.4, 3.6, z);
+          ringL.rotation.y = Math.PI / 2;
+          const ringR = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.24, 6, 12), sideMat);
+          ringR.position.set(9.4, 3.6, z);
+          ringR.rotation.y = Math.PI / 2;
+          this.labyrinthGroup.add(ringL, ringR);
+        } else if (theme.structureKind === 'curtains') {
+          // Translucent plasma membrane bilayer curtains
+          const cL = new THREE.Mesh(new THREE.PlaneGeometry(10, 8.5), sideMat);
+          cL.rotation.y = Math.PI / 2;
+          cL.position.set(-10.2, 4.25, z);
+          const cR = new THREE.Mesh(new THREE.PlaneGeometry(10, 8.5), sideMat);
+          cR.rotation.y = -Math.PI / 2;
+          cR.position.set(10.2, 4.25, z);
+          this.labyrinthGroup.add(cL, cR);
+        } else {
+          // Folded ER / Golgi cisternae baffles
+          const bL = new THREE.Mesh(new THREE.BoxGeometry(3.6, 7.8, 0.75), sideMat);
+          bL.position.set(-9.6, 3.9, z);
+          const bR = new THREE.Mesh(new THREE.BoxGeometry(3.6, 7.8, 0.75), sideMat);
+          bR.position.set(9.6, 3.9, z);
+          this.labyrinthGroup.add(bL, bR);
+        }
+      }
+
+      // Terminal translucent membrane curtain behind Stage 6 (z = -59)
+      const endCurtain = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 11),
+        new THREE.MeshStandardMaterial({
+          color: theme.floorTint,
+          map: this.textures.membraneAlbedo,
+          bumpMap: this.textures.membraneBump,
+          bumpScale: 0.18,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+        })
+      );
+      endCurtain.position.set(0, 5.2, -59.2);
+      this.labyrinthGroup.add(endCurtain);
+
+      // Glowing molecular pathway spine guiding through all 6 stages
+      const spinePoints = blueprint.stages.map((s) => {
+        const ent = entities.find((e) => e.id === s.targetEntityId);
+        return new THREE.Vector3(ent ? ent.position.x : 0, 0.14, ent ? ent.position.z : 0);
+      });
+      const spineMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spinePoints), 96, 0.14, 6, false),
+        new THREE.MeshStandardMaterial({
+          color: theme.spineColor,
+          emissive: theme.spineEmissive,
+          emissiveIntensity: 0.78,
+          roughness: 0.26,
+        })
+      );
+      this.labyrinthGroup.add(spineMesh);
+
+      // 4 local atmospheric compartment lights
+      const lightZs = [-1, -18, -35, -52];
+      theme.lights.forEach((hex, idx) => {
+        const pt = new THREE.PointLight(hex, 23, 36, 1.4);
+        pt.position.set(idx % 2 === 0 ? -1.5 : 1.5, 6.5, lightZs[idx]);
+        this.labyrinthGroup.add(pt);
+      });
     } else {
       // ===== BIOME 1: FROM GENE TO SIGNAL LABYRINTH =====
       const floorMat = new THREE.MeshStandardMaterial({
@@ -967,12 +1191,18 @@ export class CellWorldRenderer {
       this.playerPos = spawnPos ? { ...spawnPos } : { x: 0, y: 1.85, z: 9.5 };
       this.playerYaw = spawnYaw ?? 0;
       this.playerPitch = -0.02;
-      const biomeFogHex =
-        this.activeMissionBiome === 'mitochondria_cristae'
-          ? 0x1a1008
-          : this.activeMissionBiome === 'proteostasis_vault'
-          ? 0x170a14
-          : 0x07141d;
+      const biomeFogMap: Record<MissionBiome, number> = {
+        gene_to_signal: 0x07141d,
+        mitochondria_cristae: 0x1a1008,
+        proteostasis_vault: 0x170a14,
+        nucleus_chromatin: 0x0e0a22,
+        ribosome_cytosol: 0x061b1e,
+        er_labyrinth: 0x1e0e0b,
+        golgi_secretory: 0x061a18,
+        membrane_signaling: 0x061426,
+        endosome_trafficking: 0x0c1126,
+      };
+      const biomeFogHex = biomeFogMap[this.activeMissionBiome] ?? 0x07141d;
       this.scene.background = new THREE.Color(biomeFogHex);
       this.scene.fog = new THREE.FogExp2(biomeFogHex, 0.0155);
     }
@@ -1080,8 +1310,26 @@ export class CellWorldRenderer {
     this.updateCameraTransform();
   }
 
+  public setCameraMode(mode: CameraMode): void {
+    this.cameraMode = mode;
+    if (this.settings.reducedMotion || this.isSoftwareGl) {
+      this.aerialBlend = mode === 'aerial' ? 1 : 0;
+    }
+    this.updateCameraTransform();
+  }
+
+  public setSelectedTool(tool: MolecularToolId): void {
+    if (this.avatar) {
+      setAvatarToolColor(this.avatar, tool);
+    }
+  }
+
   public updateSettings(next: GameSettings): void {
     this.settings = { ...next };
+    this.cameraMode = next.cameraMode ?? 'first_person';
+    if (next.reducedMotion) {
+      this.aerialBlend = this.cameraMode === 'aerial' ? 1 : 0;
+    }
     this.camera.fov = next.fov;
     this.camera.updateProjectionMatrix();
     this.renderer.toneMappingExposure = 1.12 * next.brightness;
@@ -1279,57 +1527,151 @@ export class CellWorldRenderer {
     const shakeSq = this.cameraTrauma * this.cameraTrauma;
     const shakeYaw = shakeSq > 0.001 ? Math.sin(this.elapsedSec * 52) * shakeSq * 0.032 : 0;
     const shakePitch = shakeSq > 0.001 ? Math.cos(this.elapsedSec * 47) * shakeSq * 0.022 : 0;
-    this.camera.position.set(this.playerPos.x, this.playerPos.y, this.playerPos.z);
-    _euler.set(
-      Math.max(-1.28, Math.min(1.28, this.playerPitch + this.sensorPitchOffset + shakePitch)),
-      this.playerYaw + this.sensorYawOffset + shakeYaw,
-      0,
-      'YXZ'
+
+    const pose = computeCameraPose(
+      this.cameraMode,
+      this.worldMode,
+      this.playerPos,
+      this.playerYaw + this.sensorYawOffset,
+      this.playerPitch + this.sensorPitchOffset,
+      this.aerialBlend,
+      shakeYaw,
+      shakePitch
     );
-    this.camera.quaternion.setFromEuler(_euler);
+
+    this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    if (pose.useLookAt) {
+      this.camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+    } else {
+      _euler.set(pose.pitch, pose.yaw, 0, 'YXZ');
+      this.camera.quaternion.setFromEuler(_euler);
+    }
+  }
+
+  private buildOrganelleTarget(def: (typeof ORGANELLES)[number], distance: number): InspectedTarget {
+    const playableIds = def.missionIds.filter((id) => isPlayableMissionId(id));
+    const hasPlayable = playableIds.length > 0;
+    const anyCompleted = playableIds.some((id) => this.completedMissionIds.includes(id));
+    return {
+      kind: 'organelle',
+      id: def.id,
+      name: def.name,
+      compartment: def.subtitle,
+      functionDesc: def.description,
+      stateLabel: hasPlayable
+        ? anyCompleted
+          ? { en: 'Mission Complete · Organelle Active', es: 'Misión Completada · Orgánulo Activo' }
+          : { en: 'Playable Mission Portal Available', es: 'Portal de Misión Jugable Disponible' }
+        : { en: 'Living Organelle · Future Mission Portal', es: 'Orgánulo Vivo · Portal de Misión Futura' },
+      actionHint: {
+        en: '[E / Click] Open Mission Portal · [RMB] Scan Organelle',
+        es: '[E / Clic] Abrir Portal · [Clic Der.] Escanear Orgánulo',
+      },
+      distance,
+      accentColor: def.accentColor,
+      portalOrganelleId: def.id,
+    };
+  }
+
+  private buildMoleculeTarget(chosenEntity: MoleculeEntity, distance: number): InspectedTarget {
+    return {
+      kind: 'molecule',
+      id: chosenEntity.id,
+      name: chosenEntity.name,
+      compartment: chosenEntity.compartment,
+      functionDesc: chosenEntity.functionDesc,
+      stateLabel: {
+        en: chosenEntity.completed ? `Completed (${chosenEntity.state})` : `State: ${chosenEntity.state}`,
+        es: chosenEntity.completed ? `Completado (${chosenEntity.state})` : `Estado: ${chosenEntity.state}`,
+      },
+      targetingSignal: chosenEntity.targetingSignal,
+      partners: chosenEntity.partners,
+      actionHint: {
+        en: '[E / Click] Apply Selected Tool · [RMB] Deep Scan',
+        es: '[E / Clic] Aplicar Herramienta · [Clic Der.] Escaneo Profundo',
+      },
+      distance,
+      accentColor: chosenEntity.completed ? '#34d399' : '#fbbf24',
+      entityRef: chosenEntity,
+    };
   }
 
   private performCenterRaycast(): InspectedTarget | null {
+    const isAerial = this.aerialBlend > 0.35;
     this.raycaster.setFromCamera(_centerNdc, this.camera);
-    this.raycaster.far = this.worldMode === 'lobby' ? 32 : 18;
+    this.raycaster.far = this.worldMode === 'lobby' ? (isAerial ? 48 : 32) : (isAerial ? 28 : 18);
 
     if (this.worldMode === 'lobby') {
       const proxies = this.organelleHandles.map((h) => h.hitProxy);
-      const hits = this.raycaster.intersectObjects(proxies, false);
+      let hits = this.raycaster.intersectObjects(proxies, false);
+
+      // In aerial mode, fall back to a forward ray from the Bio-Explorer avatar so walking up to an organelle locks cleanly
+      if (hits.length === 0 && isAerial) {
+        const yawTotal = this.playerYaw + this.sensorYawOffset;
+        _avatarOrigin.set(this.playerPos.x, this.playerPos.y, this.playerPos.z);
+        _avatarForward.set(-Math.sin(yawTotal), 0.04, -Math.cos(yawTotal)).normalize();
+        this.raycaster.set(_avatarOrigin, _avatarForward);
+        this.raycaster.far = 28;
+        hits = this.raycaster.intersectObjects(proxies, false);
+      }
+
       if (hits.length === 0) return null;
       const orgId = hits[0].object.userData.organelleId as OrganelleId;
       const def = ORGANELLES.find((o) => o.id === orgId);
       if (!def) return null;
-      const playableIds = def.missionIds.filter((id) => isPlayableMissionId(id));
-      const hasPlayable = playableIds.length > 0;
-      const anyCompleted = playableIds.some((id) => this.completedMissionIds.includes(id));
-      return {
-        kind: 'organelle',
-        id: def.id,
-        name: def.name,
-        compartment: def.subtitle,
-        functionDesc: def.description,
-        stateLabel: hasPlayable
-          ? anyCompleted
-            ? { en: 'Mission Complete · Organelle Active', es: 'Misión Completada · Orgánulo Activo' }
-            : { en: 'Playable Mission Portal Available', es: 'Portal de Misión Jugable Disponible' }
-          : { en: 'Living Organelle · Future Mission Portal', es: 'Orgánulo Vivo · Portal de Misión Futura' },
-        actionHint: {
-          en: '[E / Click] Open Mission Portal · [RMB] Scan Organelle',
-          es: '[E / Clic] Abrir Portal · [Clic Der.] Escanear Orgánulo',
-        },
-        distance: hits[0].distance,
-        accentColor: def.accentColor,
-        portalOrganelleId: def.id,
-      };
+      return this.buildOrganelleTarget(def, hits[0].distance);
     } else {
       const proxies = Array.from(this.moleculeHandles.values()).map((h) => h.hitProxy);
-      const hits = this.raycaster.intersectObjects(proxies, false);
+      let hits = this.raycaster.intersectObjects(proxies, false);
+
+      // In aerial mode, also check avatar-forward ray & forward proximity cone so aiming feels effortless from above
+      if (hits.length === 0 && isAerial) {
+        const yawTotal = this.playerYaw + this.sensorYawOffset;
+        _avatarOrigin.set(this.playerPos.x, this.playerPos.y, this.playerPos.z);
+        _avatarForward.set(-Math.sin(yawTotal), -0.02, -Math.cos(yawTotal)).normalize();
+        this.raycaster.set(_avatarOrigin, _avatarForward);
+        this.raycaster.far = 18;
+        hits = this.raycaster.intersectObjects(proxies, false);
+      }
+
+      const activeStageDef = this.activeMissionStages[this.activeMissionStageIndex];
+
+      if (hits.length === 0 && isAerial) {
+        // Forward-cone proximity lock for aerial playability
+        const yawTotal = this.playerYaw + this.sensorYawOffset;
+        const fwdX = -Math.sin(yawTotal);
+        const fwdZ = -Math.cos(yawTotal);
+        let bestEntity: MoleculeEntity | null = null;
+        let bestScore = Infinity;
+        for (const ent of this.moleculeEntities) {
+          const dx = ent.position.x - this.playerPos.x;
+          const dz = ent.position.z - this.playerPos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 14.5 || dist < 0.01) continue;
+          const dot = (dx * fwdX + dz * fwdZ) / dist;
+          if (dot < 0.62) continue;
+          const activeBonus = activeStageDef && ent.id === activeStageDef.targetEntityId && !ent.completed ? -6 : 0;
+          const completedPenalty = ent.completed ? 8 : 0;
+          const score = dist + activeBonus + completedPenalty;
+          if (score < bestScore) {
+            bestScore = score;
+            bestEntity = ent;
+          }
+        }
+        if (bestEntity) {
+          const dist = Math.hypot(
+            bestEntity.position.x - this.playerPos.x,
+            bestEntity.position.z - this.playerPos.z
+          );
+          return this.buildMoleculeTarget(bestEntity, dist);
+        }
+        return null;
+      }
+
       if (hits.length === 0) return null;
 
       // Prioritize active/incomplete targets along the ray so an already-completed
       // upstream molecule never blocks aiming at the next stage.
-      const activeStageDef = this.activeMissionStages[this.activeMissionStageIndex];
       let chosenHit = hits[0];
       let chosenEntity = this.moleculeEntities.find(
         (e) => e.id === (hits[0].object.userData.entityId as string)
@@ -1352,26 +1694,7 @@ export class CellWorldRenderer {
       }
 
       if (!chosenEntity) return null;
-      return {
-        kind: 'molecule',
-        id: chosenEntity.id,
-        name: chosenEntity.name,
-        compartment: chosenEntity.compartment,
-        functionDesc: chosenEntity.functionDesc,
-        stateLabel: {
-          en: chosenEntity.completed ? `Completed (${chosenEntity.state})` : `State: ${chosenEntity.state}`,
-          es: chosenEntity.completed ? `Completado (${chosenEntity.state})` : `Estado: ${chosenEntity.state}`,
-        },
-        targetingSignal: chosenEntity.targetingSignal,
-        partners: chosenEntity.partners,
-        actionHint: {
-          en: '[E / Click] Apply Selected Tool · [RMB] Deep Scan',
-          es: '[E / Clic] Aplicar Herramienta · [Clic Der.] Escaneo Profundo',
-        },
-        distance: chosenHit.distance,
-        accentColor: chosenEntity.completed ? '#34d399' : '#fbbf24',
-        entityRef: chosenEntity,
-      };
+      return this.buildMoleculeTarget(chosenEntity, chosenHit.distance);
     }
   }
 
@@ -1438,7 +1761,18 @@ export class CellWorldRenderer {
       this.camera.lookAt(0, 4.8, -5);
     }
 
-    // 2. First-Person Navigation when playing
+    // 2. First-Person & Aerial Navigation + Bio-Explorer Avatar Kinematics
+    const targetAerial = this.cameraMode === 'aerial' ? 1 : 0;
+    if (this.settings.reducedMotion || this.isSoftwareGl) {
+      this.aerialBlend = targetAerial;
+    } else {
+      const camDamp = 1 - Math.exp(-11.0 * dt);
+      this.aerialBlend += (targetAerial - this.aerialBlend) * camDamp;
+      if (Math.abs(targetAerial - this.aerialBlend) < 0.004) {
+        this.aerialBlend = targetAerial;
+      }
+    }
+
     if (this.screenState === 'playing') {
       const moveZ =
         (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
@@ -1451,6 +1785,9 @@ export class CellWorldRenderer {
       const moveY =
         (this.keys.has('Space') ? 1 : 0) -
         (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1 : 0);
+
+      this.lastMoveForward = Math.max(-1, Math.min(1, moveZ));
+      this.lastMoveStrafe = Math.max(-1, Math.min(1, moveX));
 
       if (Math.abs(moveX) > 0.01 || Math.abs(moveZ) > 0.01 || Math.abs(moveY) > 0.01) {
         const yawTotal = this.playerYaw + this.sensorYawOffset;
@@ -1486,6 +1823,29 @@ export class CellWorldRenderer {
 
       this.updateCameraTransform();
       this.callbacks.onCellularTick(dt);
+    } else {
+      this.lastMoveForward = 0;
+      this.lastMoveStrafe = 0;
+    }
+
+    // Update Bio-Explorer Avatar visibility & per-frame animation
+    if (this.avatar) {
+      const vis = resolveAvatarRigVisibility(this.aerialBlend, this.screenState === 'playing');
+      this.avatar.firstPersonGroup.visible = vis.showFirstPersonRig;
+      this.avatar.worldGroup.visible = vis.showWorldAvatar;
+      if (this.screenState === 'playing') {
+        animatePlayerAvatar(
+          this.avatar,
+          dt,
+          this.elapsedSec,
+          motionScale,
+          this.playerPos,
+          this.playerYaw + this.sensorYawOffset,
+          this.lastMoveForward,
+          this.lastMoveStrafe,
+          this.worldMode === 'mission'
+        );
+      }
     }
 
     // 3. Organic Animations in Lobby or Labyrinth
@@ -1538,14 +1898,22 @@ export class CellWorldRenderer {
     if (this.actionBeamLife > 0) {
       this.actionBeamLife = Math.max(0, this.actionBeamLife - dt);
       const frac = this.actionBeamLife / this.actionBeamMaxLife;
-      const yawTotal = this.playerYaw + this.sensorYawOffset;
-      _forward.set(-Math.sin(yawTotal), 0, -Math.cos(yawTotal));
-      _right.set(Math.cos(yawTotal), 0, -Math.sin(yawTotal));
-      _beamStart.set(
-        this.playerPos.x + _right.x * 0.48 + _forward.x * 0.55,
-        this.playerPos.y - 0.34,
-        this.playerPos.z + _right.z * 0.48 + _forward.z * 0.55
-      );
+      if (this.avatar && this.avatar.worldGroup.visible) {
+        this.avatar.worldGroup.updateMatrixWorld(true);
+        this.avatar.worldEmitterTip.getWorldPosition(_beamStart);
+      } else if (this.avatar && this.avatar.firstPersonGroup.visible) {
+        this.camera.updateMatrixWorld(true);
+        this.avatar.fpEmitterTip.getWorldPosition(_beamStart);
+      } else {
+        const yawTotal = this.playerYaw + this.sensorYawOffset;
+        _forward.set(-Math.sin(yawTotal), 0, -Math.cos(yawTotal));
+        _right.set(Math.cos(yawTotal), 0, -Math.sin(yawTotal));
+        _beamStart.set(
+          this.playerPos.x + _right.x * 0.48 + _forward.x * 0.55,
+          this.playerPos.y - 0.34,
+          this.playerPos.z + _right.z * 0.48 + _forward.z * 0.55
+        );
+      }
       _beamEnd.set(this.actionBeamTarget.x, this.actionBeamTarget.y, this.actionBeamTarget.z);
       _beamMid.addVectors(_beamStart, _beamEnd).multiplyScalar(0.5);
       _beamDir.subVectors(_beamEnd, _beamStart);

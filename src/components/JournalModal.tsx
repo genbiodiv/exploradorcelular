@@ -66,8 +66,21 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           </button>
         </div>
 
-        {/* Playable Campaigns + Curriculum Tabs */}
-        <div className="px-6 pt-3 pb-2 border-b border-[#5cd6c8]/15 flex flex-wrap gap-2">
+        {/* Compact Single-Row Scrollable Mission Selector + All 13 Missions Overview */}
+        <div className="px-6 py-2.5 border-b border-[#5cd6c8]/15 flex items-center gap-2 overflow-x-auto bio-scroll">
+          <button
+            type="button"
+            onClick={() => setTab('curriculum')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+              isCurriculum
+                ? 'bg-[#12384a] text-white border border-[#5cd6c8]/40'
+                : 'text-[#8dc7d2] hover:text-white'
+            }`}
+          >
+            {lang === 'en'
+              ? `All Missions (${MISSION_CATALOG.length})`
+              : `Todas (${MISSION_CATALOG.length})`}
+          </button>
           {PLAYABLE_MISSION_LIST.map((bp) => {
             const done = completedMissions.includes(bp.id);
             const activeTab = tab === bp.id;
@@ -76,14 +89,14 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                 key={bp.id}
                 type="button"
                 onClick={() => setTab(bp.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                   activeTab
                     ? 'bg-[#12384a] text-white border border-[#5cd6c8]/40'
                     : 'text-[#8dc7d2] hover:text-white'
                 }`}
               >
                 <span
-                  className="inline-block w-1.5 h-1.5 rounded-full"
+                  className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
                   style={{ backgroundColor: done ? '#34d399' : bp.accentColor }}
                 />
                 <span>
@@ -92,17 +105,6 @@ export const JournalModal: React.FC<JournalModalProps> = ({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setTab('curriculum')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-              isCurriculum
-                ? 'bg-[#12384a] text-white border border-[#5cd6c8]/40'
-                : 'text-[#8dc7d2] hover:text-white'
-            }`}
-          >
-            {lang === 'en' ? 'Cell Curriculum Missions' : 'Misiones del Currículo Celular'}
-          </button>
         </div>
 
         <div className="p-6 overflow-y-auto bio-scroll space-y-3">
@@ -150,9 +152,11 @@ export const JournalModal: React.FC<JournalModalProps> = ({
             : MISSION_CATALOG.map((m) => {
                 const done = completedMissions.includes(m.id);
                 return (
-                  <div
+                  <button
                     key={m.id}
-                    className="p-3.5 rounded-lg bg-[#0a1e2b] border border-[#5cd6c8]/16 text-xs"
+                    type="button"
+                    onClick={() => setTab(m.id)}
+                    className="w-full text-left p-3.5 rounded-lg bg-[#0a1e2b] hover:bg-[#102c3d] border border-[#5cd6c8]/16 hover:border-[#5cd6c8]/40 text-xs transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display text-sm font-bold text-white">
@@ -171,13 +175,13 @@ export const JournalModal: React.FC<JournalModalProps> = ({
                         {m.status === 'playable'
                           ? done
                             ? t(UI_STRINGS.completed, lang)
-                            : `${t(UI_STRINGS.playable, lang)} · ${m.stageCount ?? 7}`
+                            : `${t(UI_STRINGS.playable, lang)} · ${m.stageCount ?? 6}`
                           : t(UI_STRINGS.comingSoon, lang)}
                       </span>
                     </div>
                     <div className="text-[#7ddcd1] mt-1">{t(m.concepts, lang)}</div>
                     <p className="text-[#a9ccd5] mt-1.5 leading-relaxed">{t(m.summary, lang)}</p>
-                  </div>
+                  </button>
                 );
               })}
         </div>
