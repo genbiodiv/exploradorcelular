@@ -181,6 +181,34 @@ export const UI_STRINGS = {
     en: 'Biology Guide',
     es: 'Guía Biológica',
   },
+  missionBriefing: {
+    en: 'Mission Intro',
+    es: 'Introducción',
+  },
+  welcomeProteinHost: {
+    en: 'Your Protein Guide',
+    es: 'Tu Proteína Guía',
+  },
+  welcomeProblemHeading: {
+    en: 'What is happening right now',
+    es: 'Qué está pasando ahora mismo',
+  },
+  welcomeWhyHeading: {
+    en: 'Why this job matters to the cell',
+    es: 'Por qué este trabajo importa a la célula',
+  },
+  welcomeConsequenceHeading: {
+    en: 'What happens to the cell if this fails',
+    es: 'Qué le pasa a la célula si esto falla',
+  },
+  beginMission: {
+    en: 'Start Mission',
+    es: 'Comenzar Misión',
+  },
+  continueMission: {
+    en: 'Continue Mission',
+    es: 'Continuar Misión',
+  },
   howToAdvance: {
     en: 'How to Advance',
     es: 'Cómo Avanzar',

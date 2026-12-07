@@ -17,6 +17,7 @@ import {
   Orbit,
   Award,
   X,
+  MessageCircle,
 } from 'lucide-react';
 import type {
   CameraMode,
@@ -81,6 +82,7 @@ interface GameHUDProps {
   onTriggerInteract: () => void;
   onTriggerInspect: () => void;
   onJumpCheckpoint: () => void;
+  onOpenBriefing: () => void;
 }
 
 function renderToolIcon(toolId: MolecularToolId, color: string) {
@@ -168,6 +170,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onTriggerInteract,
   onTriggerInspect,
   onJumpCheckpoint,
+  onOpenBriefing,
 }) => {
   const lang = settings.language;
   const [dockCollapsed, setDockCollapsed] = useState(false);
@@ -383,6 +386,20 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </div>
 
                 <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    data-testid="reopen-welcome-briefing"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onOpenBriefing();
+                    }}
+                    className="inline-flex items-center gap-1 text-[#7ddcd1] hover:text-white cursor-pointer whitespace-nowrap"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>{t(UI_STRINGS.missionBriefing, lang)}</span>
+                  </button>
+                  <span className="text-[#3e6b78]">·</span>
                   <button
                     type="button"
                     tabIndex={-1}

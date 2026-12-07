@@ -56,6 +56,7 @@ import {
   getAllRelics,
   getMissionReward,
 } from '../data/rewardsTrove';
+import { MISSION_WELCOMES, getMissionWelcome } from '../data/missionWelcomes';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -683,6 +684,24 @@ test('all 13 playable missions award unique Inventory Relics and Concept Trove e
     assert.ok(reward.concept.corePrinciple.en.length > 20);
   }
 });
+
+test('all 13 playable missions have a unique key protein welcome briefing with plain-language problem, purpose, and consequences', () => {
+  assert.equal(MISSION_WELCOMES.length, 13);
+  const hostNamesEn = new Set(MISSION_WELCOMES.map((w) => w.proteinName.en));
+  assert.equal(hostNamesEn.size, 13, 'Each mission should be hosted by a distinct key protein');
+
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    const welcome = getMissionWelcome(bp.id);
+    assert.equal(welcome.missionId, bp.id, `Missing explicit welcome briefing for ${bp.id}`);
+    assert.ok(welcome.proteinName.en.length >= 3 && welcome.proteinName.es.length >= 3);
+    assert.ok(welcome.proteinRole.en.length >= 5 && welcome.proteinRole.es.length >= 5);
+    assert.ok(welcome.greeting.en.length >= 25 && welcome.greeting.es.length >= 25);
+    assert.ok(welcome.problem.en.length >= 25 && welcome.problem.es.length >= 25);
+    assert.ok(welcome.whyItMatters.en.length >= 25 && welcome.whyItMatters.es.length >= 25);
+    assert.ok(welcome.ifItFails.en.length >= 25 && welcome.ifItFails.es.length >= 25);
+  }
+});
+
 
 
 

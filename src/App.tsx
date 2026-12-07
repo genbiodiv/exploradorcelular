@@ -59,10 +59,13 @@ import {
   type VictoryCelebrationHudState,
 } from './components/VictoryCelebrationOverlay';
 import { MissionCompleteModal, PauseModal } from './components/StatusModals';
+import { MissionWelcomeModal } from './components/MissionWelcomeModal';
 import { getMissionReward } from './data/rewardsTrove';
+import { getMissionWelcome } from './data/missionWelcomes';
 
 type ActiveOverlay =
   | 'none'
+  | 'welcome'
   | 'map'
   | 'journal'
   | 'atlas'
@@ -110,6 +113,9 @@ export default function App() {
     });
   const [troveInitialTab, setTroveInitialTab] = useState<TroveTab>('inventory');
   const [troveFocusMissionId, setTroveFocusMissionId] = useState<string | null>(null);
+  const [welcomeIsRevisit, setWelcomeIsRevisit] = useState<boolean>(false);
+  const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+  const [rendererRetryCount, setRendererRetryCount] = useState<number>(0);
 
   const [cellular, setCellular] = useState<CellularDynamicsState>(() =>
     createInitialCellularState(initialSave.completedMissions.length > 0)
@@ -431,57 +437,76 @@ export default function App() {
     [handleInspectTarget, showTransientFeedback, unlockAtlasMolecules]
   );
 
-  // Mount Three.js CellWorldRenderer ONCE
+  // Mount Three.js CellWorldRenderer ONCE (or when user clicks Retry after a WebGL failure)
   useEffect(() => {
     const mount = canvasMountRef.current;
     if (!mount) return;
 
-    const renderer = new CellWorldRenderer(
-      mount,
-      settingsRef.current,
-      saveRef.current.completedMissions,
-      {
-        onHudUpdate: (snap) => {
-          nearbyPortalRef.current = snap.nearbyPortalOrganelle;
-          setHudSnap(snap);
-        },
-        onInteractRequest: (target) => {
-          handleInteractTarget(target);
-        },
-        onInspectRequest: (target) => {
-          handleInspectTarget(target);
-        },
-        onCellularTick: (dt) => {
-          const isMission = worldModeRef.current === 'mission';
-          const nextCell = tickCellularDynamics(
-            isMission ? missionRuntimeRef.current.cellular : cellularRef.current,
-            dt,
-            isMission
-          );
-          if (isMission) {
-            missionRuntimeRef.current.cellular = nextCell;
-          }
-          cellularRef.current = nextCell;
-          cellularSyncAccumRef.current += dt;
-          if (cellularSyncAccumRef.current >= 0.45) {
-            cellularSyncAccumRef.current = 0;
-            setCellular(nextCell);
-          }
-        },
-      }
-    );
+    let renderer: CellWorldRenderer | null = null;
+    try {
+      renderer = new CellWorldRenderer(
+        mount,
+        settingsRef.current,
+        saveRef.current.completedMissions,
+        {
+          onHudUpdate: (snap) => {
+            nearbyPortalRef.current = snap.nearbyPortalOrganelle;
+            setHudSnap(snap);
+          },
+          onInteractRequest: (target) => {
+            handleInteractTarget(target);
+          },
+          onInspectRequest: (target) => {
+            handleInspectTarget(target);
+          },
+          onCellularTick: (dt) => {
+            const isMission = worldModeRef.current === 'mission';
+            const nextCell = tickCellularDynamics(
+              isMission ? missionRuntimeRef.current.cellular : cellularRef.current,
+              dt,
+              isMission
+            );
+            if (isMission) {
+              missionRuntimeRef.current.cellular = nextCell;
+            }
+            cellularRef.current = nextCell;
+            cellularSyncAccumRef.current += dt;
+            if (cellularSyncAccumRef.current >= 0.45) {
+              cellularSyncAccumRef.current = 0;
+              setCellular(nextCell);
+            }
+          },
+        }
+      );
 
-    renderer.setWaypointOrganelle('nucleus');
-    renderer.setSelectedTool(toolRef.current);
-    renderer.setScreenState(autostart ? 'playing' : 'title');
-    rendererRef.current = renderer;
+      renderer.setWaypointOrganelle('nucleus');
+      renderer.setSelectedTool(toolRef.current);
+      renderer.setScreenState(screenStateRef.current);
+      if (worldModeRef.current === 'mission') {
+        const bp = getMissionBlueprint(missionRuntimeRef.current.missionId);
+        const stageIdx = missionRuntimeRef.current.currentStageIndex;
+        const stageDef = bp.stages[Math.min(stageIdx, bp.stages.length - 1)];
+        renderer.loadMolecularLabyrinth(bp, missionRuntimeRef.current.entities, stageIdx);
+        renderer.setWorldMode(
+          'mission',
+          stageDef?.checkpointPosition,
+          stageDef?.checkpointYaw
+        );
+      }
+      rendererRef.current = renderer;
+      setWebglUnavailable(false);
+    } catch (err) {
+      console.warn('WebGL2 3D renderer unavailable; activating graceful fallback view.', err);
+      rendererRef.current = null;
+      setWebglUnavailable(true);
+    }
 
     return () => {
-      renderer.dispose();
+      renderer?.dispose();
       rendererRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [rendererRetryCount]);
 
   // Device orientation listener for mobile gyroscope / assisted mode
   useEffect(() => {
@@ -638,6 +663,10 @@ export default function App() {
         setScreenState('playing');
         window.setTimeout(() => {
           setTransitionBanner(null);
+          if (!fromCheckpoint) {
+            setWelcomeIsRevisit(false);
+            setActiveOverlay('welcome');
+          }
         }, settingsRef.current.reducedMotion ? 80 : 320);
       }, settingsRef.current.reducedMotion ? 60 : 420);
     },
@@ -696,6 +725,12 @@ export default function App() {
           e.preventDefault();
           rendererRef.current?.skipVictoryCelebration();
         }
+        return;
+      }
+
+      if (overlayRef.current === 'welcome' && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        setActiveOverlay('none');
         return;
       }
 
@@ -791,6 +826,57 @@ export default function App() {
       {/* Isolated WebGL Canvas Container (never unmounted by HUD re-renders) */}
       <div ref={canvasMountRef} className="fixed inset-0 z-0" />
 
+      {/* Graceful fallback backdrop & recovery controls if the browser cannot allocate WebGL2 */}
+      {webglUnavailable && (
+        <div
+          className="fixed inset-0 z-[5] pointer-events-none flex items-center justify-center p-4 bg-[radial-gradient(circle_at_50%_42%,rgba(28,108,128,0.34)_0%,rgba(10,31,46,0.85)_52%,#06121b_100%)]"
+        >
+          {screenState === 'playing' && activeOverlay === 'none' && (
+            <div
+              role="status"
+              data-testid="webgl-fallback-card"
+              className="pointer-events-auto w-full max-w-md rounded-xl bg-[#081a26]/95 border border-[#5cd6c8]/35 p-5 sm:p-6 shadow-2xl space-y-4 text-center"
+            >
+              <div className="space-y-1.5">
+                <h2 className="font-display text-lg font-bold text-white">
+                  {lang === 'en'
+                    ? '3D Graphics Context Unavailable'
+                    : 'Contexto Gráfico 3D No Disponible'}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#c4e3ea] leading-relaxed">
+                  {lang === 'en'
+                    ? 'Your browser could not start a WebGL2 3D view right now. You can retry starting 3D mode, enable hardware acceleration in your browser settings, or explore the Cell Map, Molecular Atlas, and Concept Trove below.'
+                    : 'Tu navegador no pudo iniciar la vista 3D WebGL2 en este momento. Puedes reintentar el modo 3D, activar la aceleración por hardware en tu navegador o explorar el Mapa Celular, el Atlas Molecular y el Archivo de Conceptos.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRendererRetryCount((n) => n + 1)}
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-display font-bold text-xs sm:text-sm cursor-pointer"
+                >
+                  {lang === 'en' ? 'Retry 3D View' : 'Reintentar Vista 3D'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveOverlay('map')}
+                  className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#0f2938] hover:bg-[#173b4f] border border-[#5cd6c8]/25 text-xs sm:text-sm text-[#e4f6f8] cursor-pointer"
+                >
+                  {t(UI_STRINGS.map, lang)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveOverlay('atlas')}
+                  className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#0f2938] hover:bg-[#173b4f] border border-[#5cd6c8]/25 text-xs sm:text-sm text-[#e4f6f8] cursor-pointer"
+                >
+                  {t(UI_STRINGS.atlas, lang)}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TITLE SCREEN */}
       {screenState === 'title' && activeOverlay === 'none' && (
         <TitleScreen
@@ -849,6 +935,10 @@ export default function App() {
           onTriggerInteract={() => rendererRef.current?.triggerInteract()}
           onTriggerInspect={() => rendererRef.current?.triggerInspect()}
           onJumpCheckpoint={handleJumpToCheckpoint}
+          onOpenBriefing={() => {
+            setWelcomeIsRevisit(true);
+            setActiveOverlay('welcome');
+          }}
           cameraMode={settings.cameraMode}
           showMobileControls={showMobileControls}
           hudDrawerOpen={hudDrawerOpen}
@@ -856,6 +946,18 @@ export default function App() {
           onToggleCameraMode={handleToggleCameraMode}
         />
       )}
+
+      {/* MISSION START PROTEIN WELCOME BRIEFING */}
+      <MissionWelcomeModal
+        open={screenState === 'playing' && worldMode === 'mission' && activeOverlay === 'welcome'}
+        lang={lang}
+        missionTitle={activeBlueprint.title}
+        stageCount={activeBlueprint.stages.length}
+        briefing={getMissionWelcome(activeMissionId)}
+        isRevisit={welcomeIsRevisit}
+        onBegin={() => setActiveOverlay('none')}
+        onReturnToLobby={handleReturnToLobby}
+      />
 
       {/* IN-PLACE 3D MISSION VICTORY RECAP & SUPER MARIO 64–STYLE 360° ORBIT */}
       <VictoryCelebrationOverlay

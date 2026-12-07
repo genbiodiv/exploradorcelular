@@ -51,6 +51,13 @@ import { buildRelicModel } from './relicBuilder';
 import type { MissionRelic } from '../data/rewardsTrove';
 import type { VictoryCelebrationHudState } from '../components/VictoryCelebrationOverlay';
 
+export class WebGLUnavailableError extends Error {
+  constructor(message = 'Unable to create a WebGL2 rendering context in this browser.') {
+    super(message);
+    this.name = 'WebGLUnavailableError';
+  }
+}
+
 export interface ProjectedLabel {
   id: OrganelleId;
   x: number;
@@ -232,12 +239,28 @@ export class CellWorldRenderer {
     this.missionCompletedInLobby = completedMissions.length > 0;
     this.callbacks = callbacks;
 
-    this.isSoftwareGl = CellWorldRenderer.detectSoftwareGl();
+    const acquired = CellWorldRenderer.acquireWebGL2Context(
+      initialSettings.graphicsPreset !== 'low'
+    );
+    if (!acquired) {
+      throw new WebGLUnavailableError();
+    }
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl && initialSettings.graphicsPreset !== 'low',
-      powerPreference: 'high-performance',
-    });
+    this.isSoftwareGl = acquired.isSoftwareGl;
+    const actualAntialias = Boolean(acquired.context.getContextAttributes()?.antialias);
+
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: acquired.canvas,
+        context: acquired.context,
+        antialias: actualAntialias,
+      });
+    } catch (err) {
+      throw new WebGLUnavailableError(
+        err instanceof Error ? err.message : 'Error initializing Three.js WebGLRenderer.'
+      );
+    }
+
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12 * initialSettings.brightness;
@@ -266,10 +289,14 @@ export class CellWorldRenderer {
     this.aerialBlend = this.cameraMode === 'aerial' ? 1 : 0;
     this.scene.add(this.camera);
 
-    // Mandatory procedural RoomEnvironment for PBR reflections on every device
-    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmremGenerator.dispose();
+    // Procedural RoomEnvironment for PBR reflections (guarded for constrained software drivers)
+    try {
+      const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmremGenerator.dispose();
+    } catch {
+      this.scene.environment = null;
+    }
 
     this.textures = createBioTextureLibrary(this.renderer.capabilities.getMaxAnisotropy());
 
@@ -298,19 +325,61 @@ export class CellWorldRenderer {
     this.startLoop();
   }
 
-  private static detectSoftwareGl(): boolean {
+  private static detectSoftwareRendererString(gl: WebGL2RenderingContext): boolean {
     try {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2');
-      if (!gl) return true;
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      const gpu = String(gl.getParameter(param) ?? '');
       return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
     } catch {
       return true;
     }
+  }
+
+  private static acquireWebGL2Context(
+    preferAntialias: boolean
+  ): { canvas: HTMLCanvasElement; context: WebGL2RenderingContext; isSoftwareGl: boolean } | null {
+    const attempts: WebGLContextAttributes[] = [
+      {
+        antialias: preferAntialias,
+        alpha: false,
+        depth: true,
+        stencil: false,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+      },
+      {
+        antialias: false,
+        alpha: false,
+        depth: true,
+        stencil: false,
+        powerPreference: 'low-power',
+        failIfMajorPerformanceCaveat: false,
+      },
+      {
+        antialias: false,
+        failIfMajorPerformanceCaveat: false,
+      },
+      {},
+    ];
+
+    for (const attrs of attempts) {
+      try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl2', attrs) as WebGL2RenderingContext | null;
+        if (gl && !gl.isContextLost()) {
+          return {
+            canvas,
+            context: gl,
+            isSoftwareGl: CellWorldRenderer.detectSoftwareRendererString(gl),
+          };
+        }
+      } catch {
+        // Try next progressively more conservative WebGL2 profile
+      }
+    }
+
+    return null;
   }
 
   private setupLighting(): void {
@@ -2472,5 +2541,8 @@ export class CellWorldRenderer {
       }
     });
     this.renderer.dispose();
+    if (dom.parentElement === this.container) {
+      this.container.removeChild(dom);
+    }
   }
 }
