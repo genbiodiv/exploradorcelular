@@ -975,6 +975,7 @@ export default function App() {
           missionStages={activeBlueprint.stages}
           missionStageIndex={missionStageIndex}
           missionEntities={missionEntities}
+          missionZones={activeBlueprint.zones}
           missionCompleted={anyMissionDone}
           waypointOrganelleId={waypointOrganelleId}
           feedback={feedback}

@@ -29,22 +29,27 @@ export function tickCellularDynamics(
 ): CellularDynamicsState {
   const clampedDt = Math.min(Math.max(dt, 0), 0.1);
   const stressFactor = state.cellularStress / 100;
-  const atpRegenRate = (missionActive ? 1.15 : 2.2) * (1 - stressFactor * 0.5);
-  const resourceRegenRate = missionActive ? 0.55 : 1.1;
+  // During active missions, basal regeneration is intentionally modest so each pathway step
+  // meaningfully depletes ATP, Materials, Folding Capacity, and Membrane reserves—inviting
+  // the player onto the Outer Supply Circle whenever a limiting factor runs low.
+  const atpRegenRate = (missionActive ? 0.22 : 2.2) * (1 - stressFactor * 0.5);
+  const resourceRegenRate = missionActive ? 0.08 : 1.1;
 
   const foldingPressure = Math.max(0, 45 - state.foldingCapacity);
   const stressDelta =
     foldingPressure > 0
-      ? foldingPressure * 0.04 * clampedDt
-      : -1.1 * clampedDt;
+      ? foldingPressure * 0.045 * clampedDt
+      : (missionActive ? -0.18 : -1.1) * clampedDt;
 
   const membraneDelta =
     state.cellularStress > 65
-      ? -0.6 * clampedDt
-      : 0.35 * clampedDt;
+      ? -0.65 * clampedDt
+      : (missionActive ? 0.05 : 0.35) * clampedDt;
 
   const foldingRecovery =
-    state.cellularStress < 50 ? 0.75 * clampedDt : 0.2 * clampedDt;
+    state.cellularStress < 50
+      ? (missionActive ? 0.12 : 0.75) * clampedDt
+      : 0.04 * clampedDt;
 
   return {
     atp: clampMetric(state.atp + atpRegenRate * clampedDt),

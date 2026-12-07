@@ -7,11 +7,21 @@ export interface SphereCollider {
   radius: number;
 }
 
+export interface OuterRingSpec {
+  cx: number;
+  cz: number;
+  rx: number;
+  rz: number;
+  halfWidth: number;
+}
+
 export interface CorridorZone {
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** Optional smooth elliptical/circular outer supply ring zone */
+  ring?: OuterRingSpec;
 }
 
 /**
@@ -66,9 +76,50 @@ export function resolveLobbyCollision(
   return { x, y, z };
 }
 
+function makeRingZone(ring: OuterRingSpec): CorridorZone {
+  return {
+    minX: ring.cx - ring.rx - ring.halfWidth,
+    maxX: ring.cx + ring.rx + ring.halfWidth,
+    minZ: ring.cz - ring.rz - ring.halfWidth,
+    maxZ: ring.cz + ring.rz + ring.halfWidth,
+    ring,
+  };
+}
+
+export const GENE_TO_SIGNAL_OUTER_RING: OuterRingSpec = {
+  cx: -2,
+  cz: -38,
+  rx: 25,
+  rz: 52,
+  halfWidth: 5.5,
+};
+
+export const ENERGY_CRISIS_OUTER_RING: OuterRingSpec = {
+  cx: 0,
+  cz: -25,
+  rx: 22,
+  rz: 39,
+  halfWidth: 5.2,
+};
+
+export const GARBAGE_CLEANUP_OUTER_RING: OuterRingSpec = {
+  cx: 0,
+  cz: -26,
+  rx: 22,
+  rz: 40,
+  halfWidth: 5.2,
+};
+
+export const STANDARD_SIX_STAGE_OUTER_RING: OuterRingSpec = {
+  cx: 0,
+  cz: -24,
+  rx: 22,
+  rz: 37,
+  halfWidth: 5.2,
+};
+
 /**
- * Connected biological chambers & corridors for the "From Gene to Signal" Molecular Labyrinth.
- * Every chamber overlaps its neighbor so the player moves seamlessly from Nucleus -> Cytosol -> Rough ER -> Golgi -> Plasma Membrane -> Nuclear Feedback Chamber.
+ * Connected biological chambers & corridors + navigable Outer Supply Circle for "From Gene to Signal".
  */
 export const GENE_TO_SIGNAL_ZONES: CorridorZone[] = [
   // Nuclear Chromatin & Transcription Chamber
@@ -83,11 +134,16 @@ export const GENE_TO_SIGNAL_ZONES: CorridorZone[] = [
   { minX: -13, maxX: 10, minZ: -89, maxZ: -72 },
   // Nuclear Transcriptional Feedback Chamber
   { minX: -22, maxX: -8, minZ: -89, maxZ: -69 },
+  // Lateral Access Bridges connecting main corridor to the Outer Supply Circle
+  { minX: -29, maxX: 25, minZ: -14, maxZ: -2 },
+  { minX: -29, maxX: 25, minZ: -44, maxZ: -32 },
+  { minX: -29, maxX: 25, minZ: -72, maxZ: -60 },
+  // Continuous 360° Outer Supply Circle
+  makeRingZone(GENE_TO_SIGNAL_OUTER_RING),
 ];
 
 /**
- * Connected bioenergetic chambers for "Energy Crisis" (Mitochondrial Cristae Labyrinth).
- * Outer Membrane MPC -> Matrix TCA Hub -> Inner Membrane ETC Complexes I / III / IV -> ATP Synthase & ANT Export Bridge.
+ * Connected bioenergetic chambers + navigable Outer Supply Circle for "Energy Crisis".
  */
 export const ENERGY_CRISIS_ZONES: CorridorZone[] = [
   // Outer Membrane Pyruvate Entry & Matrix TCA Hub
@@ -96,11 +152,16 @@ export const ENERGY_CRISIS_ZONES: CorridorZone[] = [
   { minX: -12, maxX: 12, minZ: -44, maxZ: -18 },
   // Chemiosmotic Rotary Chamber (ATP Synthase & ANT Export)
   { minX: -11, maxX: 11, minZ: -64, maxZ: -42 },
+  // Lateral Access Bridges to the Outer Supply Circle
+  { minX: -26, maxX: 26, minZ: -10, maxZ: 2 },
+  { minX: -26, maxX: 26, minZ: -31, maxZ: -19 },
+  { minX: -26, maxX: 26, minZ: -52, maxZ: -40 },
+  // Continuous 360° Outer Supply Circle
+  makeRingZone(ENERGY_CRISIS_OUTER_RING),
 ];
 
 /**
- * Connected proteostasis & autophagy chambers for "Take Out the Garbage".
- * ER Quality Control & E3 Ubiquitin Vault -> 26S Proteasome Shredder -> Mitophagy & Autolysosome Recycling Chamber.
+ * Connected proteostasis & autophagy chambers + navigable Outer Supply Circle for "Take Out the Garbage".
  */
 export const GARBAGE_CLEANUP_ZONES: CorridorZone[] = [
   // ERAD Triage & Ubiquitin E3 Ligase Corridor
@@ -109,21 +170,70 @@ export const GARBAGE_CLEANUP_ZONES: CorridorZone[] = [
   { minX: -12, maxX: 12, minZ: -44, maxZ: -18 },
   // Autophagosome Closure, V-ATPase Acidification & Autolysosome Vault
   { minX: -12, maxX: 12, minZ: -66, maxZ: -42 },
+  // Lateral Access Bridges to the Outer Supply Circle
+  { minX: -26, maxX: 26, minZ: -10, maxZ: 2 },
+  { minX: -26, maxX: 26, minZ: -32, maxZ: -20 },
+  { minX: -26, maxX: 26, minZ: -53, maxZ: -41 },
+  // Continuous 360° Outer Supply Circle
+  makeRingZone(GARBAGE_CLEANUP_OUTER_RING),
 ];
 
 /**
- * Connected three-chamber molecular labyrinth for all 6-stage organelle campaigns.
- * Overlaps cleanly across Entry Chamber (z: 14..-18), Central Processing Hall (z: -16..-40), and Terminal Chamber (z: -38..-60).
+ * Connected three-chamber molecular labyrinth + navigable Outer Supply Circle for all 6-stage campaigns.
  */
 export const STANDARD_SIX_STAGE_ZONES: CorridorZone[] = [
   { minX: -11, maxX: 11, minZ: -18, maxZ: 14 },
   { minX: -12, maxX: 12, minZ: -40, maxZ: -16 },
   { minX: -11, maxX: 11, minZ: -60, maxZ: -38 },
+  // Lateral Access Bridges connecting each chamber to the Outer Supply Circle
+  { minX: -26, maxX: 26, minZ: -10, maxZ: 2 },
+  { minX: -26, maxX: 26, minZ: -30, maxZ: -18 },
+  { minX: -26, maxX: 26, minZ: -50, maxZ: -38 },
+  // Continuous 360° Outer Supply Circle
+  makeRingZone(STANDARD_SIX_STAGE_OUTER_RING),
 ];
+
+export function getOuterSupplyRingForZones(zones: CorridorZone[]): OuterRingSpec | null {
+  for (const z of zones) {
+    if (z.ring) return z.ring;
+  }
+  return null;
+}
+
+function isInsideRing(x: number, z: number, ring: OuterRingSpec): boolean {
+  const dx = x - ring.cx;
+  const dz = z - ring.cz;
+  const angle = Math.atan2(dz / ring.rz, dx / ring.rx);
+  const ex = ring.cx + Math.cos(angle) * ring.rx;
+  const ez = ring.cz + Math.sin(angle) * ring.rz;
+  const dist = Math.hypot(x - ex, z - ez);
+  return dist <= ring.halfWidth;
+}
+
+function clampToRing(x: number, z: number, ring: OuterRingSpec): { x: number; z: number } {
+  const dx = x - ring.cx;
+  const dz = z - ring.cz;
+  const angle = Math.atan2(dz / ring.rz, dx / ring.rx);
+  const ex = ring.cx + Math.cos(angle) * ring.rx;
+  const ez = ring.cz + Math.sin(angle) * ring.rz;
+  const offX = x - ex;
+  const offZ = z - ez;
+  const dist = Math.hypot(offX, offZ);
+  if (dist <= ring.halfWidth || dist < 0.0001) {
+    return { x, z };
+  }
+  const scale = ring.halfWidth / dist;
+  return {
+    x: ex + offX * scale,
+    z: ez + offZ * scale,
+  };
+}
 
 export function isInsideZones(x: number, z: number, zones: CorridorZone[]): boolean {
   for (const zone of zones) {
-    if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) {
+    if (zone.ring) {
+      if (isInsideRing(x, z, zone.ring)) return true;
+    } else if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) {
       return true;
     }
   }
@@ -131,8 +241,8 @@ export function isInsideZones(x: number, z: number, zones: CorridorZone[]): bool
 }
 
 /**
- * Resolves 3D swimming movement inside the Molecular Labyrinth chambers with smooth wall sliding
- * and sculpted membrane-floor clearance.
+ * Resolves 3D swimming movement inside the Molecular Labyrinth chambers & Outer Supply Circle
+ * with smooth wall sliding and sculpted membrane-floor clearance.
  */
 export function resolveLabyrinthCollision(
   current: Vec3,
@@ -161,13 +271,21 @@ export function resolveLabyrinthCollision(
     return { x: current.x, y: clampY(current.x, desired.z, desired.y), z: desired.z };
   }
 
-  // Clamp to nearest zone if somehow displaced
+  // Clamp to nearest zone (rectangular chamber or circular Outer Supply Ring)
   let bestX = current.x;
   let bestZ = current.z;
   let bestDistSq = Infinity;
   for (const zone of zones) {
-    const cx = Math.max(zone.minX, Math.min(zone.maxX, desired.x));
-    const cz = Math.max(zone.minZ, Math.min(zone.maxZ, desired.z));
+    let cx: number;
+    let cz: number;
+    if (zone.ring) {
+      const clamped = clampToRing(desired.x, desired.z, zone.ring);
+      cx = clamped.x;
+      cz = clamped.z;
+    } else {
+      cx = Math.max(zone.minX, Math.min(zone.maxX, desired.x));
+      cz = Math.max(zone.minZ, Math.min(zone.maxZ, desired.z));
+    }
     const dSq = (cx - desired.x) ** 2 + (cz - desired.z) ** 2;
     if (dSq < bestDistSq) {
       bestDistSq = dSq;

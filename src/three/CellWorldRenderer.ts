@@ -23,11 +23,14 @@ import {
 } from '../data/missionRegistry';
 import {
   GENE_TO_SIGNAL_ZONES,
+  getOuterSupplyRingForZones,
   resolveLabyrinthCollision,
   resolveLobbyCollision,
   type CorridorZone,
+  type OuterRingSpec,
   type SphereCollider,
 } from '../engine/collision';
+import { LIMITING_FACTOR_COLORS } from '../data/missionSideQuests';
 import { createBioTextureLibrary, type BioTextureLibrary } from './proceduralTextures';
 import { buildOrganelleModel, type OrganelleMeshHandle } from './organelleBuilders';
 import {
@@ -165,6 +168,8 @@ export class CellWorldRenderer {
   private activeMissionStages: MissionStageDef[] = GENE_TO_SIGNAL_STAGES;
   private activeMissionZones: CorridorZone[] = GENE_TO_SIGNAL_ZONES;
   private activeMissionBiome: MissionBiome = 'gene_to_signal';
+  private outerRingCurve: THREE.CatmullRomCurve3 | null = null;
+  private outerRingFlowBeads: Array<{ mesh: THREE.Mesh; offset: number }> = [];
 
   // Live 3D Welcome RPG Protein Host NPC (camera-mounted so zero extra WebGL contexts are created)
   private welcomeNpcAnchor = new THREE.Group();
@@ -974,6 +979,8 @@ export class CellWorldRenderer {
       this.labyrinthGroup.remove(this.labyrinthGroup.children[0]);
     }
     this.moleculeHandles.clear();
+    this.outerRingCurve = null;
+    this.outerRingFlowBeads = [];
     this.moleculeEntities = entities;
     this.activeMissionStageIndex = currentStageIndex;
     this.activeMissionStages = blueprint.stages;
@@ -1009,10 +1016,10 @@ export class CellWorldRenderer {
     if (blueprint.biome === 'mitochondria_cristae') {
       // ===== BIOME 2: MITOCHONDRIAL CRISTAE BIOENERGETIC LABYRINTH =====
       const mainFloor = this.createSculptedLabyrinthFloor(
-        44,
-        96,
+        72,
+        114,
         0,
-        -28,
+        -25,
         0xffd2a1,
         blueprint.biome
       );
@@ -1073,10 +1080,10 @@ export class CellWorldRenderer {
     } else if (blueprint.biome === 'proteostasis_vault') {
       // ===== BIOME 3: PROTEOSTASIS & AUTOLYSOSOME VAULT =====
       const mainFloor = this.createSculptedLabyrinthFloor(
-        44,
-        98,
+        72,
+        116,
         0,
-        -29,
+        -26,
         0xe9c4d8,
         blueprint.biome
       );
@@ -1213,8 +1220,8 @@ export class CellWorldRenderer {
 
       const theme = biomeTheme[blueprint.biome];
       const mainFloor = this.createSculptedLabyrinthFloor(
-        44,
-        92,
+        72,
+        110,
         0,
         -24,
         theme.floorTint,
@@ -1325,10 +1332,10 @@ export class CellWorldRenderer {
     } else {
       // ===== BIOME 1: FROM GENE TO SIGNAL LABYRINTH =====
       const mainFloor = this.createSculptedLabyrinthFloor(
-        52,
-        120,
-        -4,
-        -40,
+        84,
+        142,
+        -2,
+        -38,
         0xffffff,
         blueprint.biome
       );
@@ -1409,6 +1416,12 @@ export class CellWorldRenderer {
       this.labyrinthGroup.add(l1, l2, l3, l4);
     }
 
+    // Continuous 360° Outer Supply Circle track, radial access bridges & orbiting flow beads
+    const outerRing = getOuterSupplyRingForZones(blueprint.zones);
+    if (outerRing) {
+      this.buildOuterSupplyCircleVisuals(outerRing, blueprint.zones, blueprint.biome);
+    }
+
     // All interactive molecular entities
     for (const entity of entities) {
       const handle = buildMoleculeModel(entity, this.textures);
@@ -1432,6 +1445,114 @@ export class CellWorldRenderer {
     this.syncMissionEntities(entities, currentStageIndex);
   }
 
+  private buildOuterSupplyCircleVisuals(
+    ring: OuterRingSpec,
+    zones: CorridorZone[],
+    biome: MissionBiome
+  ): void {
+    const sampleCount = 64;
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < sampleCount; i++) {
+      const theta = (i / sampleCount) * Math.PI * 2;
+      const x = ring.cx + Math.cos(theta) * ring.rx;
+      const z = ring.cz + Math.sin(theta) * ring.rz;
+      const y = getLabyrinthFloorHeight(x, z, biome) + 0.3;
+      pts.push(new THREE.Vector3(x, y, z));
+    }
+
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    this.outerRingCurve = curve;
+
+    // Primary glowing emerald-teal Outer Supply Circle conduit
+    const mainTrack = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 128, 0.24, 6, true),
+      new THREE.MeshStandardMaterial({
+        color: 0x34d399,
+        emissive: 0x0d9488,
+        emissiveIntensity: 0.85,
+        roughness: 0.24,
+        metalness: 0.12,
+      })
+    );
+    this.labyrinthGroup.add(mainTrack);
+
+    // Subtle elevated outer bio-halo rail framing the circular swimway
+    const outerRailPts = pts.map((p) => {
+      const dx = p.x - ring.cx;
+      const dz = p.z - ring.cz;
+      return new THREE.Vector3(ring.cx + dx * 1.12, p.y + 2.6, ring.cz + dz * 1.12);
+    });
+    const outerRail = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outerRailPts, true), 96, 0.08, 5, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x5eead4,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      })
+    );
+    this.labyrinthGroup.add(outerRail);
+
+    // Lateral access-bridge floor guides connecting central mission corridor to East & West arcs
+    const bridgeMat = new THREE.MeshStandardMaterial({
+      color: 0x5eead4,
+      emissive: 0x0f766e,
+      emissiveIntensity: 0.65,
+      roughness: 0.3,
+      transparent: true,
+      opacity: 0.82,
+    });
+    for (const zZone of zones) {
+      if (zZone.ring) continue;
+      if (zZone.maxX - zZone.minX < 36) continue;
+      const midZ = (zZone.minZ + zZone.maxZ) * 0.5;
+      const normalizedDz = (midZ - ring.cz) / ring.rz;
+      if (Math.abs(normalizedDz) >= 0.96) continue;
+      const ringHalfX = ring.rx * Math.sqrt(Math.max(0.05, 1 - normalizedDz * normalizedDz));
+      const eastX = ring.cx + ringHalfX;
+      const westX = ring.cx - ringHalfX;
+
+      const buildBridgeTube = (xStart: number, xEnd: number) => {
+        const bPts: THREE.Vector3[] = [];
+        for (let k = 0; k <= 8; k++) {
+          const x = THREE.MathUtils.lerp(xStart, xEnd, k / 8);
+          bPts.push(new THREE.Vector3(x, getLabyrinthFloorHeight(x, midZ, biome) + 0.24, midZ));
+        }
+        const mesh = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bPts), 16, 0.13, 5, false),
+          bridgeMat
+        );
+        this.labyrinthGroup.add(mesh);
+      };
+
+      buildBridgeTube(8.5, eastX);
+      buildBridgeTube(-8.5, westX);
+    }
+
+    // 12 bioluminescent metabolite flow beads continuously gliding along the 360° supply circle
+    const beadGeo = new THREE.IcosahedronGeometry(0.32, 0);
+    const beadPalette = [0xfbbf24, 0x34d399, 0xa78bfa, 0x38bdf8];
+    this.outerRingFlowBeads = [];
+    for (let i = 0; i < 12; i++) {
+      const hex = beadPalette[i % beadPalette.length];
+      const bead = new THREE.Mesh(
+        beadGeo,
+        new THREE.MeshStandardMaterial({
+          color: hex,
+          emissive: hex,
+          emissiveIntensity: 1.15,
+          roughness: 0.2,
+          metalness: 0.1,
+        })
+      );
+      const offset = i / 12;
+      const initPt = curve.getPointAt(offset);
+      bead.position.set(initPt.x, initPt.y + 0.85, initPt.z);
+      this.labyrinthGroup.add(bead);
+      this.outerRingFlowBeads.push({ mesh: bead, offset });
+    }
+  }
+
   public syncMissionEntities(entities: MoleculeEntity[], currentStageIndex: number): void {
     this.moleculeEntities = entities;
     this.activeMissionStageIndex = currentStageIndex;
@@ -1443,7 +1564,23 @@ export class CellWorldRenderer {
       if (!handle) continue;
       const haloMat = handle.haloRing.material as THREE.MeshStandardMaterial;
 
-      if (entity.completed) {
+      if (entity.stageIndex === -2) {
+        const factorHex = new THREE.Color(
+          LIMITING_FACTOR_COLORS[entity.limitingFactor ?? 'atp'] ?? '#34d399'
+        ).getHex();
+        if (entity.completed) {
+          haloMat.color.setHex(0x34d399);
+          haloMat.emissive.setHex(0x065f46);
+          haloMat.emissiveIntensity = 0.48;
+          handle.targetProgress = 1;
+        } else {
+          // Every unvisited station on the Outer Supply Circle shines in its limiting-factor hue
+          haloMat.color.setHex(factorHex);
+          haloMat.emissive.setHex(factorHex);
+          haloMat.emissiveIntensity = 0.96;
+          handle.targetProgress = 0;
+        }
+      } else if (entity.completed) {
         haloMat.color.setHex(0x34d399);
         haloMat.emissive.setHex(0x059669);
         haloMat.emissiveIntensity = 0.85;
@@ -1461,25 +1598,6 @@ export class CellWorldRenderer {
         haloMat.color.setHex(entity.visualKind === 'atp_node' ? 0xfbbf24 : 0xf87171);
         haloMat.emissive.setHex(entity.visualKind === 'atp_node' ? 0xb45309 : 0x991b1b);
         haloMat.emissiveIntensity = 0.6;
-        handle.targetProgress = 0;
-      } else if (entity.stageIndex === -2) {
-        // Highlight next active Supply Side Quest step in vivid emerald-gold
-        const stepIdx = entity.sideQuestStepIndex ?? 0;
-        const prevDone =
-          stepIdx === 0 ||
-          Boolean(
-            entities.find((e) => e.stageIndex === -2 && (e.sideQuestStepIndex ?? 0) === stepIdx - 1)
-              ?.completed
-          );
-        if (prevDone) {
-          haloMat.color.setHex(0x34d399);
-          haloMat.emissive.setHex(0xd97706);
-          haloMat.emissiveIntensity = 0.92;
-        } else {
-          haloMat.color.setHex(0x64748b);
-          haloMat.emissive.setHex(0x1e293b);
-          haloMat.emissiveIntensity = 0.35;
-        }
         handle.targetProgress = 0;
       } else {
         haloMat.color.setHex(0x64748b);
@@ -2595,6 +2713,18 @@ export class CellWorldRenderer {
       }
     } else if (this.microOrbitalGroup.visible) {
       this.microOrbitalGroup.visible = false;
+    }
+
+    // Orbit glowing metabolite beads along the 360° Outer Supply Circle
+    if (this.worldMode === 'mission' && this.outerRingCurve && this.outerRingFlowBeads.length > 0) {
+      const flowSpeed = this.settings.reducedMotion ? 0.005 : 0.022;
+      for (let i = 0; i < this.outerRingFlowBeads.length; i++) {
+        const b = this.outerRingFlowBeads[i];
+        const u = (b.offset + this.elapsedSec * flowSpeed) % 1;
+        this.outerRingCurve.getPointAt(u, _proj);
+        b.mesh.position.set(_proj.x, _proj.y + 0.85 + Math.sin(this.elapsedSec * 2.2 + i) * 0.22, _proj.z);
+        b.mesh.rotation.y = this.elapsedSec * 1.8 + i;
+      }
     }
 
     // Update Bio-Explorer Avatar visibility & per-frame swimming animation (skipped during victory_celebration which drives avatar directly)

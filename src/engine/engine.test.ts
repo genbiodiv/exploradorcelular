@@ -13,6 +13,7 @@ import {
   ENERGY_CRISIS_ZONES,
   GARBAGE_CLEANUP_ZONES,
   GENE_TO_SIGNAL_ZONES,
+  getOuterSupplyRingForZones,
   isInsideZones,
   resolveLabyrinthCollision,
   resolveLobbyCollision,
@@ -774,64 +775,126 @@ test('multi-scale biological zoom transitions smoothly across Whole Cell, Organe
   assert.equal(getZoomDirection('complex', 'complex'), 'same');
 });
 
-test('all 13 playable missions embed a 3-step Supply Side Quest enforcing sequential glucose-to-ATP/material replenishment', () => {
+test('all 13 playable missions join 4 diverse limiting-factor side quests in a navigable 360-degree Outer Supply Circle', () => {
   for (const bp of PLAYABLE_MISSION_LIST) {
     const meta = getMissionSideQuestMeta(bp.id);
     assert.equal(meta.missionId, bp.id);
     assert.ok(meta.demandSummary.en.length > 20 && meta.energyNote.en.length > 20);
 
+    // Verify 360° navigable Outer Supply Circle around every mission
+    const ring = getOuterSupplyRingForZones(bp.zones);
+    assert.ok(ring, `${bp.id} must define an Outer Supply Circle ring`);
+    if (!ring) throw new Error(`Missing ring for ${bp.id}`);
+    for (let i = 0; i < 16; i++) {
+      const theta = (i / 16) * Math.PI * 2;
+      const px: number = ring.cx + Math.cos(theta) * ring.rx;
+      const pz: number = ring.cz + Math.sin(theta) * ring.rz;
+      assert.equal(
+        isInsideZones(px, pz, bp.zones),
+        true,
+        `${bp.id} Outer Supply Circle point at angle ${i} should be navigable`
+      );
+    }
+
     const entities = bp.createEntities();
     const sqSteps = entities
       .filter((e) => e.stageIndex === -2)
       .sort((a, b) => (a.sideQuestStepIndex ?? 0) - (b.sideQuestStepIndex ?? 0));
-    assert.equal(sqSteps.length, 3, `${bp.id} should have 3 Supply Side Quest stations`);
+    assert.equal(sqSteps.length, 4, `${bp.id} should have 4 Outer Supply Circle stations`);
+
+    // Must feature diverse non-ATP limiting factors (not all about ATP!)
+    const nonAtpFactors = new Set(
+      sqSteps.map((s) => s.limitingFactor).filter((f) => f && f !== 'atp')
+    );
+    assert.ok(
+      nonAtpFactors.size >= 2,
+      `${bp.id} should feature at least 2 non-ATP limiting factors on its Outer Supply Circle`
+    );
+
     for (let i = 0; i < sqSteps.length; i++) {
       assert.equal(sqSteps[i].sideQuestStepIndex, i);
+      assert.ok(sqSteps[i].limitingFactor, `${bp.id} station ${i} missing limitingFactor`);
       assert.equal(
         isInsideZones(sqSteps[i].position.x, sqSteps[i].position.z, bp.zones),
         true,
-        `${bp.id} side quest step ${i + 1} out of navigable bounds`
+        `${bp.id} Outer Supply Circle station ${i + 1} out of navigable bounds`
       );
     }
   }
 
-  // End-to-end bioenergetics check on From Gene to Signal when ATP & Materials are critically depleted
+  // End-to-end check: per-step multi-reserve depletion + visiting Outer Supply Circle stations in any order + 4/4 lap refresh
   const g2s = PLAYABLE_MISSIONS['from-gene-to-signal'];
-  const depletedCellular = { ...g2s.createInitialCellular(false), atp: 2, resources: 1 };
+  const startCellular = g2s.createInitialCellular(false);
   let runtime = createMissionRuntime(
     g2s.id,
     g2s.createEntities(),
     g2s.stages.length,
-    depletedCellular
+    startCellular
   );
 
-  // Main Stage 1 is blocked by depleted ATP/Materials
-  const blockedMain = evaluateMolecularInteraction(runtime, 'g2s_chromatin', 'catalyst');
-  assert.equal(blockedMain.feedback.ok, false);
-  assert.match(blockedMain.feedback.message.en, /ATP|materials/i);
+  // Completing Stage 1 meaningfully depletes multiple cellular reserves (ATP, materials, folding, membrane)
+  const stage1 = evaluateMolecularInteraction(runtime, 'g2s_chromatin', 'catalyst');
+  assert.equal(stage1.feedback.ok, true);
+  assert.ok(stage1.nextState.cellular.atp < startCellular.atp, 'Stage 1 should deplete ATP');
+  assert.ok(stage1.nextState.cellular.resources < startCellular.resources, 'Stage 1 should deplete materials');
+  assert.ok(
+    stage1.nextState.cellular.foldingCapacity < startCellular.foldingCapacity,
+    'Stage 1 should consume folding capacity'
+  );
+  assert.ok(
+    stage1.nextState.cellular.membraneIntegrity < startCellular.membraneIntegrity,
+    'Stage 1 should deplete membrane lipid reserves'
+  );
 
+  // Deplete all reserves critically so main Stage 2 is blocked by a non-ATP limiting factor (e.g., membrane/materials)
+  runtime = {
+    ...stage1.nextState,
+    cellular: {
+      ...stage1.nextState.cellular,
+      atp: 4,
+      resources: 4,
+      foldingCapacity: 12,
+      membraneIntegrity: 10,
+      cellularStress: 60,
+    },
+  };
+  const blockedMain = evaluateMolecularInteraction(runtime, 'g2s_rnapol', 'binder');
+  assert.equal(blockedMain.feedback.ok, false);
+  assert.match(blockedMain.feedback.message.en, /Outer Supply Circle|ATP|materials|membrane/i);
+
+  // Visit the 4 Outer Supply Circle stations in REVERSE order (proving free any-order circular play!)
   const sqSteps = runtime.entities
     .filter((e) => e.stageIndex === -2)
-    .sort((a, b) => (a.sideQuestStepIndex ?? 0) - (b.sideQuestStepIndex ?? 0));
+    .sort((a, b) => (b.sideQuestStepIndex ?? 0) - (a.sideQuestStepIndex ?? 0));
 
-  // Skipping straight to Step 3 (Mitochondrial Respiration) before membrane GLUT glucose intake is blocked
-  const prematureResp = evaluateMolecularInteraction(runtime, sqSteps[2].id, sqSteps[2].requiredTool);
-  assert.equal(prematureResp.feedback.ok, false);
-
-  // Complete Step 1 (GLUT intake) -> Step 2 (Glycolysis Pyruvate Shuttle) -> Step 3 (Mitochondrial Respiration)
-  for (const step of sqSteps) {
+  for (let i = 0; i < sqSteps.length; i++) {
+    const step = sqSteps[i];
     const res = evaluateMolecularInteraction(runtime, step.id, step.requiredTool);
-    assert.equal(res.feedback.ok, true, `Side quest ${step.id} failed: ${res.feedback.message.en}`);
+    assert.equal(res.feedback.ok, true, `Outer circle station ${step.id} failed: ${res.feedback.message.en}`);
     runtime = res.nextState;
+    if (i < sqSteps.length - 1) {
+      const updated = runtime.entities.find((e) => e.id === step.id)!;
+      assert.equal(updated.completed, true);
+    }
   }
 
-  assert.ok(runtime.cellular.atp >= 50, `Expected ATP surge >= 50 after supply chain, got ${runtime.cellular.atp}`);
-  assert.ok(runtime.cellular.resources >= 40, `Expected Materials surge >= 40 after supply chain, got ${runtime.cellular.resources}`);
+  // Completing all 4 stations awards the Homeostasis Lap Bonus AND refreshes all 4 stations for unlimited laps!
+  assert.ok(runtime.cellular.atp >= 45, `Expected ATP >= 45 after lap, got ${runtime.cellular.atp}`);
+  assert.ok(runtime.cellular.resources >= 40, `Expected Materials >= 40 after lap, got ${runtime.cellular.resources}`);
+  assert.ok(runtime.cellular.foldingCapacity >= 45, `Expected Folding >= 45 after lap, got ${runtime.cellular.foldingCapacity}`);
+  assert.ok(runtime.cellular.membraneIntegrity >= 45, `Expected Membrane >= 45 after lap, got ${runtime.cellular.membraneIntegrity}`);
 
-  // Main Stage 1 is now unlocked and succeeds!
-  const unlockedMain = evaluateMolecularInteraction(runtime, 'g2s_chromatin', 'catalyst');
+  const refreshedStations = runtime.entities.filter((e) => e.stageIndex === -2);
+  assert.equal(
+    refreshedStations.every((s) => !s.completed),
+    true,
+    'Completing a 4-station lap should refresh all Outer Supply Circle stations for repeatable laps'
+  );
+
+  // Main Stage 2 is now unlocked and succeeds!
+  const unlockedMain = evaluateMolecularInteraction(runtime, 'g2s_rnapol', 'binder');
   assert.equal(unlockedMain.feedback.ok, true);
-  assert.equal(unlockedMain.nextState.currentStageIndex, 1);
+  assert.equal(unlockedMain.nextState.currentStageIndex, 2);
 });
 
 

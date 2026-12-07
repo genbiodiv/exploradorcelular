@@ -463,45 +463,9 @@ export function evaluateMolecularInteraction(
     }
   }
 
-  // Multi-step Supply & Bioenergetics Side Quests (stageIndex === -2)
+  // Outer Supply Circle Stations (stageIndex === -2) — playable in any order whenever reserves dip,
+  // and automatically reset with a Full-Circle Homeostasis Bonus upon completing all 4 stations!
   if (entity.stageIndex === -2) {
-    if (entity.completed) {
-      return {
-        nextState: runtime,
-        feedback: {
-          ok: true,
-          entityId,
-          message: {
-            en: `${entity.name.en} is already running and supplying the cell. Follow the golden supply guide or return to the main pathway.`,
-            es: `${entity.name.es} ya está activo suministrando a la célula. Sigue la guía dorada de suministro o vuelve a la vía principal.`,
-          },
-        },
-      };
-    }
-
-    const stepIdx = entity.sideQuestStepIndex ?? 0;
-    if (stepIdx > 0) {
-      const prevSideStep = runtime.entities.find(
-        (e) => e.stageIndex === -2 && (e.sideQuestStepIndex ?? 0) === stepIdx - 1
-      );
-      if (prevSideStep && !prevSideStep.completed) {
-        return {
-          nextState: {
-            ...runtime,
-            totalAttempts: runtime.totalAttempts + 1,
-          },
-          feedback: {
-            ok: false,
-            entityId,
-            message: {
-              en: `Supply step locked: first complete "${prevSideStep.name.en}" so raw fuel molecules arrive here.`,
-              es: `Paso de suministro bloqueado: completa primero "${prevSideStep.name.es}" para que lleguen las moléculas de combustible.`,
-            },
-          },
-        };
-      }
-    }
-
     if (tool !== entity.requiredTool) {
       return {
         nextState: {
@@ -516,10 +480,76 @@ export function evaluateMolecularInteraction(
       };
     }
 
-    const nextEntities = runtime.entities.map((e, idx) =>
+    // If this station was already harvested in the current lap:
+    // Allow emergency half-refill if its reserve is critically low so the player can never softlock,
+    // otherwise invite them to continue along the Outer Supply Circle to refresh the entire loop.
+    if (entity.completed) {
+      const factor = entity.limitingFactor ?? 'atp';
+      const isCriticallyLow =
+        (factor === 'atp' && runtime.cellular.atp < 30) ||
+        (factor === 'materials' && runtime.cellular.resources < 30) ||
+        (factor === 'folding' && runtime.cellular.foldingCapacity < 30) ||
+        (factor === 'membrane' && runtime.cellular.membraneIntegrity < 30) ||
+        (factor === 'redox_stress' && runtime.cellular.cellularStress > 68);
+
+      if (isCriticallyLow) {
+        const emergencyCellular = applyMolecularActionEffect(runtime.cellular, {
+          atpCost: 0,
+          resourceCost: 0,
+          foldingLoadDelta: Math.round((entity.foldingLoadDelta ?? 0) * 0.55),
+          atpReward: Math.round((entity.atpReward ?? 0) * 0.55),
+          resourceReward: Math.round((entity.resourceReward ?? 0) * 0.55),
+          stressDelta: Math.round((entity.stressDelta ?? 0) * 0.55),
+          membraneDelta: Math.round((entity.membraneDelta ?? 0) * 0.55),
+        });
+        return {
+          nextState: {
+            ...runtime,
+            cellular: emergencyCellular,
+            totalAttempts: runtime.totalAttempts + 1,
+            validAttempts: runtime.validAttempts + 1,
+          },
+          feedback: {
+            ok: true,
+            entityId,
+            message: {
+              en: `Emergency reserve pulse from ${entity.name.en}! Complete the remaining Outer Supply Circle stations to reset the loop for full capacity.`,
+              es: `¡Pulso de emergencia desde ${entity.name.es}! Completa las demás estaciones del Círculo Exterior para reiniciar el bucle al 100 %.`,
+            },
+            atpDelta: Math.round((entity.atpReward ?? 0) * 0.55),
+          },
+        };
+      }
+
+      const nextRingStation = runtime.entities.find(
+        (e) => e.stageIndex === -2 && !e.completed
+      );
+      return {
+        nextState: runtime,
+        feedback: {
+          ok: true,
+          entityId,
+          message: {
+            en: nextRingStation
+              ? `${entity.name.en} already pulsed this lap. Follow the Outer Supply Circle to "${nextRingStation.name.en}" to complete the loop bonus, or return to the main pathway!`
+              : `${entity.name.en} is active. Return to the main pathway!`,
+            es: nextRingStation
+              ? `${entity.name.es} ya aportó en esta vuelta. Sigue el Círculo Exterior hacia "${nextRingStation.name.es}" para el bono de vuelta o vuelve a la vía principal.`
+              : `${entity.name.es} está activo. ¡Vuelve a la vía principal!`,
+          },
+        },
+      };
+    }
+
+    let nextEntities = runtime.entities.map((e, idx) =>
       idx === entityIndex ? { ...e, completed: true, state: e.nextState } : e
     );
-    const nextCellular = applyMolecularActionEffect(runtime.cellular, {
+
+    const ringStations = nextEntities.filter((e) => e.stageIndex === -2);
+    const completedFullCircle =
+      ringStations.length > 0 && ringStations.every((e) => e.completed);
+
+    let nextCellular = applyMolecularActionEffect(runtime.cellular, {
       atpCost: 0,
       resourceCost: 0,
       foldingLoadDelta: entity.foldingLoadDelta ?? 0,
@@ -528,6 +558,28 @@ export function evaluateMolecularInteraction(
       stressDelta: entity.stressDelta ?? 0,
       membraneDelta: entity.membraneDelta ?? 0,
     });
+
+    let feedbackMessage = entity.successMessage;
+
+    if (completedFullCircle) {
+      // Full 360° Outer Supply Circle Lap Bonus + automatically refresh the circle for future laps!
+      nextCellular = applyMolecularActionEffect(nextCellular, {
+        atpCost: 0,
+        resourceCost: 0,
+        foldingLoadDelta: -12,
+        atpReward: 12,
+        resourceReward: 14,
+        stressDelta: -12,
+        membraneDelta: 12,
+      });
+      nextEntities = nextEntities.map((e) =>
+        e.stageIndex === -2 ? { ...e, completed: false, state: 'inactive' as const } : e
+      );
+      feedbackMessage = {
+        en: `${entity.successMessage.en} Full Outer Supply Circle complete (+12 ATP, +14 Materials, +12 Folding & Membrane, -12 Stress) — the ring has refreshed for another lap anytime!`,
+        es: `${entity.successMessage.es} ¡Vuelta completa al Círculo Exterior (+12 ATP, +14 Materiales, +12 Plegado y Membrana, -12 Estrés) — el anillo se renovó para otra vuelta cuando quieras!`,
+      };
+    }
 
     return {
       nextState: {
@@ -540,8 +592,8 @@ export function evaluateMolecularInteraction(
       feedback: {
         ok: true,
         entityId,
-        message: entity.successMessage,
-        atpDelta: entity.atpReward ?? 0,
+        message: feedbackMessage,
+        atpDelta: (entity.atpReward ?? 0) + (completedFullCircle ? 12 : 0),
       },
     };
   }
@@ -615,6 +667,31 @@ export function evaluateMolecularInteraction(
     };
   }
 
+  // Every main pathway step depletes authentic limiting reserves (energy, substrates, folding, membrane).
+  const isRescueReliefStep =
+    (entity.atpReward ?? 0) > 0 ||
+    (entity.stressDelta ?? 0) < 0 ||
+    (entity.membraneDelta ?? 0) > 0;
+  const effectiveResourceCost =
+    entity.resourceCost > 0 ? entity.resourceCost : isRescueReliefStep ? 2 : 5;
+  const effectiveFoldingLoad =
+    entity.foldingLoadDelta !== 0
+      ? entity.foldingLoadDelta
+      : isRescueReliefStep
+        ? 0
+        : entity.requiredTool === 'binder' || entity.requiredTool === 'chaperone'
+          ? 4
+          : 2;
+  const effectiveMembraneCost =
+    entity.membraneCost ??
+    ((entity.membraneDelta ?? 0) > 0
+      ? 0
+      : entity.requiredTool === 'transporter'
+        ? 6
+        : isRescueReliefStep
+          ? 0
+          : 3);
+
   // Check cellular ATP availability (zero-cost steps always allowed so ATP recovery missions never deadlock)
   if (entity.atpCost > 0 && runtime.cellular.atp < entity.atpCost) {
     return {
@@ -626,15 +703,15 @@ export function evaluateMolecularInteraction(
         ok: false,
         entityId,
         message: {
-          en: `Insufficient ATP (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Complete the golden Supply Side Quest (Membrane Glucose → Pyruvate → Mitochondrial Respiration) or energize an ATP Synthase with Catalyze [3].`,
-          es: `ATP insuficiente (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Completa la Misión Secundaria dorada (Glucosa en Membrana → Piruvato → Respiración Mitocondrial) o activa una ATP Sintasa con Catalizar [3].`,
+          en: `Insufficient ATP (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Swim out to the Outer Supply Circle's Energy station or energize an ATP Synthase with Catalyze [3].`,
+          es: `ATP insuficiente (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Nada hacia la estación de Energía en el Círculo Exterior o activa una ATP Sintasa con Catalizar [3].`,
         },
       },
     };
   }
 
   // Check molecular building-block materials availability
-  if (entity.resourceCost > 0 && runtime.cellular.resources < entity.resourceCost) {
+  if (effectiveResourceCost > 0 && runtime.cellular.resources < effectiveResourceCost) {
     return {
       nextState: {
         ...runtime,
@@ -644,15 +721,15 @@ export function evaluateMolecularInteraction(
         ok: false,
         entityId,
         message: {
-          en: `Not enough raw molecular materials (${Math.round(runtime.cellular.resources)}/${entity.resourceCost}). Complete the golden Supply Side Quest at the membrane importer to bring in fresh building blocks!`,
-          es: `Faltan materiales moleculares básicos (${Math.round(runtime.cellular.resources)}/${entity.resourceCost}). ¡Completa la Misión Secundaria dorada en el importador de membrana para traer bloques nuevos!`,
+          en: `Not enough raw molecular materials (${Math.round(runtime.cellular.resources)}/${effectiveResourceCost}). Swim onto the Outer Supply Circle to replenish building blocks (amino acids, nucleotides, sugars, or donors)!`,
+          es: `Faltan materiales moleculares (${Math.round(runtime.cellular.resources)}/${effectiveResourceCost}). ¡Nada al Círculo Exterior para reponer bloques básicos (aminoácidos, nucleótidos, azúcares o donadores)!`,
         },
       },
     };
   }
 
   // Check ER folding capacity if this stage adds folding burden
-  if (entity.foldingLoadDelta > 0 && runtime.cellular.foldingCapacity < 18) {
+  if (effectiveFoldingLoad > 0 && runtime.cellular.foldingCapacity < 18) {
     return {
       nextState: {
         ...runtime,
@@ -662,8 +739,26 @@ export function evaluateMolecularInteraction(
         ok: false,
         entityId,
         message: {
-          en: 'ER folding capacity is overwhelmed! Clear misfolded aggregates with Degrade/Recycle [6] to relieve ER stress.',
-          es: '¡Capacidad de plegamiento del RE saturada! Elimina agregados mal plegados con Degradar/Reciclar [6].',
+          en: 'Folding capacity is depleted! Swim to the Outer Supply Circle’s Chaperone/Folding station or clear misfolded aggregates with Degrade/Recycle [6].',
+          es: '¡Capacidad de plegamiento agotada! Nada a la estación de Chaperonas del Círculo Exterior o limpia agregados con Degradar/Reciclar [6].',
+        },
+      },
+    };
+  }
+
+  // Check membrane lipid reserve if this stage consumes membrane bilayer
+  if (effectiveMembraneCost > 0 && runtime.cellular.membraneIntegrity < 18) {
+    return {
+      nextState: {
+        ...runtime,
+        totalAttempts: runtime.totalAttempts + 1,
+      },
+      feedback: {
+        ok: false,
+        entityId,
+        message: {
+          en: 'Membrane lipid reserves are critically low! Swim onto the Outer Supply Circle to replenish phospholipids, Ca²⁺, or lipid rafts.',
+          es: '¡Reservas lipídicas de membrana muy bajas! Nada al Círculo Exterior para reponer fosfolípidos, Ca²⁺ o balsas lipídicas.',
         },
       },
     };
@@ -707,16 +802,28 @@ export function evaluateMolecularInteraction(
     (isGeneToSignal ? (entity.stageIndex >= 10 ? 28 : entity.stageIndex >= 8 ? 4 : 0) : 0);
   const stressDelta =
     entity.stressDelta ??
-    (isGeneToSignal ? (entity.stageIndex === 7 ? -8 : entity.stageIndex === 12 ? -10 : 0) : 0);
+    (isGeneToSignal
+      ? entity.stageIndex === 7
+        ? -8
+        : entity.stageIndex === 12
+          ? -10
+          : 2
+      : isRescueReliefStep
+        ? 0
+        : 2);
   const membraneDelta =
-    entity.membraneDelta ?? (isGeneToSignal && entity.stageIndex === 9 ? 4 : 0);
+    entity.membraneDelta !== undefined
+      ? entity.membraneDelta
+      : isGeneToSignal && entity.stageIndex === 9
+        ? 4
+        : -effectiveMembraneCost;
   const atpReward = entity.atpReward ?? 0;
   const resourceReward = entity.resourceReward ?? 0;
 
   const nextCellular = applyMolecularActionEffect(runtime.cellular, {
     atpCost: entity.atpCost,
-    resourceCost: entity.resourceCost,
-    foldingLoadDelta: entity.foldingLoadDelta,
+    resourceCost: effectiveResourceCost,
+    foldingLoadDelta: effectiveFoldingLoad,
     atpReward,
     resourceReward,
     proteinDelta,

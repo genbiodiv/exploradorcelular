@@ -8,6 +8,8 @@ export type CameraMode = 'first_person' | 'aerial';
 
 export type BiologicalZoomLevel = 'whole_cell' | 'organelle' | 'complex' | 'molecule';
 
+export type LimitingFactorKind = 'atp' | 'materials' | 'folding' | 'membrane' | 'redox_stress';
+
 export type OrganelleId =
   | 'nucleus'
   | 'rough_er'
@@ -247,6 +249,7 @@ export interface MoleculeEntity {
   atpCost: number;
   resourceCost: number;
   foldingLoadDelta: number;
+  membraneCost?: number;
   atpReward?: number;
   resourceReward?: number;
   stressDelta?: number;
@@ -258,11 +261,12 @@ export interface MoleculeEntity {
   wrongToolHint: LocalizedText;
   successMessage: LocalizedText;
   completed: boolean;
-  /** Optional multi-step supply side quest metadata (stageIndex === -2) */
+  /** Optional multi-station Outer Supply Circle metadata (stageIndex === -2) */
   sideQuestStepIndex?: number;
   sideQuestTotalSteps?: number;
   sideQuestTitle?: LocalizedText;
   sideQuestWhy?: LocalizedText;
+  limitingFactor?: LimitingFactorKind;
 }
 
 export interface MissionStageDef {

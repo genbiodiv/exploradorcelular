@@ -29,6 +29,7 @@ import type {
   GameSettings,
   InspectedTarget,
   InteractionFeedback,
+  LimitingFactorKind,
   LocalizedText,
   MissionStageDef,
   MolecularToolId,
@@ -38,7 +39,12 @@ import type {
   WorldMode,
 } from '../types/game';
 import type { ProjectedLabel } from '../three/CellWorldRenderer';
-import type { MissionSideQuestMeta } from '../data/missionSideQuests';
+import {
+  LIMITING_FACTOR_COLORS,
+  LIMITING_FACTOR_LABELS,
+  type MissionSideQuestMeta,
+} from '../data/missionSideQuests';
+import { getOuterSupplyRingForZones, type CorridorZone } from '../engine/collision';
 import { MOLECULAR_TOOLS, UI_STRINGS, t } from '../i18n/translations';
 import { ORGANELLES } from '../data/organelles';
 import {
@@ -66,6 +72,7 @@ interface GameHUDProps {
   missionStages: MissionStageDef[];
   missionStageIndex: number;
   missionEntities: MoleculeEntity[];
+  missionZones?: CorridorZone[];
   missionCompleted: boolean;
   waypointOrganelleId: OrganelleId | null;
   feedback: InteractionFeedback | null;
@@ -157,6 +164,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   missionStages,
   missionStageIndex,
   missionEntities,
+  missionZones,
   missionCompleted,
   waypointOrganelleId,
   feedback,
@@ -224,13 +232,45 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           .sort((a, b) => (a.sideQuestStepIndex ?? 0) - (b.sideQuestStepIndex ?? 0))
       : [];
   const sideQuestCompletedCount = sideQuestEntities.filter((e) => e.completed).length;
-  const activeSideQuestEntity = sideQuestEntities.find((e) => !e.completed) ?? null;
+
+  // Rank cellular reserves from lowest to highest to steer the player to whichever Outer Supply Circle station helps most
+  const reserveScores: Array<{ factor: LimitingFactorKind; score: number }> = [
+    { factor: 'atp', score: cellular.atp },
+    { factor: 'materials', score: cellular.resources },
+    { factor: 'folding', score: cellular.foldingCapacity },
+    { factor: 'membrane', score: cellular.membraneIntegrity },
+    { factor: 'redox_stress', score: 100 - cellular.cellularStress },
+  ];
+  reserveScores.sort((a, b) => a.score - b.score);
+
+  const lowestReserve = reserveScores[0];
+  const anyReserveLow = lowestReserve.score < 35;
+
+  const activeSideQuestEntity = (() => {
+    if (sideQuestEntities.length === 0) return null;
+    const uncompleted = sideQuestEntities.filter((e) => !e.completed);
+    const pool = uncompleted.length > 0 ? uncompleted : sideQuestEntities;
+    for (const r of reserveScores) {
+      const match = pool.find((e) => e.limitingFactor === r.factor);
+      if (match) return match;
+    }
+    return pool.reduce((best, cur) => {
+      const db = Math.hypot(best.position.x - playerPos.x, best.position.z - playerPos.z);
+      const dc = Math.hypot(cur.position.x - playerPos.x, cur.position.z - playerPos.z);
+      return dc < db ? cur : best;
+    }, pool[0]);
+  })();
+
   const activeSideQuestBearing = activeSideQuestEntity
     ? computeRelativeBearing(playerPos, playerYaw, activeSideQuestEntity.position, 2.4)
     : null;
   const activeSideQuestTool = activeSideQuestEntity
     ? MOLECULAR_TOOLS.find((m) => m.id === activeSideQuestEntity.requiredTool) ?? null
     : null;
+  const activeSideQuestFactor: LimitingFactorKind = activeSideQuestEntity?.limitingFactor ?? 'atp';
+  const activeSideQuestFactorColor = LIMITING_FACTOR_COLORS[activeSideQuestFactor];
+  const outerSupplyRing =
+    worldMode === 'mission' && missionZones ? getOuterSupplyRingForZones(missionZones) : null;
 
   const activeZoomSpec = getZoomSpec(zoomLevel);
 
@@ -469,26 +509,72 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             )}
 
-            {/* Supply & Bioenergetics Side Quest Tracker (Energy & Raw Material Demands) */}
+            {/* Outer Supply Circle Tracker (Multi-Limiting-Factor Replenishment Loop) */}
             {worldMode === 'mission' && sideQuestMeta && sideQuestEntities.length > 0 && (
               <div
                 data-testid="supply-side-quest-panel"
-                className="pt-2 border-t border-[#fbbf24]/22 space-y-1 text-[11px]"
+                className="pt-2 border-t border-[#34d399]/26 space-y-1.5 text-[11px]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#fbbf24] min-w-0 truncate">
-                    <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#5eead4] min-w-0 truncate">
+                    <Zap
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: anyReserveLow ? '#fb7185' : '#34d399' }}
+                      aria-hidden="true"
+                    />
                     <span className="truncate">{t(UI_STRINGS.supplySideQuest, lang)}</span>
                   </span>
-                  <span className="font-mono-num text-[10px] text-[#fde68a] shrink-0">
-                    {sideQuestCompletedCount}/{sideQuestEntities.length}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {anyReserveLow && (
+                      <span className="text-[10px] font-semibold text-[#fca5a5] whitespace-nowrap">
+                        ! {t(UI_STRINGS.reserveLowAlert, lang)}
+                      </span>
+                    )}
+                    <span className="font-mono-num text-[10px] text-[#a7f3d0]">
+                      {sideQuestCompletedCount}/{sideQuestEntities.length}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Compact 4-Station Limiting-Factor Ring Strip */}
+                <div className="grid grid-cols-4 gap-1">
+                  {sideQuestEntities.map((st) => {
+                    const fKind = st.limitingFactor ?? 'atp';
+                    const fColor = LIMITING_FACTOR_COLORS[fKind];
+                    const isRec = activeSideQuestEntity?.id === st.id;
+                    return (
+                      <div
+                        key={st.id}
+                        title={`${t(st.name, lang)} — ${t(LIMITING_FACTOR_LABELS[fKind], lang)}`}
+                        className="px-1 py-0.5 rounded bg-[#0a212e] border text-[9px] font-medium truncate flex items-center gap-1"
+                        style={{
+                          borderColor: st.completed
+                            ? 'rgba(52,211,153,0.45)'
+                            : isRec
+                              ? `${fColor}cc`
+                              : 'rgba(92,214,200,0.18)',
+                          opacity: st.completed ? 0.65 : 1,
+                        }}
+                      >
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ backgroundColor: st.completed ? '#34d399' : fColor }}
+                        />
+                        <span className="truncate text-[#d9f3f7]">
+                          {t(LIMITING_FACTOR_LABELS[fKind], lang).split(' ')[0]}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {activeSideQuestEntity && activeSideQuestBearing ? (
                   <>
                     <div className="text-[#d7f1ec] min-w-0 truncate">
-                      <span className="font-mono-num text-[#34d399] mr-1">
+                      <span
+                        className="font-mono-num mr-1 font-semibold"
+                        style={{ color: activeSideQuestFactorColor }}
+                      >
                         {activeSideQuestBearing.arrow}{' '}
                         {formatDistanceLabel(activeSideQuestBearing.distance, lang)}
                       </span>
@@ -499,9 +585,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     {activeSideQuestTool && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] text-[#9ec4ce] truncate">
-                          {t(activeSideQuestTool.name, lang)} [{activeSideQuestTool.keyHint}] · +
-                          {activeSideQuestEntity.atpReward} ATP · +
-                          {activeSideQuestEntity.resourceReward} {t(UI_STRINGS.materialsLabel, lang)}
+                          <span style={{ color: activeSideQuestFactorColor }} className="font-medium">
+                            {t(LIMITING_FACTOR_LABELS[activeSideQuestFactor], lang)}
+                          </span>
+                          {' · '}
+                          {t(activeSideQuestTool.name, lang)} [{activeSideQuestTool.keyHint}]
                         </span>
                         {selectedTool !== activeSideQuestTool.id && (
                           <button
@@ -523,6 +611,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                         {t(activeSideQuestEntity.sideQuestWhy, lang)}
                       </p>
                     )}
+                    <p className="text-[9.5px] text-[#78adb8] leading-tight">
+                      {t(UI_STRINGS.outerCircleLapHint, lang)}
+                    </p>
                   </>
                 ) : (
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6ee7b7]">
@@ -533,20 +624,40 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             )}
 
-            {/* Compact Cellular Dynamics Strip inside the collapsible drawer (ATP & Materials prominently paired) */}
+            {/* Compact Cellular Reserves & Homeostasis Strip (6 live metrics across two balanced rows) */}
             <div
               className="pt-2 border-t border-[#5cd6c8]/15 space-y-1.5 text-[11px]"
               data-testid="cellular-status-strip"
             >
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 {[
-                  { label: t(UI_STRINGS.atp, lang), val: cellular.atp, color: '#fbbf24' },
-                  { label: t(UI_STRINGS.materialsLabel, lang), val: cellular.resources, color: '#34d399' },
+                  {
+                    label: t(UI_STRINGS.atp, lang),
+                    val: cellular.atp,
+                    color: cellular.atp < 25 ? '#f87171' : '#fbbf24',
+                    warn: cellular.atp < 35,
+                  },
+                  {
+                    label: t(UI_STRINGS.materialsLabel, lang),
+                    val: cellular.resources,
+                    color: cellular.resources < 25 ? '#f87171' : '#34d399',
+                    warn: cellular.resources < 35,
+                  },
+                  {
+                    label: t(UI_STRINGS.membrane, lang),
+                    val: cellular.membraneIntegrity,
+                    color: cellular.membraneIntegrity < 28 ? '#f87171' : '#38bdf8',
+                    warn: cellular.membraneIntegrity < 35,
+                  },
                 ].map((m) => (
                   <div key={m.label} className="min-w-0">
                     <div className="flex items-center justify-between gap-1 text-[10px] text-[#bfe3eb]">
                       <span className="truncate font-medium">{m.label}</span>
-                      <span className="font-mono-num text-[#eff9fb] shrink-0">
+                      <span
+                        className={`font-mono-num shrink-0 ${
+                          m.warn ? 'text-[#fca5a5] font-semibold' : 'text-[#eff9fb]'
+                        }`}
+                      >
                         {Math.round(m.val)}
                       </span>
                     </div>
@@ -565,18 +676,33 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { label: t(UI_STRINGS.foldingCap, lang), val: cellular.foldingCapacity, color: '#a78bfa' },
-                  { label: t(UI_STRINGS.signaling, lang), val: cellular.signalingActivity, color: '#38bdf8' },
+                  {
+                    label: t(UI_STRINGS.foldingCap, lang),
+                    val: cellular.foldingCapacity,
+                    color: cellular.foldingCapacity < 28 ? '#f87171' : '#a78bfa',
+                    warn: cellular.foldingCapacity < 35,
+                  },
+                  {
+                    label: t(UI_STRINGS.signaling, lang),
+                    val: cellular.signalingActivity,
+                    color: '#60a5fa',
+                    warn: false,
+                  },
                   {
                     label: t(UI_STRINGS.stress, lang),
                     val: cellular.cellularStress,
                     color: cellular.cellularStress > 55 ? '#f87171' : '#34d399',
+                    warn: cellular.cellularStress > 60,
                   },
                 ].map((m) => (
                   <div key={m.label} className="min-w-0">
                     <div className="flex items-center justify-between gap-1 text-[10px] text-[#9ec4ce]">
                       <span className="truncate">{m.label}</span>
-                      <span className="font-mono-num text-[#eff9fb] shrink-0">
+                      <span
+                        className={`font-mono-num shrink-0 ${
+                          m.warn ? 'text-[#fca5a5] font-semibold' : 'text-[#eff9fb]'
+                        }`}
+                      >
                         {Math.round(m.val)}
                       </span>
                     </div>
@@ -787,21 +913,51 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               ) : (
                 <>
                   {(() => {
-                    const maxIdx = Math.max(1, missionStages.length - 1);
-                    const minZ = Math.min(...missionEntities.map((e) => e.position.z), -60);
-                    const zSpan = Math.max(40, 12 - minZ);
+                    const cxWorld = outerSupplyRing ? outerSupplyRing.cx : 0;
+                    const czWorld = outerSupplyRing ? outerSupplyRing.cz : -26;
+                    const rxWorld = outerSupplyRing ? outerSupplyRing.rx : 22;
+                    const rzWorld = outerSupplyRing ? outerSupplyRing.rz : 40;
+                    const mapX = (wx: number) =>
+                      Math.max(-41, Math.min(41, ((wx - cxWorld) / (rxWorld + 6)) * 38));
+                    const mapY = (wz: number) =>
+                      Math.max(-41, Math.min(41, ((wz - czWorld) / (rzWorld + 6)) * 40));
+
                     return (
                       <>
+                        {/* Glowing elliptical Outer Supply Circle track */}
+                        {outerSupplyRing && (
+                          <ellipse
+                            cx="0"
+                            cy="0"
+                            rx={(rxWorld / (rxWorld + 6)) * 38}
+                            ry={(rzWorld / (rzWorld + 6)) * 40}
+                            fill="none"
+                            stroke="rgba(52, 211, 153, 0.52)"
+                            strokeWidth="1.6"
+                            strokeDasharray="3 2"
+                          />
+                        )}
+                        {/* 4 Outer Supply Circle Stations colored by Limiting Factor */}
+                        {sideQuestEntities.map((st) => {
+                          const fColor = LIMITING_FACTOR_COLORS[st.limitingFactor ?? 'atp'];
+                          return (
+                            <circle
+                              key={st.id}
+                              cx={mapX(st.position.x)}
+                              cy={mapY(st.position.z)}
+                              r={st.completed ? 2.4 : 3.5}
+                              fill={st.completed ? '#34d399' : fColor}
+                              opacity={st.completed ? 0.55 : 0.96}
+                            />
+                          );
+                        })}
+                        {/* Central Mission Pathway Stages */}
                         {missionStages.map((st, idx) => {
                           const ent = missionEntities.find((e) => e.id === st.targetEntityId);
+                          const x = ent ? mapX(ent.position.x) : idx % 2 === 0 ? 3 : -3;
                           const y = ent
-                            ? Math.max(-38, Math.min(38, 38 - ((10 - ent.position.z) / zSpan) * 76))
-                            : 38 - (idx / maxIdx) * 76;
-                          const x = ent
-                            ? Math.max(-34, Math.min(34, ent.position.x * 1.45))
-                            : idx % 2 === 0
-                              ? 4
-                              : -4;
+                            ? mapY(ent.position.z)
+                            : 34 - (idx / Math.max(1, missionStages.length - 1)) * 68;
                           const fill =
                             idx < missionStageIndex
                               ? '#34d399'
@@ -813,17 +969,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                               key={st.index}
                               cx={x}
                               cy={y}
-                              r={idx === missionStageIndex ? 4 : 2.6}
+                              r={idx === missionStageIndex ? 3.8 : 2.3}
                               fill={fill}
                             />
                           );
                         })}
-                        <circle
-                          cx={Math.max(-34, Math.min(34, playerPos.x * 1.45))}
-                          cy={Math.max(-38, Math.min(38, 38 - ((10 - playerPos.z) / zSpan) * 76))}
-                          r="3.2"
-                          fill="#ffffff"
-                        />
+                        {/* Player Arrow / Dot */}
+                        <g
+                          transform={`translate(${mapX(playerPos.x)}, ${mapY(playerPos.z)}) rotate(${(-playerYaw * 180) / Math.PI})`}
+                        >
+                          <polygon points="0,-4.5 3,3.5 -3,3.5" fill="#ffffff" />
+                        </g>
                       </>
                     );
                   })()}

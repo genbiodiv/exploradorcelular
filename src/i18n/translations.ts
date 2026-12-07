@@ -234,12 +234,20 @@ export const UI_STRINGS = {
     es: 'Rueda o [ / ] / Z',
   },
   supplySideQuest: {
-    en: 'Supply Side Quest',
-    es: 'Misión de Suministro',
+    en: 'Outer Supply Circle',
+    es: 'Círculo de Suministro',
+  },
+  outerCircleLapHint: {
+    en: 'Visit any outer station to refill · 4/4 refreshes loop',
+    es: 'Visita cualquier estación exterior · 4/4 renueva bucle',
+  },
+  reserveLowAlert: {
+    en: 'Low Reserve',
+    es: 'Reserva Baja',
   },
   supplyComplete: {
-    en: 'Energy & Materials Recharged',
-    es: 'Energía y Materiales Recargados',
+    en: 'All Reserves Balanced',
+    es: 'Reservas Equilibradas',
   },
   materialsLabel: {
     en: 'Materials',
