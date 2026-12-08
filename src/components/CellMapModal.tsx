@@ -48,12 +48,12 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
     const project = (p: Vec3) => {
       const rx = p.x * cosY - p.z * sinY;
       const rz1 = p.x * sinY + p.z * cosY;
-      const ry = (p.y - 4.5) * cosX - rz1 * sinX;
-      const rz = (p.y - 4.5) * sinX + rz1 * cosX;
-      const persp = 240 / (220 - rz * 2.1);
+      const ry = (p.y - 7.5) * cosX - rz1 * sinX;
+      const rz = (p.y - 7.5) * sinX + rz1 * cosX;
+      const persp = 310 / (305 - rz * 1.85);
       return {
-        sx: 180 + rx * 4.1 * persp,
-        sy: 165 - ry * 4.1 * persp,
+        sx: 180 + rx * 2.88 * persp,
+        sy: 162 - ry * 2.88 * persp,
         depth: rz,
         scale: persp,
       };
@@ -72,6 +72,23 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
 
   const selectedOrg = ORGANELLES.find((o) => o.id === selectedId) ?? ORGANELLES[0];
   const orgMissions = MISSION_CATALOG.filter((m) => selectedOrg.missionIds.includes(m.id));
+
+  const getConciseName = (rawName: string) =>
+    rawName.replace(/\s+(?:y|&)\s+.+$/i, '').trim();
+
+  const getSvgNodeLabel = (rawName: string) => {
+    const concise = getConciseName(rawName);
+    const words = concise.split(/\s+/);
+    if (words.length <= 1) return concise;
+    // Avoid generic colliding first words ("Centro", "Centrales", "Aparato", "Outer", "Control")
+    if (/^(?:Centro|Aparato|Oficina|Taller|Fábrica|Piel)$/i.test(words[0]) && words.length >= 3 && /^de$/i.test(words[1])) {
+      return words[2];
+    }
+    if (/^(?:Outer|Incoming|Internal|Packing|Protein|Cell|Gene)$/i.test(words[0]) && words.length >= 2) {
+      return words.slice(0, 2).join(' ');
+    }
+    return words[0];
+  };
 
   return (
     <div
@@ -182,7 +199,7 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
                       fontSize="9.5"
                       fontWeight={isSelected ? '600' : '400'}
                     >
-                      {t(org.name, lang).split(' ')[0]}
+                      {getSvgNodeLabel(t(org.name, lang))}
                     </text>
                   </g>
                 );
@@ -218,7 +235,7 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
                       className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: org.accentColor }}
                     />
-                    <span>{t(org.name, lang).split(' ')[0]}</span>
+                    <span>{getConciseName(t(org.name, lang))}</span>
                     {hasPlayable && (
                       <span
                         className="inline-block w-1.5 h-1.5 rounded-full bg-[#fbbf24]"

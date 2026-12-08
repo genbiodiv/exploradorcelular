@@ -15,6 +15,11 @@ export interface OuterRingSpec {
   halfWidth: number;
 }
 
+export interface PolylineCorridorSpec {
+  points: Array<{ x: number; z: number }>;
+  halfWidth: number;
+}
+
 export interface CorridorZone {
   minX: number;
   maxX: number;
@@ -22,6 +27,8 @@ export interface CorridorZone {
   maxZ: number;
   /** Optional smooth elliptical/circular outer supply ring zone */
   ring?: OuterRingSpec;
+  /** Optional winding polyline corridor ribbon with constant half-width */
+  polyline?: PolylineCorridorSpec;
 }
 
 /**
@@ -35,7 +42,7 @@ export function resolveLobbyCollision(
   cellRadius: number,
   obstacles: SphereCollider[],
   minClearance = 1.25,
-  maxY = 21.0
+  maxY = 28.0
 ): Vec3 {
   let x = desired.x;
   let z = desired.z;
@@ -76,13 +83,36 @@ export function resolveLobbyCollision(
   return { x, y, z };
 }
 
-function makeRingZone(ring: OuterRingSpec): CorridorZone {
+export function makeRingZone(ring: OuterRingSpec): CorridorZone {
   return {
     minX: ring.cx - ring.rx - ring.halfWidth,
     maxX: ring.cx + ring.rx + ring.halfWidth,
     minZ: ring.cz - ring.rz - ring.halfWidth,
     maxZ: ring.cz + ring.rz + ring.halfWidth,
     ring,
+  };
+}
+
+export function makePolylineZone(
+  points: Array<{ x: number; z: number }>,
+  halfWidth: number
+): CorridorZone {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const p of points) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  return {
+    minX: minX - halfWidth,
+    maxX: maxX + halfWidth,
+    minZ: minZ - halfWidth,
+    maxZ: maxZ + halfWidth,
+    polyline: { points, halfWidth },
   };
 }
 
@@ -229,11 +259,69 @@ function clampToRing(x: number, z: number, ring: OuterRingSpec): { x: number; z:
   };
 }
 
+function closestPointOnPolyline(
+  x: number,
+  z: number,
+  poly: PolylineCorridorSpec
+): { cx: number; cz: number; distSq: number } {
+  const pts = poly.points;
+  let bestCx = pts[0].x;
+  let bestCz = pts[0].z;
+  let bestDistSq = (x - bestCx) ** 2 + (z - bestCz) ** 2;
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = pts[i].x;
+    const az = pts[i].z;
+    const bx = pts[i + 1].x;
+    const bz = pts[i + 1].z;
+    const abx = bx - ax;
+    const abz = bz - az;
+    const abLenSq = abx * abx + abz * abz;
+    let t = 0;
+    if (abLenSq > 0.00001) {
+      t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / abLenSq));
+    }
+    const px = ax + abx * t;
+    const pz = az + abz * t;
+    const dSq = (x - px) ** 2 + (z - pz) ** 2;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestCx = px;
+      bestCz = pz;
+    }
+  }
+  return { cx: bestCx, cz: bestCz, distSq: bestDistSq };
+}
+
+function isInsidePolyline(x: number, z: number, poly: PolylineCorridorSpec): boolean {
+  const { distSq } = closestPointOnPolyline(x, z, poly);
+  return distSq <= poly.halfWidth * poly.halfWidth;
+}
+
+function clampToPolyline(x: number, z: number, poly: PolylineCorridorSpec): { x: number; z: number } {
+  const { cx, cz, distSq } = closestPointOnPolyline(x, z, poly);
+  const hwSq = poly.halfWidth * poly.halfWidth;
+  if (distSq <= hwSq || distSq < 0.000001) {
+    return { x, z };
+  }
+  const dist = Math.sqrt(distSq);
+  const scale = poly.halfWidth / dist;
+  return {
+    x: cx + (x - cx) * scale,
+    z: cz + (z - cz) * scale,
+  };
+}
+
 export function isInsideZones(x: number, z: number, zones: CorridorZone[]): boolean {
   for (const zone of zones) {
+    if (x < zone.minX || x > zone.maxX || z < zone.minZ || z > zone.maxZ) {
+      continue;
+    }
     if (zone.ring) {
       if (isInsideRing(x, z, zone.ring)) return true;
-    } else if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) {
+    } else if (zone.polyline) {
+      if (isInsidePolyline(x, z, zone.polyline)) return true;
+    } else {
       return true;
     }
   }
@@ -241,15 +329,15 @@ export function isInsideZones(x: number, z: number, zones: CorridorZone[]): bool
 }
 
 /**
- * Resolves 3D swimming movement inside the Molecular Labyrinth chambers & Outer Supply Circle
- * with smooth wall sliding and sculpted membrane-floor clearance.
+ * Resolves 3D swimming movement inside the Molecular Labyrinth chambers, winding spline corridors,
+ * and Outer Supply Circle with smooth wall sliding and sculpted membrane-floor clearance.
  */
 export function resolveLabyrinthCollision(
   current: Vec3,
   desired: Vec3,
   zones: CorridorZone[] = GENE_TO_SIGNAL_ZONES,
   minClearance = 1.25,
-  maxY = 6.4,
+  maxY = 12.5,
   biome: MissionBiome = 'gene_to_signal'
 ): Vec3 {
   const clampY = (px: number, pz: number, py: number) => {
@@ -271,7 +359,7 @@ export function resolveLabyrinthCollision(
     return { x: current.x, y: clampY(current.x, desired.z, desired.y), z: desired.z };
   }
 
-  // Clamp to nearest zone (rectangular chamber or circular Outer Supply Ring)
+  // Clamp to nearest zone (rectangular chamber, winding polyline corridor, or circular Outer Supply Ring)
   let bestX = current.x;
   let bestZ = current.z;
   let bestDistSq = Infinity;
@@ -280,6 +368,10 @@ export function resolveLabyrinthCollision(
     let cz: number;
     if (zone.ring) {
       const clamped = clampToRing(desired.x, desired.z, zone.ring);
+      cx = clamped.x;
+      cz = clamped.z;
+    } else if (zone.polyline) {
+      const clamped = clampToPolyline(desired.x, desired.z, zone.polyline);
       cx = clamped.x;
       cz = clamped.z;
     } else {

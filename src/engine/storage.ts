@@ -1,5 +1,6 @@
 import type { GameSettings, SaveData } from '../types/game';
-import { getMissionReward } from '../data/rewardsTrove';
+import { MISSION_REWARDS, getMissionReward } from '../data/rewardsTrove';
+import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 
 const SETTINGS_KEY = 'cell_labyrinth_settings_v1';
 const SAVE_KEY = 'cell_labyrinth_save_v1';
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   muted: false,
   reducedMotion: false,
   language: 'en',
+  terminologyMode: 'molecular',
   showMinimap: true,
   showOrganelleLabels: true,
   showNavAssist: true,
@@ -77,11 +79,17 @@ export function loadSaveData(): SaveData {
     const completedMissions = Array.isArray(parsed.completedMissions)
       ? parsed.completedMissions
       : [];
+    const validRelicIds = new Set(MISSION_REWARDS.map((r) => r.relic.id));
+    const validConceptIds = new Set(MISSION_REWARDS.map((r) => r.concept.id));
     const relicSet = new Set<string>(
-      Array.isArray(parsed.collectedRelicIds) ? parsed.collectedRelicIds : []
+      (Array.isArray(parsed.collectedRelicIds) ? parsed.collectedRelicIds : []).filter((id) =>
+        validRelicIds.has(id)
+      )
     );
     const conceptSet = new Set<string>(
-      Array.isArray(parsed.unlockedConceptIds) ? parsed.unlockedConceptIds : []
+      (Array.isArray(parsed.unlockedConceptIds) ? parsed.unlockedConceptIds : []).filter((id) =>
+        validConceptIds.has(id)
+      )
     );
     // Backfill relics & concepts for any already-completed missions
     for (const mId of completedMissions) {
@@ -119,5 +127,23 @@ export function resetSaveData(): SaveData {
   } catch {
     // Ignore
   }
-  return { ...DEFAULT_SAVE };
+  return {
+    ...DEFAULT_SAVE,
+    completedMissions: [],
+    discoveredAtlasIds: [...DEFAULT_SAVE.discoveredAtlasIds],
+    collectedRelicIds: [],
+    unlockedConceptIds: [],
+    missionCheckpoints: {},
+  };
+}
+
+/**
+ * Returns true once the player has completed every playable mission AND collected every mission artifact.
+ */
+export function hasCompletedAllMissionsAndArtifacts(save: SaveData): boolean {
+  const completedSet = new Set(save.completedMissions ?? []);
+  const relicSet = new Set(save.collectedRelicIds ?? []);
+  const allMissionsDone = PLAYABLE_MISSION_LIST.every((m) => completedSet.has(m.id));
+  const allArtifactsCollected = MISSION_REWARDS.every((r) => relicSet.has(r.relic.id));
+  return allMissionsDone && allArtifactsCollected;
 }

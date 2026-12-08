@@ -16,8 +16,10 @@ interface TroveModalProps {
   lang: Language;
   collectedRelicIds: string[];
   unlockedConceptIds: string[];
+  allCollected?: boolean;
   initialTab?: TroveTab;
   focusMissionId?: string | null;
+  onTriggerCellDivision?: () => void;
   onClose: () => void;
 }
 
@@ -84,8 +86,10 @@ export const TroveModal: React.FC<TroveModalProps> = ({
   lang,
   collectedRelicIds,
   unlockedConceptIds,
+  allCollected = false,
   initialTab = 'inventory',
   focusMissionId = null,
+  onTriggerCellDivision,
   onClose,
 }) => {
   const [tab, setTab] = useState<TroveTab>(initialTab);
@@ -182,6 +186,18 @@ export const TroveModal: React.FC<TroveModalProps> = ({
               {unlockedConceptIds.length}/{MISSION_REWARDS.length}
             </span>
           </button>
+
+          {allCollected && onTriggerCellDivision && (
+            <button
+              type="button"
+              data-testid="trove-trigger-division-btn"
+              onClick={onTriggerCellDivision}
+              className="ml-auto px-3.5 py-2 rounded-lg text-xs font-display font-bold inline-flex items-center gap-1.5 cursor-pointer bg-[#6d28d9] hover:bg-[#7c3aed] border border-[#c4b5fd]/50 text-white transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#fde047]" />
+              <span>{t(UI_STRINGS.watchCellDivision, lang)}</span>
+            </button>
+          )}
         </div>
 
         {/* Body */}

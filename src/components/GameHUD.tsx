@@ -418,7 +418,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                       {t(stepGuidance.requiredToolName, lang)} [{stepGuidance.requiredToolKey}]
                     </span>
                     <span className="text-[#6e99a6] font-mono-num shrink-0">
-                      · {stepGuidance.atpCost} ATP
+                      · {stepGuidance.atpCost} {t(UI_STRINGS.atp, lang)}
                     </span>
                   </div>
                   {stepGuidance.toolEquipped ? (
@@ -897,15 +897,15 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   {ORGANELLES.map((org) => (
                     <circle
                       key={org.id}
-                      cx={org.position.x * 1.02}
-                      cy={org.position.z * 1.02}
-                      r={Math.max(2.4, org.radius * 0.6)}
+                      cx={org.position.x * 0.62}
+                      cy={org.position.z * 0.62}
+                      r={Math.max(2.3, org.radius * 0.54)}
                       fill={org.accentColor}
-                      opacity={org.id === 'nucleus' ? 0.95 : 0.72}
+                      opacity={org.id === 'nucleus' ? 0.95 : 0.76}
                     />
                   ))}
                   <g
-                    transform={`translate(${playerPos.x * 1.02}, ${playerPos.z * 1.02}) rotate(${(-playerYaw * 180) / Math.PI})`}
+                    transform={`translate(${playerPos.x * 0.62}, ${playerPos.z * 0.62}) rotate(${(-playerYaw * 180) / Math.PI})`}
                   >
                     <polygon points="0,-5 3.5,4 -3.5,4" fill="#ffffff" />
                   </g>
@@ -918,9 +918,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     const rxWorld = outerSupplyRing ? outerSupplyRing.rx : 22;
                     const rzWorld = outerSupplyRing ? outerSupplyRing.rz : 40;
                     const mapX = (wx: number) =>
-                      Math.max(-41, Math.min(41, ((wx - cxWorld) / (rxWorld + 6)) * 38));
+                      Math.max(-41, Math.min(41, ((wx - cxWorld) / (rxWorld + 8)) * 38));
                     const mapY = (wz: number) =>
-                      Math.max(-41, Math.min(41, ((wz - czWorld) / (rzWorld + 6)) * 40));
+                      Math.max(-41, Math.min(41, ((wz - czWorld) / (rzWorld + 8)) * 40));
+
+                    const stagePolyline = missionStages
+                      .map((st) => {
+                        const ent = missionEntities.find((e) => e.id === st.targetEntityId);
+                        return ent ? `${mapX(ent.position.x).toFixed(1)},${mapY(ent.position.z).toFixed(1)}` : null;
+                      })
+                      .filter(Boolean)
+                      .join(' ');
 
                     return (
                       <>
@@ -929,12 +937,23 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                           <ellipse
                             cx="0"
                             cy="0"
-                            rx={(rxWorld / (rxWorld + 6)) * 38}
-                            ry={(rzWorld / (rzWorld + 6)) * 40}
+                            rx={(rxWorld / (rxWorld + 8)) * 38}
+                            ry={(rzWorld / (rzWorld + 8)) * 40}
                             fill="none"
                             stroke="rgba(52, 211, 153, 0.52)"
                             strokeWidth="1.6"
                             strokeDasharray="3 2"
+                          />
+                        )}
+                        {/* Winding central molecular pathway trace */}
+                        {stagePolyline && (
+                          <polyline
+                            points={stagePolyline}
+                            fill="none"
+                            stroke="rgba(92, 214, 200, 0.55)"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
                           />
                         )}
                         {/* 4 Outer Supply Circle Stations colored by Limiting Factor */}

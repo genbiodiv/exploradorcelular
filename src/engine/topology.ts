@@ -1,5 +1,7 @@
 import type { MissionBiome, Vec3 } from '../types/game';
 
+export const LOBBY_CELL_RADIUS = 72;
+
 /**
  * Deterministic 3D sculpted cortical terrain elevation for the Living Cell Lobby.
  * Transforms the former flat disc into an organic curved cellular floor basin with
@@ -7,44 +9,43 @@ import type { MissionBiome, Vec3 } from '../types/game';
  */
 export function getLobbyFloorHeight(x: number, z: number): number {
   const r = Math.hypot(x, z);
-  const normR = Math.min(1, r / 46);
+  const normR = Math.min(1, r / LOBBY_CELL_RADIUS);
 
   // Curved organic cortical basin: gently scooped in the center, rising smoothly toward the plasma membrane rim
-  const bowlLift = Math.pow(normR, 2.15) * 4.4;
+  const bowlLift = Math.pow(normR, 1.8) * 5.6;
 
-  // Soft depression cradling the central Nucleus vault at (0, -8)
-  const distNucleus = Math.hypot(x, z + 8);
-  const nuclearBasin = -1.25 * Math.exp(-(distNucleus * distNucleus) / 115);
+  // Soft depression cradling the central Nucleus vault at (0, -14)
+  const distNucleus = Math.hypot(x, z + 14);
+  const nuclearBasin = -1.45 * Math.exp(-(distNucleus * distNucleus) / 220);
 
-  // Sculpted organic undulating cytoskeletal ridges & valleys
+  // Sculpted organic undulating cytoskeletal ridges & valleys across the spacious cytosol
   const organicWaves =
-    Math.sin(x * 0.14 + z * 0.09) * 0.72 +
-    Math.cos(x * 0.08 - z * 0.15) * 0.58 +
-    Math.sin((x + z) * 0.22) * 0.26;
+    Math.sin(x * 0.095 + z * 0.065) * 0.78 +
+    Math.cos(x * 0.055 - z * 0.105) * 0.62 +
+    Math.sin((x + z) * 0.145) * 0.28;
 
   // Gently sculpted terraces around major peripheral organelle hubs
-  const erShelf = 0.85 * Math.exp(-((x - 14) ** 2 + (z + 7) ** 2) / 95);
-  const mitoRidge = 0.95 * Math.exp(-((x + 16) ** 2 + (z - 4.5) ** 2) / 85);
-  const golgiShelf = 0.75 * Math.exp(-((x - 11.5) ** 2 + (z - 16.5) ** 2) / 90);
+  const erShelf = 0.9 * Math.exp(-((x - 25.5) ** 2 + (z + 13.5) ** 2) / 180);
+  const mitoRidge = 1.0 * Math.exp(-((x + 31.0) ** 2 + (z - 8.5) ** 2) / 170);
+  const golgiShelf = 0.85 * Math.exp(-((x - 22.0) ** 2 + (z - 33.5) ** 2) / 180);
+  const endosomeShelf = 0.75 * Math.exp(-((x + 25.0) ** 2 + (z - 34.5) ** 2) / 170);
 
-  return Math.max(-1.6, Math.min(5.2, bowlLift + nuclearBasin + organicWaves + erShelf + mitoRidge + golgiShelf));
+  return Math.max(
+    -1.7,
+    Math.min(6.2, bowlLift + nuclearBasin + organicWaves + erShelf + mitoRidge + golgiShelf + endosomeShelf)
+  );
 }
 
 /**
  * Deterministic 3D sculpted membrane floor topology for Molecular Labyrinth missions.
- * Keeps the central molecular corridor gently undulating while raising organic side ridges
- * so every labyrinth feels carved inside living 3D cellular folds rather than a flat slab.
+ * Produces organic undulating cellular folds across wide curved and branching corridors
+ * so every winding labyrinth feels carved inside living 3D organelle topography.
  */
 export function getLabyrinthFloorHeight(
   x: number,
   z: number,
   biome: MissionBiome = 'gene_to_signal'
 ): number {
-  const lateralAbs = Math.abs(x);
-  // Gently raised flanking membrane walls outside the core swim channel
-  const sideBank = Math.max(0, lateralAbs - 5.8) * 0.22;
-  const sideBankClamped = Math.min(1.65, sideBank * sideBank * 0.45 + sideBank * 0.55);
-
   // Subtle biome-varied harmonic phase so each organelle floor has distinct organic flow
   const phase =
     biome === 'mitochondria_cristae'
@@ -57,13 +58,25 @@ export function getLabyrinthFloorHeight(
             ? 1.7
             : biome === 'golgi_secretory'
               ? 2.8
-              : 0.0;
+              : biome === 'membrane_signaling'
+                ? 3.4
+                : biome === 'endosome_trafficking'
+                  ? 4.1
+                  : 0.0;
 
-  const longitudinalWave =
-    Math.sin(z * 0.12 + phase) * 0.34 +
-    Math.cos(x * 0.26 + z * 0.08 - phase) * 0.2;
+  // Broad undulating organelle folds + medium biological ripples so wide winding paths flow smoothly
+  const macroFold =
+    Math.sin(z * 0.075 + phase) * 0.64 +
+    Math.cos(x * 0.092 - z * 0.052 + phase * 0.7) * 0.52;
 
-  return Math.max(-0.55, Math.min(2.1, longitudinalWave + sideBankClamped));
+  const microRipple =
+    Math.sin(x * 0.21 + z * 0.13 - phase) * 0.34 +
+    Math.cos((x - z) * 0.15 + phase * 1.3) * 0.22;
+
+  // Subtle rim lift far from the corridor centerline
+  const outerRim = Math.min(0.65, Math.max(0, Math.abs(x) - 34) * 0.025);
+
+  return Math.max(-0.6, Math.min(2.2, macroFold + microRipple + outerRim + 0.45));
 }
 
 /**

@@ -1,4 +1,5 @@
-import type { Language, MolecularToolId } from '../types/game';
+import type { Language, MolecularToolId, TerminologyMode } from '../types/game';
+import { adaptTextForMode, getActiveTerminologyMode } from './terminology';
 
 export const UI_STRINGS = {
   title: {
@@ -14,8 +15,56 @@ export const UI_STRINGS = {
     es: 'Entrar a la Célula',
   },
   continueCell: {
-    en: 'Continue Exploration',
-    es: 'Continuar Exploración',
+    en: 'Resume Last Save',
+    es: 'Reanudar Última Partida',
+  },
+  startOver: {
+    en: 'Start Over',
+    es: 'Empezar de Nuevo',
+  },
+  confirmStartOver: {
+    en: 'Reset all saved missions & artifacts and start fresh?',
+    es: '¿Reiniciar todas las misiones y artefactos guardados y empezar de cero?',
+  },
+  confirmResetBtn: {
+    en: 'Yes, Start Over',
+    es: 'Sí, Empezar de Nuevo',
+  },
+  cancel: {
+    en: 'Cancel',
+    es: 'Cancelar',
+  },
+  languageStyleLabel: {
+    en: 'Explanation Style',
+    es: 'Nivel de Lenguaje',
+  },
+  watchCellDivision: {
+    en: 'Watch Cell Division',
+    es: 'Ver División Celular',
+  },
+  beginCellDivision: {
+    en: 'Trigger Cell Division (Mitosis)',
+    es: 'Iniciar División Celular (Mitosis)',
+  },
+  startNewCellCycle: {
+    en: 'Start Over (New Cell Cycle)',
+    es: 'Empezar de Nuevo (Nuevo Ciclo)',
+  },
+  replayDivision: {
+    en: 'Replay Division',
+    es: 'Repetir División',
+  },
+  keepExploring: {
+    en: 'Keep Exploring Cell',
+    es: 'Seguir Explorando',
+  },
+  skipToFinale: {
+    en: 'Skip to Daughter Cells',
+    es: 'Saltar al Final',
+  },
+  cellDivisionCompleteTitle: {
+    en: 'Cell Division Complete — Two Living Cells!',
+    es: '¡División Celular Completa — Dos Células Vivas!',
   },
   settings: {
     en: 'Settings',
@@ -508,6 +557,11 @@ export const MOLECULAR_TOOLS: ToolMetadata[] = [
   },
 ];
 
-export function t(obj: { en: string; es: string }, lang: Language): string {
-  return obj[lang];
+export function t(
+  obj: { en: string; es: string },
+  lang: Language,
+  modeOverride?: TerminologyMode
+): string {
+  const mode = modeOverride ?? getActiveTerminologyMode();
+  return adaptTextForMode(obj[lang], mode, lang);
 }

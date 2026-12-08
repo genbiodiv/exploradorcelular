@@ -7,13 +7,11 @@ import type {
   OrganelleId,
 } from '../types/game';
 import { createInitialCellularState } from '../engine/cellularSimulation';
+import { type CorridorZone } from '../engine/collision';
 import {
-  ENERGY_CRISIS_ZONES,
-  GARBAGE_CLEANUP_ZONES,
-  GENE_TO_SIGNAL_ZONES,
-  STANDARD_SIX_STAGE_ZONES,
-  type CorridorZone,
-} from '../engine/collision';
+  buildMissionSpatialLayout,
+  type MissionPathProfile,
+} from '../engine/missionPathLayout';
 import {
   createGeneToSignalEntities,
   GENE_TO_SIGNAL_STAGES,
@@ -66,13 +64,6 @@ import {
 } from './missionsMembraneTraffic';
 import { createMissionSideQuestEntities } from './missionSideQuests';
 
-function withSideQuest(
-  missionId: string,
-  baseFactory: () => MoleculeEntity[]
-): () => MoleculeEntity[] {
-  return () => [...baseFactory(), ...createMissionSideQuestEntities(missionId)];
-}
-
 export interface PlayableMissionBlueprint {
   id: string;
   title: LocalizedText;
@@ -84,12 +75,49 @@ export interface PlayableMissionBlueprint {
   accentColor: string;
   stages: MissionStageDef[];
   zones: CorridorZone[];
+  pathProfile: MissionPathProfile;
   createEntities: () => MoleculeEntity[];
   createInitialCellular: (completedBefore: boolean) => CellularDynamicsState;
 }
 
+interface RawMissionBlueprintInput {
+  id: string;
+  title: LocalizedText;
+  shortTitle: LocalizedText;
+  subtitle: LocalizedText;
+  completionSummary: LocalizedText;
+  organelleIds: OrganelleId[];
+  biome: MissionBiome;
+  accentColor: string;
+  rawStages: MissionStageDef[];
+  createRawEntities: () => MoleculeEntity[];
+  createInitialCellular: (completedBefore: boolean) => CellularDynamicsState;
+}
+
+function createSpaciousBlueprint(input: RawMissionBlueprintInput): PlayableMissionBlueprint {
+  const layout = buildMissionSpatialLayout(input.id, input.biome, input.rawStages);
+  return {
+    id: input.id,
+    title: input.title,
+    shortTitle: input.shortTitle,
+    subtitle: input.subtitle,
+    completionSummary: input.completionSummary,
+    organelleIds: input.organelleIds,
+    biome: input.biome,
+    accentColor: input.accentColor,
+    stages: layout.stages,
+    zones: layout.zones,
+    pathProfile: layout.pathProfile,
+    createEntities: () => [
+      ...layout.applyToEntities(input.createRawEntities()),
+      ...createMissionSideQuestEntities(input.id, layout.pathProfile.outerRing),
+    ],
+    createInitialCellular: input.createInitialCellular,
+  };
+}
+
 export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
-  'from-gene-to-signal': {
+  'from-gene-to-signal': createSpaciousBlueprint({
     id: 'from-gene-to-signal',
     title: { en: 'From Gene to Signal', es: 'Del Gen a la Señal' },
     shortTitle: { en: 'Gene to Signal', es: 'Gen a la Señal' },
@@ -104,12 +132,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['nucleus', 'rough_er', 'ribosomes', 'golgi', 'plasma_membrane'],
     biome: 'gene_to_signal',
     accentColor: '#38bdf8',
-    stages: GENE_TO_SIGNAL_STAGES,
-    zones: GENE_TO_SIGNAL_ZONES,
-    createEntities: withSideQuest('from-gene-to-signal', createGeneToSignalEntities),
+    rawStages: GENE_TO_SIGNAL_STAGES,
+    createRawEntities: createGeneToSignalEntities,
     createInitialCellular: (completedBefore) => createInitialCellularState(completedBefore),
-  },
-  'the-silent-gene': {
+  }),
+  'the-silent-gene': createSpaciousBlueprint({
     id: 'the-silent-gene',
     title: { en: 'The Silent Gene', es: 'El Gen Silencioso' },
     shortTitle: { en: 'Silent Gene', es: 'Gen Silencioso' },
@@ -124,12 +151,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['nucleus'],
     biome: 'nucleus_chromatin',
     accentColor: '#8b7cf6',
-    stages: SILENT_GENE_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('the-silent-gene', createSilentGeneEntities),
+    rawStages: SILENT_GENE_STAGES,
+    createRawEntities: createSilentGeneEntities,
     createInitialCellular: () => ({ ...SILENT_GENE_INITIAL_CELLULAR }),
-  },
-  'the-unfinished-message': {
+  }),
+  'the-unfinished-message': createSpaciousBlueprint({
     id: 'the-unfinished-message',
     title: { en: 'The Unfinished Message', es: 'El Mensaje Inacabado' },
     shortTitle: { en: 'Unfinished RNA', es: 'ARNm Inacabado' },
@@ -144,12 +170,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['nucleus'],
     biome: 'nucleus_chromatin',
     accentColor: '#60a5fa',
-    stages: UNFINISHED_MSG_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('the-unfinished-message', createUnfinishedMessageEntities),
+    rawStages: UNFINISHED_MSG_STAGES,
+    createRawEntities: createUnfinishedMessageEntities,
     createInitialCellular: () => ({ ...UNFINISHED_MSG_INITIAL_CELLULAR }),
-  },
-  'build-the-machine': {
+  }),
+  'build-the-machine': createSpaciousBlueprint({
     id: 'build-the-machine',
     title: { en: 'Build the Machine', es: 'Construye la Máquina' },
     shortTitle: { en: 'Build Machine', es: 'Traducción 80S' },
@@ -164,12 +189,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['ribosomes'],
     biome: 'ribosome_cytosol',
     accentColor: '#38b29a',
-    stages: BUILD_MACHINE_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('build-the-machine', createBuildMachineEntities),
+    rawStages: BUILD_MACHINE_STAGES,
+    createRawEntities: createBuildMachineEntities,
     createInitialCellular: () => ({ ...BUILD_MACHINE_INITIAL_CELLULAR }),
-  },
-  'the-protein-that-got-lost': {
+  }),
+  'the-protein-that-got-lost': createSpaciousBlueprint({
     id: 'the-protein-that-got-lost',
     title: { en: 'The Protein That Got Lost', es: 'La Proteína Perdida' },
     shortTitle: { en: 'Lost Protein', es: 'Proteína Perdida' },
@@ -184,12 +208,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['rough_er'],
     biome: 'er_labyrinth',
     accentColor: '#e07a5f',
-    stages: LOST_PROTEIN_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('the-protein-that-got-lost', createLostProteinEntities),
+    rawStages: LOST_PROTEIN_STAGES,
+    createRawEntities: createLostProteinEntities,
     createInitialCellular: () => ({ ...LOST_PROTEIN_INITIAL_CELLULAR }),
-  },
-  'folding-under-pressure': {
+  }),
+  'folding-under-pressure': createSpaciousBlueprint({
     id: 'folding-under-pressure',
     title: { en: 'Folding Under Pressure', es: 'Plegamiento Bajo Presión' },
     shortTitle: { en: 'ER UPR Stress', es: 'Estrés UPR' },
@@ -204,12 +227,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['rough_er'],
     biome: 'er_labyrinth',
     accentColor: '#fb923c',
-    stages: FOLDING_PRESSURE_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('folding-under-pressure', createFoldingPressureEntities),
+    rawStages: FOLDING_PRESSURE_STAGES,
+    createRawEntities: createFoldingPressureEntities,
     createInitialCellular: () => ({ ...FOLDING_PRESSURE_INITIAL_CELLULAR }),
-  },
-  'package-outside-world': {
+  }),
+  'package-outside-world': createSpaciousBlueprint({
     id: 'package-outside-world',
     title: { en: 'A Package for the Outside World', es: 'Un Paquete para el Exterior' },
     shortTitle: { en: 'Secretory Pack', es: 'Secreción Golgi' },
@@ -224,12 +246,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['golgi', 'cytoskeleton'],
     biome: 'golgi_secretory',
     accentColor: '#34d399',
-    stages: PACKAGE_WORLD_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('package-outside-world', createPackageWorldEntities),
+    rawStages: PACKAGE_WORLD_STAGES,
+    createRawEntities: createPackageWorldEntities,
     createInitialCellular: () => ({ ...PACKAGE_WORLD_INITIAL_CELLULAR }),
-  },
-  'the-message-from-outside': {
+  }),
+  'the-message-from-outside': createSpaciousBlueprint({
     id: 'the-message-from-outside',
     title: { en: 'The Message from Outside', es: 'El Mensaje del Exterior' },
     shortTitle: { en: 'GPCR & RTK', es: 'GPCR y RTK' },
@@ -244,12 +265,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['plasma_membrane'],
     biome: 'membrane_signaling',
     accentColor: '#38bdf8',
-    stages: MSG_OUTSIDE_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('the-message-from-outside', createMessageOutsideEntities),
+    rawStages: MSG_OUTSIDE_STAGES,
+    createRawEntities: createMessageOutsideEntities,
     createInitialCellular: () => ({ ...MSG_OUTSIDE_INITIAL_CELLULAR }),
-  },
-  'the-disappearing-receptor': {
+  }),
+  'the-disappearing-receptor': createSpaciousBlueprint({
     id: 'the-disappearing-receptor',
     title: { en: 'The Disappearing Receptor', es: 'El Receptor que Desaparece' },
     shortTitle: { en: 'Endocytosis', es: 'Endocitosis' },
@@ -264,12 +284,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['endosomes'],
     biome: 'endosome_trafficking',
     accentColor: '#38bdf8',
-    stages: DISAPPEARING_REC_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('the-disappearing-receptor', createDisappearingReceptorEntities),
+    rawStages: DISAPPEARING_REC_STAGES,
+    createRawEntities: createDisappearingReceptorEntities,
     createInitialCellular: () => ({ ...DISAPPEARING_REC_INITIAL_CELLULAR }),
-  },
-  'take-out-the-garbage': {
+  }),
+  'take-out-the-garbage': createSpaciousBlueprint({
     id: 'take-out-the-garbage',
     title: { en: 'Take Out the Garbage', es: 'Sacar la Basura' },
     shortTitle: { en: 'Garbage Cleanup', es: 'Proteostasis' },
@@ -284,12 +303,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['lysosomes', 'proteasomes'],
     biome: 'proteostasis_vault',
     accentColor: '#e85d75',
-    stages: GARBAGE_STAGES,
-    zones: GARBAGE_CLEANUP_ZONES,
-    createEntities: withSideQuest('take-out-the-garbage', createGarbageEntities),
+    rawStages: GARBAGE_STAGES,
+    createRawEntities: createGarbageEntities,
     createInitialCellular: () => ({ ...GARBAGE_INITIAL_CELLULAR }),
-  },
-  'energy-crisis': {
+  }),
+  'energy-crisis': createSpaciousBlueprint({
     id: 'energy-crisis',
     title: { en: 'Energy Crisis', es: 'Crisis Energética' },
     shortTitle: { en: 'Energy Crisis', es: 'Crisis Energética' },
@@ -304,12 +322,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['mitochondria'],
     biome: 'mitochondria_cristae',
     accentColor: '#f5b942',
-    stages: ENERGY_CRISIS_STAGES,
-    zones: ENERGY_CRISIS_ZONES,
-    createEntities: withSideQuest('energy-crisis', createEnergyCrisisEntities),
+    rawStages: ENERGY_CRISIS_STAGES,
+    createRawEntities: createEnergyCrisisEntities,
     createInitialCellular: () => ({ ...ENERGY_CRISIS_INITIAL_CELLULAR }),
-  },
-  'the-broken-membrane': {
+  }),
+  'the-broken-membrane': createSpaciousBlueprint({
     id: 'the-broken-membrane',
     title: { en: 'The Broken Membrane', es: 'La Membrana Rota' },
     shortTitle: { en: 'Membrane Repair', es: 'Reparar Membrana' },
@@ -324,12 +341,11 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['plasma_membrane', 'smooth_er'],
     biome: 'membrane_signaling',
     accentColor: '#e8a26a',
-    stages: BROKEN_MEMBRANE_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('the-broken-membrane', createBrokenMembraneEntities),
+    rawStages: BROKEN_MEMBRANE_STAGES,
+    createRawEntities: createBrokenMembraneEntities,
     createInitialCellular: () => ({ ...BROKEN_MEMBRANE_INITIAL_CELLULAR }),
-  },
-  'should-we-divide': {
+  }),
+  'should-we-divide': createSpaciousBlueprint({
     id: 'should-we-divide',
     title: { en: 'Should We Divide?', es: '¿Debemos Dividirnos?' },
     shortTitle: { en: 'p53 Checkpoint', es: 'Control p53' },
@@ -344,11 +360,10 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
     organelleIds: ['nucleus'],
     biome: 'nucleus_chromatin',
     accentColor: '#c084fc',
-    stages: DIVIDE_STAGES,
-    zones: STANDARD_SIX_STAGE_ZONES,
-    createEntities: withSideQuest('should-we-divide', createDivideEntities),
+    rawStages: DIVIDE_STAGES,
+    createRawEntities: createDivideEntities,
     createInitialCellular: () => ({ ...DIVIDE_INITIAL_CELLULAR }),
-  },
+  }),
 };
 
 export const PLAYABLE_MISSION_LIST: PlayableMissionBlueprint[] = [

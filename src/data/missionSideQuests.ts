@@ -1761,10 +1761,14 @@ export function getMissionSideQuestMeta(missionId: string): MissionSideQuestMeta
   );
 }
 
-export function createMissionSideQuestEntities(missionId: string): MoleculeEntity[] {
+export function createMissionSideQuestEntities(
+  missionId: string,
+  overrideRing?: OuterRingSpec
+): MoleculeEntity[] {
   const cfg =
     SIDE_QUEST_CONFIGS[missionId] ?? SIDE_QUEST_CONFIGS['from-gene-to-signal'];
-  const positions = computeOuterRingPositions(cfg.ring);
+  const activeRing = overrideRing ?? cfg.ring;
+  const positions = computeOuterRingPositions(activeRing);
   const total = cfg.stations.length;
 
   return cfg.stations.map((station, idx) => ({

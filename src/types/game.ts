@@ -1,6 +1,14 @@
 export type Language = 'en' | 'es';
 
-export type GameScreenState = 'title' | 'playing' | 'paused' | 'victory_celebration' | 'gameover';
+export type TerminologyMode = 'simple' | 'process' | 'molecular';
+
+export type GameScreenState =
+  | 'title'
+  | 'playing'
+  | 'paused'
+  | 'victory_celebration'
+  | 'cell_division'
+  | 'gameover';
 
 export type WorldMode = 'lobby' | 'mission';
 
@@ -328,6 +336,7 @@ export interface GameSettings {
   muted: boolean;
   reducedMotion: boolean;
   language: Language;
+  terminologyMode: TerminologyMode;
   showMinimap: boolean;
   showOrganelleLabels: boolean;
   showNavAssist: boolean;

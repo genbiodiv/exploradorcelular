@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked } from 'lucide-react';
+import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, Sparkles } from 'lucide-react';
 import type { Language, WorldMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { MOLECULAR_ATLAS } from '../data/molecules';
@@ -117,9 +117,11 @@ interface MissionCompleteModalProps {
   validAttempts: number;
   totalAttempts: number;
   discoveredCount: number;
+  allCollected?: boolean;
   onReturnToLobby: () => void;
   onReplay: () => void;
   onOpenTrove: (tab?: 'inventory' | 'concepts') => void;
+  onTriggerCellDivision?: () => void;
 }
 
 export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
@@ -129,9 +131,11 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   validAttempts,
   totalAttempts,
   discoveredCount,
+  allCollected = false,
   onReturnToLobby,
   onReplay,
   onOpenTrove,
+  onTriggerCellDivision,
 }) => {
   if (!open) return null;
   const blueprint = getMissionBlueprint(missionId);
@@ -240,6 +244,17 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
         </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
+          {allCollected && onTriggerCellDivision && (
+            <button
+              type="button"
+              data-testid="complete-trigger-division-btn"
+              onClick={onTriggerCellDivision}
+              className="px-6 py-3 rounded-lg bg-[#6d28d9] hover:bg-[#7c3aed] border border-[#c4b5fd]/50 text-white font-display font-bold text-sm inline-flex items-center gap-2 cursor-pointer shadow-lg"
+            >
+              <Sparkles className="w-4 h-4 text-[#fde047]" />
+              <span>{t(UI_STRINGS.beginCellDivision, lang)}</span>
+            </button>
+          )}
           <button
             type="button"
             data-start="true"

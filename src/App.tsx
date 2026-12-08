@@ -12,6 +12,7 @@ import type {
   WorldMode,
 } from './types/game';
 import { MOLECULAR_TOOLS, UI_STRINGS, t } from './i18n/translations';
+import { setActiveTerminologyMode } from './i18n/terminology';
 import { ORGANELLES } from './data/organelles';
 import {
   getMissionBlueprint,
@@ -34,8 +35,10 @@ import {
   type SmoothedSensorLook,
 } from './engine/sensorNav';
 import {
+  hasCompletedAllMissionsAndArtifacts,
   loadSaveData,
   loadSettings,
+  resetSaveData,
   saveProgressData,
   saveSettings,
 } from './engine/storage';
@@ -59,6 +62,10 @@ import {
   VictoryCelebrationOverlay,
   type VictoryCelebrationHudState,
 } from './components/VictoryCelebrationOverlay';
+import {
+  CellDivisionOverlay,
+  type CellDivisionHudState,
+} from './components/CellDivisionOverlay';
 import { MissionCompleteModal, PauseModal } from './components/StatusModals';
 import { MissionWelcomeModal } from './components/MissionWelcomeModal';
 import { ZoomTransitionOverlay } from './components/ZoomTransitionOverlay';
@@ -119,6 +126,11 @@ export default function App() {
       progress: 0,
       activeRecapStageIndex: 0,
     });
+  const [cellDivisionState, setCellDivisionState] = useState<CellDivisionHudState>({
+    phase: 'prophase',
+    progress: 0,
+    showCompletionCard: false,
+  });
   const [troveInitialTab, setTroveInitialTab] = useState<TroveTab>('inventory');
   const [troveFocusMissionId, setTroveFocusMissionId] = useState<string | null>(null);
   const [welcomeIsRevisit, setWelcomeIsRevisit] = useState<boolean>(false);
@@ -137,7 +149,7 @@ export default function App() {
   const [hudSnap, setHudSnap] = useState<RendererHudSnapshot>({
     fps: 60,
     effectiveScale: initialSettings.resolutionScale,
-    playerPos: { x: 0, y: 3.1, z: 18.5 },
+    playerPos: { x: 0, y: 5.4, z: 25.5 },
     playerYaw: 0,
     reticleTarget: null,
     nearbyPortalOrganelle: null,
@@ -209,6 +221,9 @@ export default function App() {
   zoomLevelRef.current = zoomLevel;
   calibrationRef.current = calibration;
 
+  // Keep global terminology adapter synchronously aligned with current React render
+  setActiveTerminologyMode(settings.terminologyMode);
+
   const showTransientFeedback = useCallback((fb: InteractionFeedback) => {
     setFeedback(fb);
     window.clearTimeout(feedbackTimerRef.current);
@@ -237,6 +252,7 @@ export default function App() {
   const handleUpdateSettings = useCallback((partial: Partial<GameSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...partial };
+      setActiveTerminologyMode(next.terminologyMode);
       saveSettings(next);
       bioAudio.configure(next.masterVolume, next.muted);
       rendererRef.current?.updateSettings(next);
@@ -249,13 +265,15 @@ export default function App() {
   useEffect(() => {
     document.body.dataset.state = screenState;
     const rendererState: GameScreenState =
-      screenState === 'victory_celebration'
-        ? 'victory_celebration'
-        : screenState === 'playing' && activeOverlay === 'none'
-          ? 'playing'
-          : screenState === 'title'
-            ? 'title'
-            : 'paused';
+      screenState === 'cell_division'
+        ? 'cell_division'
+        : screenState === 'victory_celebration'
+          ? 'victory_celebration'
+          : screenState === 'playing' && activeOverlay === 'none'
+            ? 'playing'
+            : screenState === 'title'
+              ? 'title'
+              : 'paused';
     rendererRef.current?.setScreenState(rendererState);
   }, [screenState, activeOverlay]);
 
@@ -438,6 +456,16 @@ export default function App() {
           const nextCompletedList = Array.from(
             new Set([...saveRef.current.completedMissions, curMissionId])
           );
+          const nextRelicsList = Array.from(
+            new Set([...(saveRef.current.collectedRelicIds ?? []), rewardBundle.relic.id])
+          );
+          const projectedSave: SaveData = {
+            ...saveRef.current,
+            completedMissions: nextCompletedList,
+            collectedRelicIds: nextRelicsList,
+          };
+          const completedAllNow = hasCompletedAllMissionsAndArtifacts(projectedSave);
+
           setCompletionSnapshot({
             missionId: curMissionId,
             validAttempts: result.nextState.validAttempts,
@@ -460,8 +488,22 @@ export default function App() {
               setVictoryCelebrationState(snap);
             },
             () => {
-              setScreenState('gameover');
-              setActiveOverlay('none');
+              if (completedAllNow) {
+                setActiveOverlay('none');
+                setCellDivisionState({
+                  phase: 'prophase',
+                  progress: 0,
+                  showCompletionCard: false,
+                });
+                setScreenState('cell_division');
+                bioAudio.playMissionComplete();
+                rendererRef.current?.startCellDivisionAnimation((divSnap) => {
+                  setCellDivisionState(divSnap);
+                });
+              } else {
+                setScreenState('gameover');
+                setActiveOverlay('none');
+              }
             }
           );
         }
@@ -653,13 +695,70 @@ export default function App() {
     rendererRef.current?.recenterView();
   }, []);
 
-  // Start Game from Title Screen (t = 0ms state transition)
+  // Start / Resume Game from Title Screen (t = 0ms state transition)
   const handleStartGame = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
     document.body.dataset.state = 'playing';
     setActiveOverlay('none');
     setScreenState('playing');
     rendererRef.current?.setScreenState('playing');
+  }, []);
+
+  // Reset all saved progress and begin a fresh cell cycle from the Lobby
+  const handleStartOver = useCallback(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const freshSave = resetSaveData();
+    saveRef.current = freshSave;
+    setSaveData(freshSave);
+    setActiveOverlay('none');
+    setScannedTarget(null);
+    setFeedback(null);
+    setTransitionBanner(null);
+    setWaypointOrganelleId('nucleus');
+
+    const bp = getMissionBlueprint('from-gene-to-signal');
+    const freshLobbyCell = createInitialCellularState(false);
+    missionRuntimeRef.current = createMissionRuntime(
+      bp.id,
+      bp.createEntities(),
+      bp.stages.length,
+      bp.createInitialCellular(false),
+      0
+    );
+    setActiveMissionId(bp.id);
+    setMissionStageIndex(0);
+    setMissionEntities(missionRuntimeRef.current.entities);
+    setCellular(freshLobbyCell);
+    cellularRef.current = freshLobbyCell;
+
+    rendererRef.current?.clearCellDivisionVisuals();
+    rendererRef.current?.setCompletedMissions([]);
+    rendererRef.current?.setWaypointOrganelle('nucleus');
+    rendererRef.current?.setWorldMode('lobby', { x: 0, y: 5.4, z: 25.5 }, 0);
+    setWorldMode('lobby');
+    document.body.dataset.state = 'playing';
+    setScreenState('playing');
+    rendererRef.current?.setScreenState('playing');
+  }, []);
+
+  // Launch the Grand Finale 3D Cell Division (Mitosis & Cytokinesis) animation
+  const handleStartCellDivision = useCallback(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setActiveOverlay('none');
+    setScannedTarget(null);
+    setFeedback(null);
+    setTransitionBanner(null);
+    setCellDivisionState({
+      phase: 'prophase',
+      progress: 0,
+      showCompletionCard: false,
+    });
+    document.body.dataset.state = 'cell_division';
+    setScreenState('cell_division');
+    bioAudio.playMissionComplete();
+    rendererRef.current?.startCellDivisionAnimation((snap) => {
+      setCellDivisionState(snap);
+    });
   }, []);
 
   // Enter any playable Molecular Labyrinth mission with magnification transition
@@ -735,7 +834,7 @@ export default function App() {
 
     window.setTimeout(() => {
       rendererRef.current?.setCompletedMissions(saveRef.current.completedMissions);
-      rendererRef.current?.setWorldMode('lobby', { x: 0, y: 3.1, z: 13.5 }, 0);
+      rendererRef.current?.setWorldMode('lobby', { x: 0, y: 5.4, z: 25.5 }, 0);
       setWorldMode('lobby');
       setScreenState('playing');
       window.setTimeout(() => {
@@ -764,6 +863,14 @@ export default function App() {
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
           handleStartGame();
+        }
+        return;
+      }
+
+      if (screenStateRef.current === 'cell_division') {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          rendererRef.current?.skipCellDivisionAnimation();
         }
         return;
       }
@@ -877,9 +984,11 @@ export default function App() {
   const lang = settings.language;
   const activeBlueprint = getMissionBlueprint(activeMissionId);
   const anyMissionDone = saveData.completedMissions.length > 0;
+  const allCollected = hasCompletedAllMissionsAndArtifacts(saveData);
   const hasAnyCheckpoint =
     saveData.geneToSignalCheckpoint > 0 ||
-    Object.values(saveData.missionCheckpoints ?? {}).some((cp) => cp > 0);
+    Object.values(saveData.missionCheckpoints ?? {}).some((cp) => cp > 0) ||
+    (saveData.collectedRelicIds ?? []).length > 0;
   const showMobileControls =
     screenState === 'playing' &&
     activeOverlay === 'none' &&
@@ -945,9 +1054,15 @@ export default function App() {
       {screenState === 'title' && activeOverlay === 'none' && (
         <TitleScreen
           lang={lang}
+          terminologyMode={settings.terminologyMode}
           hasProgress={hasAnyCheckpoint || anyMissionDone}
           completedCount={saveData.completedMissions.length}
+          collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
+          allCollected={allCollected}
           onStart={handleStartGame}
+          onStartOver={handleStartOver}
+          onWatchCellDivision={handleStartCellDivision}
+          onChangeTerminologyMode={(mode) => handleUpdateSettings({ terminologyMode: mode })}
           onOpenSettings={() => setActiveOverlay('settings')}
           onOpenCalibration={() => setActiveOverlay('calibration')}
           onToggleLanguage={() =>
@@ -1052,6 +1167,23 @@ export default function App() {
         onSkipToSummary={() => rendererRef.current?.skipVictoryCelebration()}
       />
 
+      {/* GRAND FINALE 3D CELL DIVISION (MITOSIS & CYTOKINESIS) */}
+      <CellDivisionOverlay
+        visible={screenState === 'cell_division'}
+        lang={lang}
+        state={cellDivisionState}
+        completedMissionCount={saveData.completedMissions.length}
+        collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
+        unlockedConceptCount={(saveData.unlockedConceptIds ?? []).length}
+        onSkip={() => rendererRef.current?.skipCellDivisionAnimation()}
+        onReplay={handleStartCellDivision}
+        onStartOver={handleStartOver}
+        onKeepExploring={() => {
+          rendererRef.current?.clearCellDivisionVisuals();
+          handleReturnToLobby();
+        }}
+      />
+
       {/* MULTITOUCH MOBILE CONTROLS */}
       <MobileControls
         settings={settings}
@@ -1128,8 +1260,10 @@ export default function App() {
         lang={lang}
         collectedRelicIds={saveData.collectedRelicIds ?? []}
         unlockedConceptIds={saveData.unlockedConceptIds ?? []}
+        allCollected={allCollected}
         initialTab={troveInitialTab}
         focusMissionId={troveFocusMissionId}
+        onTriggerCellDivision={handleStartCellDivision}
         onClose={() => setActiveOverlay('none')}
       />
 
@@ -1184,6 +1318,7 @@ export default function App() {
         validAttempts={completionSnapshot.validAttempts}
         totalAttempts={completionSnapshot.totalAttempts}
         discoveredCount={completionSnapshot.discoveredCount}
+        allCollected={allCollected}
         onReturnToLobby={handleReturnToLobby}
         onReplay={() => handleStartMission(completionSnapshot.missionId, false)}
         onOpenTrove={(tab = 'inventory') => {
@@ -1191,6 +1326,7 @@ export default function App() {
           setTroveFocusMissionId(completionSnapshot.missionId);
           setActiveOverlay('trove');
         }}
+        onTriggerCellDivision={handleStartCellDivision}
       />
     </div>
   );

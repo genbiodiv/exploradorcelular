@@ -49,6 +49,7 @@ import {
   computeSwimVelocityTarget,
   getLabyrinthFloorHeight,
   getLobbyFloorHeight,
+  LOBBY_CELL_RADIUS,
   resolveKeyboardSwimAndRotate,
 } from './topology';
 import { computeVictoryCelebrationFrame } from './victoryCinematics';
@@ -59,6 +60,19 @@ import {
   getMissionReward,
 } from '../data/rewardsTrove';
 import { MISSION_WELCOMES, getMissionWelcome } from '../data/missionWelcomes';
+import {
+  adaptTextForMode,
+  TERMINOLOGY_MODE_ORDER,
+} from '../i18n/terminology';
+import { UI_STRINGS } from '../i18n/translations';
+import {
+  DEFAULT_SAVE,
+  hasCompletedAllMissionsAndArtifacts,
+} from './storage';
+import {
+  CELL_DIVISION_PHASES,
+  computeCellDivisionFrame,
+} from './cellDivisionCinematics';
 import {
   BIOLOGICAL_ZOOM_ORDER,
   BIOLOGICAL_ZOOM_SPECS,
@@ -896,6 +910,362 @@ test('all 13 playable missions join 4 diverse limiting-factor side quests in a n
   assert.equal(unlockedMain.feedback.ok, true);
   assert.equal(unlockedMain.nextState.currentStageIndex, 2);
 });
+
+test('three terminology depth modes adapt technical text cleanly in English and Spanish while preserving molecular mode', () => {
+  assert.deepEqual(TERMINOLOGY_MODE_ORDER, ['simple', 'process', 'molecular']);
+
+  const technicalEn =
+    'RNA Polymerase II transcribes pre-mRNA and the spliceosome removes introns before ATP powers export through the NPC.';
+  assert.equal(adaptTextForMode(technicalEn, 'molecular', 'en'), technicalEn);
+
+  const simpleEn = adaptTextForMode(technicalEn, 'simple', 'en');
+  assert.ok(!/RNA Polymerase II|spliceosome|\bNPC\b|\bATP\b/i.test(simpleEn), `Expected simple mode to remove jargon: ${simpleEn}`);
+  assert.match(simpleEn, /Gene Copier/i);
+  assert.match(simpleEn, /Energy Fuel/i);
+
+  const processEn = adaptTextForMode(technicalEn, 'process', 'en');
+  assert.ok(!/RNA Polymerase II|\bNPC\b|\bATP\b/i.test(processEn), `Expected process mode to simplify dense acronyms: ${processEn}`);
+  assert.match(processEn, /gene-copying complex/i);
+  assert.match(processEn, /cell energy/i);
+
+  // Curated organelle exact overrides (singular vs. plural agreement)
+  assert.equal(adaptTextForMode('Mitochondria', 'simple', 'en'), 'Powerhouses');
+  assert.equal(adaptTextForMode('Mitochondrion', 'simple', 'en'), 'Powerhouse');
+  assert.equal(adaptTextForMode('Mitochondria', 'process', 'en'), 'Cell Energy Generators');
+  assert.equal(adaptTextForMode('Mitochondria', 'molecular', 'en'), 'Mitochondria');
+
+  // Spanish adaptation (gender, number, contractions, and natural phrasing)
+  const technicalEs = 'La ARN Polimerasa II copia el pre-ARNm usando ATP en el RE Rugoso.';
+  const simpleEs = adaptTextForMode(technicalEs, 'simple', 'es');
+  assert.ok(!/ARN Polimerasa II|\bATP\b/i.test(simpleEs), `Expected simple ES to adapt jargon: ${simpleEs}`);
+  assert.match(simpleEs, /^El Copiador de Genes/i);
+  assert.match(simpleEs, /combustible/i);
+  assert.equal(adaptTextForMode('Mitocondrias', 'simple', 'es'), 'Centrales Eléctricas');
+  assert.equal(adaptTextForMode('Mitocondria', 'simple', 'es'), 'Central Eléctrica');
+  assert.equal(adaptTextForMode('Mitocondrias', 'process', 'es'), 'Generadores de Energía');
+
+  // Verify Unicode-safe word boundaries preserve prepositions after accented vowels ("energía a toda")
+  const accentedPrepEs = adaptTextForMode(
+    'Haremos girar mi turbina para fabricar ATP y enviaremos energía a toda la célula.',
+    'simple',
+    'es'
+  );
+  assert.match(accentedPrepEs, /energía a toda la célula/i);
+
+  // Verify Spanish conjunction agreement ("e Histonas" -> "y Bobinas de ADN")
+  const conjEs = adaptTextForMode('Antioxidantes e Histonas', 'simple', 'es');
+  assert.equal(conjEs, 'Antioxidantes y Bobinas de ADN');
+});
+
+test('Simple mode preserves clean Spanish and English grammar and syntax across the entire app corpus', () => {
+  const esStrings: Array<[string, string]> = [];
+  const enStrings: Array<[string, string]> = [];
+  const pushLoc = (k: string, loc?: { en: string; es: string }) => {
+    if (!loc) return;
+    if (loc.es) esStrings.push([k, loc.es]);
+    if (loc.en) enStrings.push([k, loc.en]);
+  };
+
+  for (const [k, v] of Object.entries(UI_STRINGS)) pushLoc(`ui.${k}`, v);
+  for (const o of ORGANELLES) {
+    pushLoc(`org.${o.id}.name`, o.name);
+    pushLoc(`org.${o.id}.subtitle`, o.subtitle);
+    pushLoc(`org.${o.id}.desc`, o.description);
+  }
+  for (const c of MISSION_CATALOG) {
+    pushLoc(`cat.${c.id}.title`, c.title);
+    pushLoc(`cat.${c.id}.concepts`, c.concepts);
+    pushLoc(`cat.${c.id}.summary`, c.summary);
+  }
+  for (const w of MISSION_WELCOMES) {
+    pushLoc(`wel.${w.missionId}.name`, w.proteinName);
+    pushLoc(`wel.${w.missionId}.role`, w.proteinRole);
+    pushLoc(`wel.${w.missionId}.greeting`, w.greeting);
+    pushLoc(`wel.${w.missionId}.problem`, w.problem);
+    pushLoc(`wel.${w.missionId}.why`, w.whyItMatters);
+    pushLoc(`wel.${w.missionId}.fails`, w.ifItFails);
+  }
+  for (const r of MISSION_REWARDS) {
+    pushLoc(`rew.${r.missionId}.relicName`, r.relic.name);
+    pushLoc(`rew.${r.missionId}.relicDesc`, r.relic.description);
+    pushLoc(`rew.${r.missionId}.conceptTitle`, r.concept.title);
+    pushLoc(`rew.${r.missionId}.conceptPrinciple`, r.concept.corePrinciple);
+  }
+  for (const a of MOLECULAR_ATLAS) {
+    pushLoc(`atl.${a.id}.name`, a.name);
+    pushLoc(`atl.${a.id}.summary`, a.summary);
+    pushLoc(`atl.${a.id}.mechanism`, a.mechanism);
+  }
+  for (const [pk, p] of Object.entries(CELL_DIVISION_PHASES)) {
+    pushLoc(`div.${pk}.title`, p.title);
+    pushLoc(`div.${pk}.caption`, p.caption);
+  }
+  for (const m of PLAYABLE_MISSION_LIST) {
+    pushLoc(`m.${m.id}.title`, m.title);
+    pushLoc(`m.${m.id}.subtitle`, m.subtitle);
+    const sq = getMissionSideQuestMeta(m.id);
+    pushLoc(`sq.${m.id}.title`, sq.title);
+    pushLoc(`sq.${m.id}.demand`, sq.demandSummary);
+    pushLoc(`sq.${m.id}.note`, sq.energyNote);
+    for (const st of m.stages) {
+      pushLoc(`m.${m.id}.st${st.index}.title`, st.title);
+      pushLoc(`m.${m.id}.st${st.index}.obj`, st.objective);
+      pushLoc(`m.${m.id}.st${st.index}.hint`, st.hint);
+      pushLoc(`m.${m.id}.st${st.index}.bio`, st.biologyNote);
+    }
+    for (const e of m.createEntities()) {
+      pushLoc(`m.${m.id}.e.${e.id}.name`, e.name);
+      pushLoc(`m.${m.id}.e.${e.id}.desc`, e.functionDesc);
+      pushLoc(`m.${m.id}.e.${e.id}.wrong`, e.wrongToolHint);
+      pushLoc(`m.${m.id}.e.${e.id}.ok`, e.successMessage);
+      if (e.sideQuestTitle) pushLoc(`m.${m.id}.e.${e.id}.sqt`, e.sideQuestTitle);
+      if (e.sideQuestWhy) pushLoc(`m.${m.id}.e.${e.id}.sqw`, e.sideQuestWhy);
+    }
+  }
+
+  const esBadPatterns: Array<[string, RegExp]> = [
+    ['wrong-e-conjunction', /(?<!\p{L})e\s+(?!(?:i|í|hi|hí)\p{L})[\p{L}]/iu],
+    [
+      'masc-gender-mismatch',
+      /(?<!\p{L})(?:la|de la|a la|una|esta)\s+(?:ADN|combustible|taller|centro|borrador|copiador|constructor|lector|editor|fluido|desempaquetador|paquete|cierre|equilibrio|mensaje|portal|túnel|código|sensor|globo|triturador|canal|bloque|relleno|tramo|bolsillo|portador|desbloqueo|etiquetado)(?!\p{L})/iu,
+    ],
+    [
+      'fem-gender-mismatch',
+      /(?<!\p{L})(?:el|del|al|un|este|ese)\s+(?:cinta|puerta|piel|sala|etiqueta|burbuja|señal|trituradora|oficina|estación|pared|antena|bomba|cadena|pieza|letra|parte|central|capa|turbina|envoltura|plataforma|canasta|fábrica|limpieza|división|copia|fabricación|activación|descomposición|compuerta|cubierta|enzima|región|bobina|clasificadora)(?!\p{L})/iu,
+    ],
+    [
+      'plural-masc-mismatch',
+      /(?<!\p{L})(?:las|unas)\s+(?:carretes|constructores|centros|paquetes|cierres|lípidos|mensajes|portales|túneles|códigos|sensores|globos|trituradores|bloques|rellenos|tramos|portadores|desempaquetadores)(?!\p{L})/iu,
+    ],
+    [
+      'plural-fem-mismatch',
+      /(?<!\p{L})(?:los|unos|estos)\s+(?:cintas|puertas|salas|etiquetas|burbujas|señales|trituradoras|oficinas|estaciones|paredes|antenas|bombas|cadenas|piezas|centrales|capas|turbinas|envolturas|plataformas|canastas|bobinas)(?!\p{L})/iu,
+    ],
+    ['adjacent-duplicate', /(?<!\p{L})([\p{L}]{2,}(?:\s+[\p{L}]{2,}){0,2})[\s-]+\1(?!\p{L})/iu],
+    ['mid-sentence-cap-prep', /(?<![.!?—:·]\s)(?<=\s)(?:De|Del|En|Con|Por|Para)\s+[a-záéíóúñ]/],
+    ['unadapted-tool-ref', /(?:Catalizar|Reclutar\/Unir|Plegar\/|Transportar|Degradar\/Reciclar)\s*\[[2-6]\]/i],
+    ['dropped-preposition', /energía toda la célula/i],
+    [
+      'tautology-or-collision',
+      /abrir el ADN abierto|ADN (?:abierto|cerrado) (?:condensada|permisiva|expuesta|compacta|abierta)|energía combustible|salas celulares (?:completos|dañados|ácidos)|bloques bloque|ayudantes? de forma ayudante|envoltura de envío envoltura/i,
+    ],
+  ];
+
+  const esViolations: string[] = [];
+  for (const [k, raw] of esStrings) {
+    const out = adaptTextForMode(raw, 'simple', 'es');
+    for (const [ruleName, rx] of esBadPatterns) {
+      if (rx.test(out)) {
+        esViolations.push(`${ruleName} @ ${k}: ${out}`);
+      }
+    }
+  }
+  assert.deepEqual(esViolations, [], `Spanish Simple-mode grammar violations:\n${esViolations.join('\n')}`);
+
+  const enBadPatterns: Array<[string, RegExp]> = [
+    ['adjacent-duplicate', /(?<!\p{L})([\p{L}]{2,}(?:\s+[\p{L}]{2,}){0,2})[\s-]+\1(?!\p{L})/iu],
+    ['unadapted-tool-ref', /(?:Catalyze|Recruit\/Bind|Fold\/|Transport|Degrade\/Recycle)\s*\[[2-6]\]/i],
+    [
+      'an-before-consonant',
+      /\ban\s+(?:cell|DNA|protein|delivery|folding|power|sugar|recycle|waste|signal|surface|docking|workshop|control|message|block|patch|cargo|fuel|stored|pickup|clean|kept|front|tail|gene|tiny|living)\b/i,
+    ],
+    [
+      'a-before-vowel',
+      /\ba\s+(?:outside|energy|address|extra|incoming|open|acid|old|overload|outer|internal)\b/i,
+    ],
+  ];
+
+  const enViolations: string[] = [];
+  for (const [k, raw] of enStrings) {
+    const out = adaptTextForMode(raw, 'simple', 'en');
+    for (const [ruleName, rx] of enBadPatterns) {
+      if (rx.test(out)) {
+        enViolations.push(`${ruleName} @ ${k}: ${out}`);
+      }
+    }
+  }
+  assert.deepEqual(enViolations, [], `English Simple-mode grammar violations:\n${enViolations.join('\n')}`);
+});
+
+test('hasCompletedAllMissionsAndArtifacts unlocks Cell Division only when all 13 missions AND all 13 artifacts are collected', () => {
+  assert.equal(hasCompletedAllMissionsAndArtifacts(DEFAULT_SAVE), false);
+
+  const allMissionIds = PLAYABLE_MISSION_LIST.map((m) => m.id);
+  const allRelicIds = MISSION_REWARDS.map((r) => r.relic.id);
+
+  // Missing one mission -> false
+  assert.equal(
+    hasCompletedAllMissionsAndArtifacts({
+      ...DEFAULT_SAVE,
+      completedMissions: allMissionIds.slice(0, 12),
+      collectedRelicIds: allRelicIds,
+    }),
+    false
+  );
+
+  // Missing one artifact -> false
+  assert.equal(
+    hasCompletedAllMissionsAndArtifacts({
+      ...DEFAULT_SAVE,
+      completedMissions: allMissionIds,
+      collectedRelicIds: allRelicIds.slice(0, 12),
+    }),
+    false
+  );
+
+  // All 13 missions AND all 13 artifacts -> true
+  assert.equal(
+    hasCompletedAllMissionsAndArtifacts({
+      ...DEFAULT_SAVE,
+      completedMissions: allMissionIds,
+      collectedRelicIds: allRelicIds,
+    }),
+    true
+  );
+});
+
+test('3D Cell Division choreography progresses through all 5 mitosis/cytokinesis phases into two separated daughter cells', () => {
+  const prophase = computeCellDivisionFrame(0.08);
+  const metaphase = computeCellDivisionFrame(0.35);
+  const anaphase = computeCellDivisionFrame(0.58);
+  const cytokinesis = computeCellDivisionFrame(0.78);
+  const complete = computeCellDivisionFrame(1.0, 2.5);
+
+  assert.equal(prophase.phase, 'prophase');
+  assert.equal(metaphase.phase, 'metaphase');
+  assert.equal(anaphase.phase, 'anaphase');
+  assert.equal(cytokinesis.phase, 'cytokinesis');
+  assert.equal(complete.phase, 'complete');
+
+  // Verify every phase has EN and ES titles & captions
+  for (const ph of ['prophase', 'metaphase', 'anaphase', 'cytokinesis', 'complete'] as const) {
+    assert.ok(CELL_DIVISION_PHASES[ph].title.en.length > 5);
+    assert.ok(CELL_DIVISION_PHASES[ph].title.es.length > 5);
+    assert.ok(CELL_DIVISION_PHASES[ph].caption.en.length > 20);
+    assert.ok(CELL_DIVISION_PHASES[ph].caption.es.length > 20);
+  }
+
+  // Metaphase aligns chromosomes and activates mitotic spindle
+  assert.ok(metaphase.metaphaseAlignment > 0.8);
+  assert.ok(metaphase.spindleOpacity > 0.7);
+  assert.equal(metaphase.chromatidSeparationX, 0);
+
+  // Anaphase pulls sister chromatids apart and stretches the cell
+  assert.ok(anaphase.chromatidSeparationX > 4);
+  assert.ok(anaphase.parentStretchX > 1.15);
+
+  // Cytokinesis activates the contractile cleavage ring and begins separating two daughter cells
+  assert.ok(cytokinesis.contractileRingOpacity > 0.4);
+  assert.ok(cytokinesis.contractileRingRadius < 8);
+  assert.ok(cytokinesis.cellSeparationX > 3);
+
+  // Complete yields two fully separated daughter cells with reformed nuclei and completion card
+  assert.ok(complete.cellSeparationX >= 14);
+  assert.equal(complete.daughterNucleusScale, 1);
+  assert.equal(complete.parentMembraneOpacity, 0);
+  assert.equal(complete.showCompletionCard, true);
+  assert.equal(prophase.showCompletionCard, false);
+
+  // Live showcase orbit advances camera smoothly after completion
+  const completeLater = computeCellDivisionFrame(1.0, 6.0);
+  assert.notEqual(complete.cameraPos.x, completeLater.cameraPos.x);
+});
+
+test('Living Cell Lobby spreads all 11 organelles widely inside the expanded dome with open cytosolic channels', () => {
+  assert.ok(LOBBY_CELL_RADIUS >= 70, `Expected expanded lobby radius >= 70, got ${LOBBY_CELL_RADIUS}`);
+
+  for (const org of ORGANELLES) {
+    const radialDist = Math.hypot(org.position.x, org.position.y - 7.5, org.position.z);
+    assert.ok(
+      radialDist + org.radius < LOBBY_CELL_RADIUS - 6,
+      `Organelle ${org.id} is too close to the outer plasma membrane wall (${radialDist + org.radius} vs ${LOBBY_CELL_RADIUS})`
+    );
+  }
+
+  for (let i = 0; i < ORGANELLES.length; i++) {
+    for (let j = i + 1; j < ORGANELLES.length; j++) {
+      const a = ORGANELLES[i];
+      const b = ORGANELLES[j];
+      const centerDist = Math.hypot(
+        a.position.x - b.position.x,
+        a.position.y - b.position.y,
+        a.position.z - b.position.z
+      );
+      const surfaceGap = centerDist - (a.radius + b.radius);
+      assert.ok(
+        surfaceGap >= 10.0,
+        `Organelles ${a.id} and ${b.id} are too close: surface gap ${surfaceGap.toFixed(2)}m < 10.0m`
+      );
+    }
+  }
+});
+
+test('all 13 playable missions feature spacious inter-stage distances, diverse winding 3D paths, and smooth polyline navigation', () => {
+  const archetypes = new Set<string>();
+
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    archetypes.add(bp.pathProfile.archetype);
+    const entities = bp.createEntities();
+    const stagePositions = bp.stages.map((st) => {
+      const target = entities.find((e) => e.id === st.targetEntityId);
+      assert.ok(target, `${bp.id} missing stage target ${st.targetEntityId}`);
+      return target.position;
+    });
+
+    // Sequential stages must be generously spaced (~15–26m apart) instead of tightly packed
+    let totalStepDist = 0;
+    for (let i = 1; i < stagePositions.length; i++) {
+      const prev = stagePositions[i - 1];
+      const cur = stagePositions[i];
+      const d = Math.hypot(cur.x - prev.x, cur.y - prev.y, cur.z - prev.z);
+      assert.ok(
+        d >= 14.5,
+        `${bp.id} stages ${i} -> ${i + 1} are too cramped (${d.toFixed(2)}m < 14.5m)`
+      );
+      totalStepDist += d;
+    }
+    const avgStep = totalStepDist / Math.max(1, stagePositions.length - 1);
+    assert.ok(avgStep >= 16.5, `${bp.id} average inter-stage distance ${avgStep.toFixed(2)}m < 16.5m`);
+
+    // Every mission path must curve meaningfully across X (non-collinear) and vary in 3D elevation Y
+    const xs = stagePositions.map((p) => p.x);
+    const ys = stagePositions.map((p) => p.y);
+    const xSpan = Math.max(...xs) - Math.min(...xs);
+    const ySpan = Math.max(...ys) - Math.min(...ys);
+    assert.ok(xSpan >= 20, `${bp.id} path lacks lateral diversity (X span ${xSpan.toFixed(1)}m < 20m)`);
+    assert.ok(ySpan >= 1.5, `${bp.id} path lacks 3D elevation diversity (Y span ${ySpan.toFixed(1)}m < 1.5m)`);
+
+    // Every radial access bridge endpoint must connect cleanly to navigable zones
+    for (const [startPt, endPt] of bp.pathProfile.bridgePaths) {
+      assert.equal(isInsideZones(startPt.x, startPt.z, bp.zones), true, `${bp.id} bridge start out of bounds`);
+      assert.equal(isInsideZones(endPt.x, endPt.z, bp.zones), true, `${bp.id} bridge end out of bounds`);
+    }
+
+    // Attempting to swim way outside a curved polyline corridor must clamp back inside navigable bounds
+    const start = bp.pathProfile.spawnPosition;
+    const clamped = resolveLabyrinthCollision(
+      start,
+      { x: start.x + 120, y: start.y, z: start.z },
+      bp.zones,
+      1.25,
+      12.5,
+      bp.biome
+    );
+    assert.equal(
+      isInsideZones(clamped.x, clamped.z, bp.zones),
+      true,
+      `${bp.id} clamped collision position should stay inside navigable zones`
+    );
+  }
+
+  // Confirm broad architectural diversity across the 13 missions (all 6 winding archetypes represented)
+  assert.ok(
+    archetypes.size >= 6,
+    `Expected >= 6 distinct winding path archetypes across 13 missions, got ${archetypes.size}`
+  );
+});
+
+
 
 
 

@@ -7,6 +7,7 @@ import type {
   SensorNavigationMode,
 } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
+import { TERMINOLOGY_MODES, TERMINOLOGY_MODE_ORDER } from '../i18n/terminology';
 
 interface SettingsModalProps {
   open: boolean;
@@ -90,6 +91,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{t(UI_STRINGS.languageStyleLabel, lang)}</span>
+                <div className="flex gap-1.5">
+                  {TERMINOLOGY_MODE_ORDER.map((modeId) => {
+                    const meta = TERMINOLOGY_MODES[modeId];
+                    const active = settings.terminologyMode === modeId;
+                    return (
+                      <button
+                        key={modeId}
+                        type="button"
+                        onClick={() => onUpdate({ terminologyMode: modeId })}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${
+                          active
+                            ? 'text-[#04171d]'
+                            : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20'
+                        }`}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: meta.accentColor,
+                                borderColor: meta.accentColor,
+                              }
+                            : undefined
+                        }
+                      >
+                        {meta.shortLabel[lang]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="text-xs text-[#95bec9]">
+                {TERMINOLOGY_MODES[settings.terminologyMode].description[lang]}
+              </p>
             </div>
 
             <label className="flex items-center justify-between gap-4">
