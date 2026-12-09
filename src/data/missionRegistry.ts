@@ -119,15 +119,15 @@ function createSpaciousBlueprint(input: RawMissionBlueprintInput): PlayableMissi
 export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   'from-gene-to-signal': createSpaciousBlueprint({
     id: 'from-gene-to-signal',
-    title: { en: 'From Gene to Signal', es: 'Del Gen a la Señal' },
-    shortTitle: { en: 'Gene to Signal', es: 'Gen a la Señal' },
+    title: { en: 'From Gene to Signal', es: 'Del gen a la señal' },
+    shortTitle: { en: 'Gene to Signal', es: 'Gen a señal' },
     subtitle: {
       en: 'Nucleus → Rough ER → Golgi → Plasma Membrane → Transcriptional Feedback',
-      es: 'Núcleo → RE Rugoso → Golgi → Membrana Plasmática → Retroalimentación',
+      es: 'Núcleo → RE rugoso → Golgi → Membrana plasmática → Retroalimentación',
     },
     completionSummary: {
       en: 'You awakened a silenced chromatin locus, guided mRNA export and co-translational Rough ER folding, matured the receptor in the Golgi, fused it into the plasma membrane, and relayed an extracellular ligand back into a new transcriptional response.',
-      es: 'Despertaste un locus cromatínico silenciado, guiaste el ARNm y el plegamiento en el RE rugoso, maduraste el receptor en el Golgi, lo insertaste en la membrana y transmitiste la señal externa hacia una nueva respuesta transcripcional.',
+      es: 'Activaste un gen silenciado en la cromatina, guiaste la salida del ARNm y su plegamiento en el RE rugoso, maduraste el receptor en el Golgi, lo insertaste en la membrana plasmática y transmitiste la señal exterior hasta activar una nueva respuesta genética.',
     },
     organelleIds: ['nucleus', 'rough_er', 'ribosomes', 'golgi', 'plasma_membrane'],
     biome: 'gene_to_signal',
@@ -138,15 +138,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'the-silent-gene': createSpaciousBlueprint({
     id: 'the-silent-gene',
-    title: { en: 'The Silent Gene', es: 'El Gen Silencioso' },
-    shortTitle: { en: 'Silent Gene', es: 'Gen Silencioso' },
+    title: { en: 'The Silent Gene', es: 'El gen silencioso' },
+    shortTitle: { en: 'Silent Gene', es: 'Gen silencioso' },
     subtitle: {
       en: 'Nucleus · H3K9me3 Demethylation → HAT → Enhancer-Mediator Loop → TFIIH → Elongation',
       es: 'Núcleo · Desmetilación H3K9me3 → HAT → Bucle Mediador → TFIIH → Elongación',
     },
     completionSummary: {
       en: 'You erased repressive H3K9me3 heterochromatin marks, acetylated histone tails into open euchromatin, looped the distal enhancer via Mediator, docked TFIID/Pol II, phosphorylated CTD Ser5 with TFIIH, and launched active metabolic transcription.',
-      es: 'Borraste marcas represivas H3K9me3, acetilaste histonas hacia eucromatina abierta, plegaste el potenciador vía Mediador, acoplaste TFIID/Pol II, fosforilaste CTD con TFIIH e iniciaste transcripción metabólica.',
+      es: 'Borraste las marcas represivas H3K9me3, acetilaste las histonas para abrir la cromatina, acercaste el potenciador mediante el complejo Mediador, acoplaste TFIID y Pol II, fosforilaste la cola CTD con TFIIH e iniciaste una transcripción metabólica activa.',
     },
     organelleIds: ['nucleus'],
     biome: 'nucleus_chromatin',
@@ -157,15 +157,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'the-unfinished-message': createSpaciousBlueprint({
     id: 'the-unfinished-message',
-    title: { en: 'The Unfinished Message', es: 'El Mensaje Inacabado' },
-    shortTitle: { en: 'Unfinished RNA', es: 'ARNm Inacabado' },
+    title: { en: 'The Unfinished Message', es: 'El mensaje incompleto' },
+    shortTitle: { en: 'Unfinished RNA', es: 'ARN incompleto' },
     subtitle: {
       en: 'Nucleus · 5′ Cap → U1/U2 snRNPs → Alternative Splicing → 3′ Poly-A → NXF1 → NPC Export',
-      es: 'Núcleo · Caperuza 5′ → snRNP U1/U2 → Empalme Alternativo → Poli-A → NXF1 → Exportación NPC',
+      es: 'Núcleo · Caperuza 5′ → snRNP U1/U2 → Empalme alternativo → Poli-A → NXF1 → Salida por poro nuclear',
     },
     completionSummary: {
       en: 'You shielded nascent pre-mRNA with a 5′ m7G cap, assembled U1/U2 snRNPs, excised introns into the functional exon isoform, stabilized the 3′ poly-A tail, loaded NXF1/NXT1 export receptors, and delivered mature mRNA through the Nuclear Pore.',
-      es: 'Protegiste el pre-ARNm con caperuza 5′ m7G, ensamblaste snRNP U1/U2, cortaste intrones hacia la isoforma funcional, añadiste cola poli-A, cargaste receptores NXF1/NXT1 y exportaste el ARNm por el Poro Nuclear.',
+      es: 'Protegiste el pre-ARNm con su caperuza 5′ m7G, ensamblaste los complejos snRNP U1/U2, recortaste los intrones para obtener la isoforma funcional, estabilizaste la cola poli-A, cargaste los receptores NXF1/NXT1 y exportaste el ARNm maduro a través del poro nuclear.',
     },
     organelleIds: ['nucleus'],
     biome: 'nucleus_chromatin',
@@ -176,15 +176,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'build-the-machine': createSpaciousBlueprint({
     id: 'build-the-machine',
-    title: { en: 'Build the Machine', es: 'Construye la Máquina' },
+    title: { en: 'Build the Machine', es: 'Construye la máquina' },
     shortTitle: { en: 'Build Machine', es: 'Traducción 80S' },
     subtitle: {
       en: 'Cytosolic Ribosomes · tRNA Charging → 43S AUG Scan → 80S Assembly → Peptide Bond → eEF2 → Hsp70',
-      es: 'Ribosomas · Carga ARNt → Escaneo 43S → Ensamblaje 80S → Enlace Peptídico → eEF2 → Hsp70',
+      es: 'Ribosomas · Carga de ARNt → Rastreo 43S → Ensamblaje 80S → Enlace peptídico → eEF2 → Hsp70',
     },
     completionSummary: {
       en: 'You charged cognate aminoacyl-tRNAs, locked the 43S complex onto the AUG start codon, joined the 60S subunit into an 80S ribosome, fired the 28S rRNA peptidyl transferase, ratcheted codons via eEF2, and folded the newly synthesized enzyme with Hsp70.',
-      es: 'Cargaste aminoacil-ARNt, fijaste el complejo 43S en AUG, ensamblaste el ribosoma 80S, activaste la peptidil transferasa, translocaste codones con eEF2 y plegaste la nueva enzima con Hsp70.',
+      es: 'Cargaste los aminoacil-ARNt, fijaste el complejo 43S en el codón de inicio AUG, ensamblaste el ribosoma 80S, activaste la peptidil transferasa, desplazaste los codones con eEF2 y plegaste la nueva enzima con ayuda de Hsp70.',
     },
     organelleIds: ['ribosomes'],
     biome: 'ribosome_cytosol',
@@ -195,15 +195,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'the-protein-that-got-lost': createSpaciousBlueprint({
     id: 'the-protein-that-got-lost',
-    title: { en: 'The Protein That Got Lost', es: 'La Proteína Perdida' },
-    shortTitle: { en: 'Lost Protein', es: 'Proteína Perdida' },
+    title: { en: 'The Protein That Got Lost', es: 'La proteína extraviada' },
+    shortTitle: { en: 'Lost Protein', es: 'Proteína extraviada' },
     subtitle: {
       en: 'Targeting Zip Codes · Mutant Tag Clearance → NLS/Importin → NPC → MTS/TOM-TIM → mtHsp70 → KDEL',
-      es: 'Direccionamiento · Limpieza Mutación → NLS/Importina → NPC → MTS/TOM-TIM → mtHsp70 → KDEL',
+      es: 'Etiquetas de destino · Retirar mutación → NLS/Importina → Poro nuclear → MTS/TOM-TIM → mtHsp70 → KDEL',
     },
     completionSummary: {
       en: 'You excised a corrupted misrouting patch, restored nuclear import via NLS and Importin-α/β/Ran-GTP, targeted a mitochondrial enzyme via its amphipathic MTS and mtHsp70, and retrieved an escaped KDEL chaperone back to the Rough ER.',
-      es: 'Eliminaste el parche mutado, restauraste la importación nuclear por NLS/Importina, dirigiste una enzima mitocondrial con MTS/mtHsp70 y devolviste la chaperona KDEL al RE rugoso.',
+      es: 'Retiraste la señal defectuosa, restauraste la importación al núcleo mediante NLS e Importina, dirigiste una enzima mitocondrial con su secuencia MTS y mtHsp70, y devolviste al RE rugoso la chaperona KDEL que se había escapado.',
     },
     organelleIds: ['rough_er'],
     biome: 'er_labyrinth',
@@ -214,15 +214,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'folding-under-pressure': createSpaciousBlueprint({
     id: 'folding-under-pressure',
-    title: { en: 'Folding Under Pressure', es: 'Plegamiento Bajo Presión' },
+    title: { en: 'Folding Under Pressure', es: 'Plegamiento bajo presión' },
     shortTitle: { en: 'ER UPR Stress', es: 'Estrés UPR' },
     subtitle: {
       en: 'Rough ER · IRE1 Stress Sensor → XBP1s Splicing → PERK-eIF2α Brake → BiP/Calnexin → PDI → ERAD',
-      es: 'RE Rugoso · Sensor IRE1 → Empalme XBP1s → Freno PERK-eIF2α → BiP/Calnexina → PDI → ERAD',
+      es: 'RE rugoso · Sensor IRE1 → Empalme XBP1s → Freno PERK-eIF2α → BiP/Calnexina → PDI → ERAD',
     },
     completionSummary: {
       en: 'You balanced the Unfolded Protein Response during heat shock—activating IRE1/XBP1s chaperone induction, braking protein influx with PERK-eIF2α, dissolving aggregates with BiP/Calnexin, locking native disulfides via PDI, and clearing irreparable remnants via ERAD.',
-      es: 'Equilibraste la respuesta UPR durante el choque térmico activando IRE1/XBP1s, frenando la carga con PERK-eIF2α, disolviendo agregados con BiP/Calnexina, corrigiendo puentes disulfuro con PDI y limpiando restos vía ERAD.',
+      es: 'Equilibraste la respuesta UPR durante el golpe de calor activando IRE1/XBP1s para producir más chaperonas, frenando la llegada de cadenas con PERK-eIF2α, disolviendo agregados con BiP/Calnexina, corrigiendo puentes disulfuro con PDI y retirando los restos irreparables por la vía ERAD.',
     },
     organelleIds: ['rough_er'],
     biome: 'er_labyrinth',
@@ -233,15 +233,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'package-outside-world': createSpaciousBlueprint({
     id: 'package-outside-world',
-    title: { en: 'A Package for the Outside World', es: 'Un Paquete para el Exterior' },
+    title: { en: 'A Package for the Outside World', es: 'Un envío al exterior' },
     shortTitle: { en: 'Secretory Pack', es: 'Secreción Golgi' },
     subtitle: {
       en: 'Golgi & Cytoskeleton · COPII Budding → COPI Retrieval → Golgi Glycans → Kinesin → SNAREs → Exocytosis',
-      es: 'Golgi y Citoesqueleto · COPII → Retorno COPI → Glicanos Golgi → Quinesina → SNAREs → Exocitosis',
+      es: 'Golgi y citoesqueleto · COPII → Retorno COPI → Glicanos del Golgi → Quinesina → SNARE → Exocitosis',
     },
     completionSummary: {
       en: 'You orchestrated the full vesicular secretory highway—budding ER cargo in COPII coats, recycling escaped enzymes via COPI, maturing glycans in the Golgi, walking granules along microtubules via Kinesin, zippering v/t-SNAREs, and triggering regulated exocytosis.',
-      es: 'Orquestaste la vía secretora vesicular completa: gemación COPII, retorno COPI, maduración en el Golgi, transporte con Quinesina, cierre v/t-SNARE y exocitosis regulada.',
+      es: 'Coordinaste toda la ruta de secreción vesicular: empaquetaste la carga del RE en vesículas COPII, devolviste las enzimas extraviadas con COPI, maduraste los glicanos en el Golgi, transportaste los gránulos con Quinesina, acoplaste los complejos v/t-SNARE y completaste la exocitosis regulada.',
     },
     organelleIds: ['golgi', 'cytoskeleton'],
     biome: 'golgi_secretory',
@@ -252,15 +252,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'the-message-from-outside': createSpaciousBlueprint({
     id: 'the-message-from-outside',
-    title: { en: 'The Message from Outside', es: 'El Mensaje del Exterior' },
+    title: { en: 'The Message from Outside', es: 'El mensaje del exterior' },
     shortTitle: { en: 'GPCR & RTK', es: 'GPCR y RTK' },
     subtitle: {
       en: 'Plasma Membrane · GPCR/Gαs → Adenylyl Cyclase cAMP → PKA + RTK/Grb2 → MAPK/CREB → Nucleus',
-      es: 'Membrana Plasmática · GPCR/Gαs → Adenilil Ciclasa AMPc → PKA + RTK/Grb2 → MAPK/CREB → Núcleo',
+      es: 'Membrana plasmática · GPCR/Gαs → Adenilil ciclasa y AMPc → PKA + RTK/Grb2 → MAPK/CREB → Núcleo',
     },
     completionSummary: {
       en: 'You untangled dual-receptor crosstalk—switching on GPCR-Gαs, cAMP amplification, and PKA alongside RTK dimerization and Grb2/SOS recruitment, harmonizing MAPK/ERK signaling, and importing PKA and phospho-ERK into the nucleus to activate nuclear CREB.',
-      es: 'Desenredaste la señalización cruzada activando GPCR-Gαs, AMPc y PKA junto con la dimerización RTK y Grb2/SOS, armonizando MAPK/ERK e importando PKA y fosfo-ERK al núcleo para activar CREB nuclear.',
+      es: 'Coordinaste ambas vías de señalización: activaste GPCR-Gαs, el pulso de AMPc y PKA junto con la dimerización de RTK y Grb2/SOS, integraste la cascada MAPK/ERK y llevaste PKA y fosfo-ERK hasta el núcleo para activar CREB.',
     },
     organelleIds: ['plasma_membrane'],
     biome: 'membrane_signaling',
@@ -271,15 +271,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'the-disappearing-receptor': createSpaciousBlueprint({
     id: 'the-disappearing-receptor',
-    title: { en: 'The Disappearing Receptor', es: 'El Receptor que Desaparece' },
+    title: { en: 'The Disappearing Receptor', es: 'El receptor desaparecido' },
     shortTitle: { en: 'Endocytosis', es: 'Endocitosis' },
     subtitle: {
       en: 'Endosomes · β-Arrestin → AP2/Clathrin Pit → Dynamin Scission → Rab5 Endosome → Reset → Rab11 Recycle',
-      es: 'Endosomas · β-Arrestina → Clatrina AP2 → Dinamina → Endosoma Rab5 → Reinicio → Reciclaje Rab11',
+      es: 'Endosomas · β-Arrestina → Fosa de clatrina AP2 → Dinamina → Endosoma Rab5 → Reinicio → Reciclaje Rab11',
     },
     completionSummary: {
       en: 'You halted receptor burnout with β-Arrestin, assembled a clathrin-coated pit, severed it cleanly with Dynamin GTPase, delivered it to the Rab5 Early Endosome, resensitized the receptor via endosomal phosphatases, and recycled it via Rab11.',
-      es: 'Frenaste la saturación con β-Arrestina, ensamblaste la fosa de clatrina, la cortaste con Dinamina, la llevaste al Endosoma Temprano Rab5, resensibilizaste el receptor y lo reciclaste vía Rab11.',
+      es: 'Frenaste la saturación del receptor con β-Arrestina, formaste la fosa recubierta de clatrina, la separaste con Dinamina, la llevaste al endosoma temprano Rab5, reiniciaste el receptor y lo devolviste a la superficie mediante Rab11.',
     },
     organelleIds: ['endosomes'],
     biome: 'endosome_trafficking',
@@ -290,15 +290,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'take-out-the-garbage': createSpaciousBlueprint({
     id: 'take-out-the-garbage',
-    title: { en: 'Take Out the Garbage', es: 'Sacar la Basura' },
+    title: { en: 'Take Out the Garbage', es: 'Sacar la basura' },
     shortTitle: { en: 'Garbage Cleanup', es: 'Proteostasis' },
     subtitle: {
       en: 'Proteostasis Vault · ERAD → K48 Ubiquitin → 26S Proteasome → PINK1/Parkin Mitophagy → Autolysosome',
-      es: 'Bóveda de Proteostasis · ERAD → Ubiquitina K48 → Proteasoma 26S → Mitofagia → Autolisosoma',
+      es: 'Zona de reciclaje · ERAD → Ubiquitina K48 → Proteasoma 26S → Mitofagia → Autolisosoma',
     },
     completionSummary: {
       en: 'You triaged misfolded ER polypeptides for ERAD, tagged them with K48 poly-ubiquitin for 26S proteasomal shredding, flagged a ROS-leaking mitochondrion with PINK1/Parkin, sealed an LC3-II autophagosome, acidified the lysosome via V-ATPase, and recycled the organelle in an autolysosome.',
-      es: 'Clasificaste proteínas mal plegadas para ERAD, las etiquetaste con poli-ubiquitina K48 para el proteasoma 26S, marcaste una mitocondria dañada con PINK1/Parkin, sellaste un autofagosoma LC3-II, acidificaste el lisosoma con V-ATPasa y reciclaste el orgánulo.',
+      es: 'Separaste las proteínas mal plegadas para ERAD, las marcaste con poli-ubiquitina K48 para el proteasoma 26S, señalizaste la mitocondria dañada con PINK1/Parkin, sellaste el autofagosoma LC3-II, acidificaste el lisosoma con V-ATPasa y reciclaste el orgánulo completo.',
     },
     organelleIds: ['lysosomes', 'proteasomes'],
     biome: 'proteostasis_vault',
@@ -309,15 +309,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'energy-crisis': createSpaciousBlueprint({
     id: 'energy-crisis',
-    title: { en: 'Energy Crisis', es: 'Crisis Energética' },
-    shortTitle: { en: 'Energy Crisis', es: 'Crisis Energética' },
+    title: { en: 'Energy Crisis', es: 'Crisis energética' },
+    shortTitle: { en: 'Energy Crisis', es: 'Crisis energética' },
     subtitle: {
       en: 'Mitochondrial Cristae · Pyruvate → TCA → ETC Complexes I–IV → F₀F₁ ATP Synthase → ANT',
-      es: 'Crestas Mitocondriales · Piruvato → Krebs → Complejos I–IV → ATP Sintasa F₀F₁ → ANT',
+      es: 'Crestas mitocondriales · Piruvato → Ciclo de Krebs → Complejos I–IV → ATP sintasa F₀F₁ → ANT',
     },
     completionSummary: {
       en: 'You imported pyruvate across the inner membrane, spun the TCA cycle to charge NADH, propelled electrons through Complexes I, III, and IV onto O₂ to rebuild the proton-motive force, turned the F₀F₁ rotary turbine, and exported fresh ATP through ANT to rescue the cell.',
-      es: 'Importaste piruvato a la matriz, activaste el ciclo de Krebs para cargar NADH, impulsaste electrones por los Complejos I, III y IV hacia el O₂ para restaurar la fuerza protón-motriz, giraste la turbina F₀F₁ y exportaste ATP fresco mediante ANT.',
+      es: 'Introdujiste piruvato en la matriz, reactivaste el ciclo de Krebs para cargar NADH, impulsaste electrones por los complejos I, III y IV hasta el O₂ para recuperar la fuerza protón-motriz, hiciste girar la turbina F₀F₁ y exportaste ATP fresco mediante ANT para rescatar la célula.',
     },
     organelleIds: ['mitochondria'],
     biome: 'mitochondria_cristae',
@@ -328,15 +328,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'the-broken-membrane': createSpaciousBlueprint({
     id: 'the-broken-membrane',
-    title: { en: 'The Broken Membrane', es: 'La Membrana Rota' },
-    shortTitle: { en: 'Membrane Repair', es: 'Reparar Membrana' },
+    title: { en: 'The Broken Membrane', es: 'La membrana desgarrada' },
+    shortTitle: { en: 'Membrane Repair', es: 'Reparar membrana' },
     subtitle: {
       en: 'Smooth ER & Plasma Membrane · Ca²⁺/Annexin → Phospholipids → Patch Fusion → ESCRT-III → Cortical Actin',
-      es: 'RE Liso y Membrana · Ca²⁺/Anexina → Fosfolípidos → Parche Lipídico → ESCRT-III → Actina Cortical',
+      es: 'RE liso y membrana · Ca²⁺/Anexina → Fosfolípidos → Parche lipídico → ESCRT-III → Actina cortical',
     },
     completionSummary: {
       en: 'You detected the emergency Ca²⁺ influx with Annexins, replenished replacement phospholipids in the Smooth ER, rushed and fused lysosomal/endosomal lipid patches via Synaptotagmin VII, shed the damaged pore rim with ESCRT-III spirals, and re-anchored cortical actin.',
-      es: 'Detectaste la entrada urgente de Ca²⁺ con Anexinas, repusiste fosfolípidos en el RE liso, fusionaste parches vesiculares lisosomales/endosomales con Sinaptotagmina VII, recortaste el borde dañado con ESCRT-III y reanclaste la actina cortical.',
+      es: 'Detectaste la entrada de emergencia de Ca²⁺ con anexinas, repusiste fosfolípidos en el RE liso, fusionaste vesículas de reparación con sinaptotagmina VII, recortaste el borde dañado con espirales ESCRT-III y volviste a anclar la actina cortical.',
     },
     organelleIds: ['plasma_membrane', 'smooth_er'],
     biome: 'membrane_signaling',
@@ -347,15 +347,15 @@ export const PLAYABLE_MISSIONS: Record<string, PlayableMissionBlueprint> = {
   }),
   'should-we-divide': createSpaciousBlueprint({
     id: 'should-we-divide',
-    title: { en: 'Should We Divide?', es: '¿Debemos Dividirnos?' },
+    title: { en: 'Should We Divide?', es: '¿Es momento de dividirse?' },
     shortTitle: { en: 'p53 Checkpoint', es: 'Control p53' },
     subtitle: {
       en: 'Nucleus · ATM DNA-Break Sensor → Chk2/p53 → p21 G1/S Arrest → NHEJ Ligase IV Repair → MDM2 → Spindle',
-      es: 'Núcleo · Sensor ATM → Chk2/p53 → Arresto p21 → Reparación NHEJ → MDM2 → Huso Mitótico',
+      es: 'Núcleo · Sensor ATM → Chk2/p53 → Freno p21 → Reparación NHEJ → MDM2 → Huso mitótico',
     },
     completionSummary: {
       en: 'You detected double-strand chromosome breaks via MRN/ATM, stabilized p53 through Chk2, induced p21 to halt G1/S progression, ligated the broken DNA strands via NHEJ (Ku70/80–Ligase IV), turned over excess p53 via MDM2, and cleared the mitotic spindle checkpoint.',
-      es: 'Detectaste roturas de doble cadena vía MRN/ATM, estabilizaste p53 con Chk2, indujiste arresto G1/S con p21, reparaste el ADN por NHEJ (Ku70/80–Ligasa IV), degradaste el exceso de p53 vía MDM2 y aprobaste el huso mitótico.',
+      es: 'Detectaste las roturas de doble cadena con MRN/ATM, estabilizaste p53 mediante Chk2, frenaste el paso G1/S con p21, reparaste el ADN por la vía NHEJ (Ku70/80–Ligasa IV), retiraste el exceso de p53 con MDM2 y aprobaste el punto de control del huso mitótico.',
     },
     organelleIds: ['nucleus'],
     biome: 'nucleus_chromatin',

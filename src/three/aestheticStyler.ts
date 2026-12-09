@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { VisualAestheticMode } from '../types/game';
 import {
   computeInkStyleForMesh,
+  computeMulticoloredInkRgb,
   transformRgbToCosmic,
   type InkLineWeightTier,
 } from './aestheticConfig';
@@ -463,16 +464,40 @@ export class SceneAestheticStyler {
   /**
    * Applies the active visual aesthetic reversibly across any 3D subtree.
    * Restores exact scientific originals when aesthetic === 'scientific'.
+   * In 'ink_paper' mode, any structure subtree whose __structureId is in awakenedStructureIds
+   * (or __awakenedTrack === true) blooms into vibrant hand-painted multicolor while keeping
+   * its crisp varying-thickness black ink outlines!
    */
-  public applyToSubtree(root: THREE.Object3D, aesthetic: VisualAestheticMode): void {
-    const pendingInkAttachments: Array<{ mesh: THREE.Mesh; decision: ReturnType<typeof computeInkStyleForMesh> }> = [];
+  public applyToSubtree(
+    root: THREE.Object3D,
+    aesthetic: VisualAestheticMode,
+    awakenedStructureIds?: ReadonlySet<string>
+  ): void {
+    const pendingInkAttachments: Array<{
+      mesh: THREE.Mesh;
+      decision: ReturnType<typeof computeInkStyleForMesh>;
+    }> = [];
 
-    root.traverse((obj) => {
+    const visit = (obj: THREE.Object3D, inheritedAwakened: boolean): void => {
       if (obj.userData.__aestheticSkip) return;
+
+      const ownStructureId = obj.userData.__structureId as string | undefined;
+      const isAwakened =
+        ownStructureId !== undefined
+          ? Boolean(awakenedStructureIds && awakenedStructureIds.has(ownStructureId))
+          : obj.userData.__awakenedTrack === true
+            ? true
+            : inheritedAwakened;
 
       // Toggle existing ink linework overlays
       if (obj.userData.__aestheticOverlay) {
         obj.visible = aesthetic === 'ink_paper';
+        // When an india_ink_black mesh awakens into bright multicolor, flip its interior creases from white to black ink!
+        if (aesthetic === 'ink_paper' && obj instanceof THREE.LineSegments && obj.userData.__isInkCrease) {
+          obj.material = isAwakened
+            ? this.inkEdgeBlackMat
+            : obj.userData.__inkCreaseOrigMat ?? this.inkEdgeBlackMat;
+        }
         return;
       }
 
@@ -484,74 +509,101 @@ export class SceneAestheticStyler {
         if (aesthetic === 'scientific') {
           obj.material = obj.userData.__origMaterial;
         } else if (aesthetic === 'ink_paper') {
-          obj.material = this.inkLineDarkMat;
+          obj.material = isAwakened ? obj.userData.__origMaterial : this.inkLineDarkMat;
         } else {
-          const idx = typeof obj.userData.__aestheticIdx === 'number'
-            ? obj.userData.__aestheticIdx
-            : (obj.userData.__aestheticIdx = this.meshCounter++);
+          const idx =
+            typeof obj.userData.__aestheticIdx === 'number'
+              ? obj.userData.__aestheticIdx
+              : (obj.userData.__aestheticIdx = this.meshCounter++);
           obj.material = idx % 2 === 0 ? this.cosmicLineCyanMat : this.cosmicLineMagentaMat;
         }
         return;
       }
 
-      if (!(obj instanceof THREE.Mesh)) return;
       if (obj instanceof THREE.InstancedMesh) {
         this.styleInstancedMesh(obj, aesthetic);
         return;
       }
 
-      if (!obj.userData.__origMaterial) {
-        obj.userData.__origMaterial = obj.material;
-      }
-      if (typeof obj.userData.__aestheticIdx !== 'number') {
-        obj.userData.__aestheticIdx = this.meshCounter++;
-      }
+      if (obj instanceof THREE.Mesh) {
+        if (!obj.userData.__origMaterial) {
+          obj.userData.__origMaterial = obj.material;
+        }
+        if (typeof obj.userData.__aestheticIdx !== 'number') {
+          obj.userData.__aestheticIdx = this.meshCounter++;
+        }
 
-      if (aesthetic === 'scientific') {
-        obj.material = obj.userData.__origMaterial;
-        return;
-      }
+        const role = (obj.userData.__aestheticRole as string | undefined) ?? 'auto';
+        const origMat = obj.userData.__origMaterial as THREE.Material;
 
-      const role = (obj.userData.__aestheticRole as string | undefined) ?? 'auto';
-      const origMat = obj.userData.__origMaterial as THREE.Material;
-
-      // Never restyle invisible raycast hit-proxy spheres or zero-opacity helper meshes!
-      if (
-        !Array.isArray(origMat) &&
-        (origMat.visible === false ||
-          (origMat.transparent && (origMat.opacity ?? 1) <= 0.015 && role !== 'floor' && role !== 'dome'))
-      ) {
-        obj.material = origMat;
-        return;
-      }
-
-      if (aesthetic === 'ink_paper') {
-        if (!obj.userData.__inkMaterial) {
-          const { mat, decision, attachOutline } = this.createInkMaterialForMesh(
-            obj,
-            origMat,
-            role,
-            obj.userData.__aestheticIdx as number
-          );
-          obj.userData.__inkMaterial = mat;
-          if (attachOutline && decision) {
-            pendingInkAttachments.push({ mesh: obj, decision });
+        if (aesthetic === 'scientific') {
+          obj.material = origMat;
+        } else if (
+          !Array.isArray(origMat) &&
+          (origMat.visible === false ||
+            (origMat.transparent &&
+              (origMat.opacity ?? 1) <= 0.015 &&
+              role !== 'floor' &&
+              role !== 'dome'))
+        ) {
+          // Never restyle invisible raycast hit-proxy spheres or zero-opacity helper meshes!
+          obj.material = origMat;
+        } else if (aesthetic === 'ink_paper') {
+          // Always ensure base ink material & calligraphic outlines exist first
+          if (!obj.userData.__inkMaterial) {
+            const { mat, decision, attachOutline } = this.createInkMaterialForMesh(
+              obj,
+              origMat,
+              role,
+              obj.userData.__aestheticIdx as number
+            );
+            obj.userData.__inkMaterial = mat;
+            if (attachOutline && decision) {
+              pendingInkAttachments.push({ mesh: obj, decision });
+            }
           }
+
+          if (isAwakened && role !== 'floor' && role !== 'dome' && role !== 'shadow') {
+            if (!obj.userData.__inkColorMaterial) {
+              obj.userData.__inkColorMaterial = this.createMulticoloredInkMaterialForMesh(
+                origMat,
+                role,
+                obj.userData.__aestheticIdx as number
+              );
+            }
+            obj.material = obj.userData.__inkColorMaterial;
+          } else {
+            obj.material = obj.userData.__inkMaterial;
+          }
+        } else if (aesthetic === 'cosmic_space') {
+          if (!obj.userData.__cosmicMaterial) {
+            obj.userData.__cosmicMaterial = this.createCosmicMaterialForMesh(origMat, role);
+          }
+          obj.material = obj.userData.__cosmicMaterial;
         }
-        obj.material = obj.userData.__inkMaterial;
-      } else if (aesthetic === 'cosmic_space') {
-        if (!obj.userData.__cosmicMaterial) {
-          obj.userData.__cosmicMaterial = this.createCosmicMaterialForMesh(origMat, role);
-        }
-        obj.material = obj.userData.__cosmicMaterial;
       }
-    });
+
+      for (let i = 0; i < obj.children.length; i++) {
+        visit(obj.children[i], isAwakened);
+      }
+    };
+
+    visit(root, false);
 
     // Attach varying-thickness black ink outlines & crisp interior creases outside traversal
     for (const item of pendingInkAttachments) {
       if (item.mesh.userData.__hasInkOverlays) continue;
       item.mesh.userData.__hasInkOverlays = true;
       this.attachInkLinework(item.mesh, item.decision);
+      // If the mesh was already awakened during initial attachment, ensure black creases immediately
+      const isAwakenedNow = item.mesh.material === item.mesh.userData.__inkColorMaterial;
+      if (isAwakenedNow) {
+        for (const child of item.mesh.children) {
+          if (child instanceof THREE.LineSegments && child.userData.__isInkCrease) {
+            child.material = this.inkEdgeBlackMat;
+          }
+        }
+      }
     }
   }
 
@@ -727,6 +779,8 @@ export class SceneAestheticStyler {
           decision.fillRole === 'india_ink_black' ? this.inkEdgeWhiteMat : this.inkEdgeBlackMat;
         const lines = new THREE.LineSegments(edgesGeo, edgeMat);
         lines.userData.__aestheticOverlay = true;
+        lines.userData.__isInkCrease = true;
+        lines.userData.__inkCreaseOrigMat = edgeMat;
         lines.raycast = () => {};
         mesh.add(lines);
         this.createdGeometries.add(edgesGeo);
@@ -734,6 +788,57 @@ export class SceneAestheticStyler {
         edgesGeo.dispose();
       }
     }
+  }
+
+  /**
+   * Builds a rich hand-painted multicolored watercolor/gouache cel material for awakened structures
+   * in Ink-on-Paper mode (paired with the existing varying-thickness black ink outlines).
+   */
+  private createMulticoloredInkMaterialForMesh(
+    origMat: THREE.Material,
+    role: string,
+    meshIdx: number
+  ): THREE.Material {
+    const anyOrig = origMat as THREE.MeshStandardMaterial;
+    const srcColor = anyOrig.color instanceof THREE.Color ? anyOrig.color : new THREE.Color(0x38bdf8);
+    const [mr, mg, mb] = computeMulticoloredInkRgb(srcColor.r, srcColor.g, srcColor.b, meshIdx);
+    const vividCol = new THREE.Color(mr, mg, mb);
+
+    // Awakened guide rings / beacons glow in vibrant color on paper
+    if (role === 'guide' || anyOrig.blending === THREE.AdditiveBlending) {
+      const guideMat = new THREE.MeshBasicMaterial({
+        color: vividCol,
+        transparent: true,
+        opacity: Math.max(0.45, Math.min(0.85, anyOrig.opacity ?? 0.65)),
+        side: anyOrig.side ?? THREE.FrontSide,
+        depthWrite: false,
+      });
+      this.createdMaterials.add(guideMat);
+      return guideMat;
+    }
+
+    // Translucent biological envelopes (e.g. Nuclear envelope, Peroxisome shell) -> tinted watercolor glass
+    if (anyOrig.transparent && (anyOrig.opacity ?? 1) < 0.78) {
+      const glassMat = new THREE.MeshToonMaterial({
+        color: vividCol,
+        gradientMap: this.inkToonGradient,
+        transparent: true,
+        opacity: Math.max(0.24, Math.min(0.44, (anyOrig.opacity ?? 0.35) * 0.95)),
+        side: anyOrig.side ?? THREE.FrontSide,
+        depthWrite: false,
+      });
+      this.createdMaterials.add(glassMat);
+      return glassMat;
+    }
+
+    // Primary 3D biological sub-parts -> vibrant hand-tinted multicolored toon fill over ink outlines
+    const toonColorMat = new THREE.MeshToonMaterial({
+      color: vividCol,
+      gradientMap: this.inkToonGradient,
+      side: anyOrig.side ?? THREE.FrontSide,
+    });
+    this.createdMaterials.add(toonColorMat);
+    return toonColorMat;
   }
 
   private createCosmicMaterialForMesh(origMat: THREE.Material, role: string): THREE.Material {

@@ -88,7 +88,7 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
                           </span>
                         ) : (
                           <span className="text-[#fbbf24]">
-                            {t(UI_STRINGS.playable, lang)} · {totalStages} {t(UI_STRINGS.stage, lang)}s
+                            {t(UI_STRINGS.playable, lang)} · {totalStages} {lang === 'en' ? 'stages' : 'etapas'}
                           </span>
                         )
                       ) : (

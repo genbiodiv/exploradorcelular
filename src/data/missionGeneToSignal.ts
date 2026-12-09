@@ -3,15 +3,15 @@ import type { MissionStageDef, MoleculeEntity } from '../types/game';
 export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   {
     index: 0,
-    title: { en: '1. Unlock Chromatin Accessibility', es: '1. Desbloquear Accesibilidad de Cromatina' },
+    title: { en: '1. Unlock Chromatin Accessibility', es: '1. Desbloquear el acceso a la cromatina' },
     objective: {
       en: 'Locate the condensed receptor gene in the Nucleus and acetylate its histones with Catalyze [3].',
-      es: 'Localiza el gen receptor condensado en el Núcleo y acetila sus histonas con Catalizar [3].',
+      es: 'Localiza el gen receptor condensado en el núcleo y acetila sus histonas con Catalizar [3].',
     },
-    compartment: { en: 'Nucleus · Chromatin Chamber', es: 'Núcleo · Cámara de Cromatina' },
+    compartment: { en: 'Nucleus · Chromatin Chamber', es: 'Núcleo · Cámara de cromatina' },
     hint: {
       en: 'Tightly packed heterochromatin blocks RNA Polymerase. Equip Catalyze [3] to apply histone acetylation.',
-      es: 'La heterocromatina compacta bloquea la ARN Polimerasa. Equipa Catalizar [3] para acetilar las histonas.',
+      es: 'La heterocromatina compacta bloquea la ARN polimerasa. Equipa Catalizar [3] para acetilar las histonas.',
     },
     biologyNote: {
       en: 'Histone acetyltransferases neutralize positive charges on histone tails, relaxing DNA into accessible euchromatin.',
@@ -24,19 +24,19 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 1,
-    title: { en: '2. Recruit Transcription Machinery', es: '2. Reclutar Maquinaria de Transcripción' },
+    title: { en: '2. Recruit Transcription Machinery', es: '2. Reclutar la maquinaria de transcripción' },
     objective: {
       en: 'Recruit RNA Polymerase II and general transcription factors onto the opened promoter using Recruit/Bind [2].',
-      es: 'Recluta la ARN Polimerasa II y factores de transcripción al promotor abierto usando Reclutar/Unir [2].',
+      es: 'Recluta la ARN polimerasa II y los factores de transcripción al promotor abierto usando Reclutar/Unir [2].',
     },
-    compartment: { en: 'Nucleus · Receptor Promoter', es: 'Núcleo · Promotor del Receptor' },
+    compartment: { en: 'Nucleus · Receptor Promoter', es: 'Núcleo · Promotor del receptor' },
     hint: {
       en: 'Now that euchromatin is exposed, equip Recruit/Bind [2] to assemble the transcription initiation complex.',
       es: 'Con la eucromatina expuesta, equipa Reclutar/Unir [2] para ensamblar el complejo de iniciación.',
     },
     biologyNote: {
       en: 'RNA Polymerase II cannot initiate on its own; promoter recognition requires assembled transcription factors.',
-      es: 'La ARN Polimerasa II requiere factores de transcripción ensamblados para iniciar la síntesis.',
+      es: 'La ARN polimerasa II requiere factores de transcripción ensamblados para iniciar la síntesis.',
     },
     targetEntityId: 'g2s_rnapol',
     checkpointPosition: { x: 0, y: 1.85, z: 2.5 },
@@ -44,19 +44,19 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 2,
-    title: { en: '3. Produce & Process Pre-mRNA', es: '3. Producir y Procesar Pre-ARNm' },
+    title: { en: '3. Produce & Process Pre-mRNA', es: '3. Producir y procesar el pre-ARNm' },
     objective: {
       en: 'Splice introns and add a 5′ cap and poly-A tail to the nascent pre-mRNA using Catalyze [3].',
-      es: 'Empalma intrones y añade la caperuza 5′ y cola poli-A al pre-ARNm usando Catalizar [3].',
+      es: 'Empalma intrones y añade la caperuza 5′ y la cola poli-A al pre-ARNm usando Catalizar [3].',
     },
-    compartment: { en: 'Nucleus · Splicing Domain', es: 'Núcleo · Dominio de Empalme' },
+    compartment: { en: 'Nucleus · Splicing Domain', es: 'Núcleo · Dominio de empalme' },
     hint: {
       en: 'Unprocessed pre-mRNA lacks export competence. Use Catalyze [3] to run splicing and capping.',
-      es: 'El pre-ARNm sin procesar no puede salir del núcleo. Usa Catalizar [3] para empalmar y añadir caperuza.',
+      es: 'El pre-ARNm sin procesar no puede salir del núcleo. Usa Catalizar [3] para empalmarlo y añadirle la caperuza.',
     },
     biologyNote: {
       en: '5′ capping, intron splicing, and 3′ polyadenylation protect mRNA from degradation and attach export factors.',
-      es: 'La caperuza 5′, el empalme de intrones y la cola poli-A licencian al ARNm para su exportación.',
+      es: 'La caperuza 5′, el empalme de intrones y la cola poli-A preparan al ARNm para su exportación.',
     },
     targetEntityId: 'g2s_premrna',
     checkpointPosition: { x: 2.5, y: 1.85, z: -4.0 },
@@ -64,15 +64,15 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 3,
-    title: { en: '4. Export mRNA through Nuclear Pore', es: '4. Exportar ARNm por el Poro Nuclear' },
+    title: { en: '4. Export mRNA through Nuclear Pore', es: '4. Exportar el ARNm por el poro nuclear' },
     objective: {
       en: 'Guide the mature, export-licensed mRNA through the octagonal Nuclear Pore Complex with Transport [5].',
-      es: 'Guía el ARNm maduro a través del Complejo de Poro Nuclear octagonal con Transportar [5].',
+      es: 'Guía el ARNm maduro a través del complejo de poro nuclear octagonal con Transportar [5].',
     },
-    compartment: { en: 'Nuclear Envelope · Pore Gate', es: 'Envoltura Nuclear · Compuerta de Poro' },
+    compartment: { en: 'Nuclear Envelope · Pore Gate', es: 'Envoltura nuclear · Compuerta de poro' },
     hint: {
       en: 'The Nuclear Pore checks for the mature mRNA Cap/Poly-A export signal. Use Transport [5] to pass through.',
-      es: 'El Poro Nuclear verifica la señal de exportación Cap/Poli-A del ARNm maduro. Usa Transportar [5].',
+      es: 'El poro nuclear verifica la señal de exportación Cap/poli-A del ARNm maduro. Usa Transportar [5].',
     },
     biologyNote: {
       en: 'Nuclear Pore Complexes selectively gate RNA export so unfinished transcripts never reach cytosolic ribosomes.',
@@ -85,19 +85,19 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 4,
-    title: { en: '5. Initiate Cytosolic Translation', es: '5. Iniciar Traducción Citosólica' },
+    title: { en: '5. Initiate Cytosolic Translation', es: '5. Iniciar la traducción citosólica' },
     objective: {
       en: 'Assemble the 40S and 60S ribosomal subunits onto the exported mRNA using Recruit/Bind [2].',
       es: 'Ensambla las subunidades ribosómicas 40S y 60S sobre el ARNm exportado usando Reclutar/Unir [2].',
     },
-    compartment: { en: 'Cytosol · Translation Hub', es: 'Citosol · Centro de Traducción' },
+    compartment: { en: 'Cytosol · Translation Hub', es: 'Citosol · Centro de traducción' },
     hint: {
       en: 'Translation of secretory/membrane proteins always begins on free cytosolic ribosomes. Use Recruit/Bind [2].',
       es: 'La traducción de proteínas de membrana siempre empieza en ribosomas citosólicos. Usa Reclutar/Unir [2].',
     },
     biologyNote: {
       en: 'Decoding begins in the cytosol until the N-terminal hydrophobic ER signal peptide emerges from the ribosome exit tunnel.',
-      es: 'La decodificación inicia en el citosol hasta que emerge el péptido señal hidrofóbico del RE.',
+      es: 'La decodificación empieza en el citosol hasta que emerge el péptido señal hidrofóbico del RE.',
     },
     targetEntityId: 'g2s_ribosome',
     checkpointPosition: { x: 0, y: 1.85, z: -18.5 },
@@ -105,19 +105,19 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 5,
-    title: { en: '6. Recognize Signal Peptide & Recruit SRP', es: '6. Reconocer Péptido Señal y Reclutar SRP' },
+    title: { en: '6. Recognize Signal Peptide & Recruit SRP', es: '6. Reconocer el péptido señal y reclutar SRP' },
     objective: {
       en: 'Bind the Signal Recognition Particle (SRP) to the emerging hydrophobic ER signal peptide using Recruit/Bind [2].',
-      es: 'Une la Partícula de Reconocimiento de Señal (SRP) al péptido señal hidrofóbico emergente con Reclutar/Unir [2].',
+      es: 'Une la partícula de reconocimiento de señal (SRP) al péptido señal hidrofóbico emergente con Reclutar/Unir [2].',
     },
-    compartment: { en: 'Cytosol · ER Targeting Corridor', es: 'Citosol · Corredor de Direccionamiento al RE' },
+    compartment: { en: 'Cytosol · ER Targeting Corridor', es: 'Citosol · Corredor hacia el RE' },
     hint: {
       en: 'Without SRP binding the ER Signal Peptide, the receptor cannot dock at the Rough ER membrane. Use Recruit/Bind [2].',
       es: 'Sin la unión de SRP al péptido señal del RE, el receptor no podrá acoplarse al RE rugoso. Usa Reclutar/Unir [2].',
     },
     biologyNote: {
       en: 'SRP halts elongation briefly so hydrophobic transmembrane domains do not aggregate in the watery cytosol.',
-      es: 'La SRP pausa brevemente la elongación para evitar que dominios hidrofóbicos se agreguen en el citosol.',
+      es: 'La SRP pausa brevemente la elongación para evitar que dominios hidrofóbicos se agrupen en el citosol.',
     },
     targetEntityId: 'g2s_srp',
     checkpointPosition: { x: -2.0, y: 1.85, z: -26.0 },
@@ -125,12 +125,12 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 6,
-    title: { en: '7. Target Ribosome to Rough ER Translocon', es: '7. Acoplar Ribosoma al Translocón del RE' },
+    title: { en: '7. Target Ribosome to Rough ER Translocon', es: '7. Acoplar el ribosoma al translocón del RE' },
     objective: {
       en: 'Dock the SRP-ribosome complex onto the Rough ER Sec61 translocon channel using Transport [5].',
       es: 'Acopla el complejo SRP-ribosoma al canal translocón Sec61 del RE rugoso usando Transportar [5].',
     },
-    compartment: { en: 'Rough ER Membrane · Sec61 Dock', es: 'Membrana del RE Rugoso · Acoplamiento Sec61' },
+    compartment: { en: 'Rough ER Membrane · Sec61 Dock', es: 'Membrana del RE rugoso · Canal Sec61' },
     hint: {
       en: 'The SRP receptor hands the ribosome to Sec61 for co-translational membrane insertion. Use Transport [5].',
       es: 'El receptor de SRP entrega el ribosoma a Sec61 para inserción cotraduccional. Usa Transportar [5].',
@@ -146,12 +146,12 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 7,
-    title: { en: '8. Complete Synthesis, Insertion & ER Folding', es: '8. Completar Síntesis, Inserción y Plegamiento' },
+    title: { en: '8. Complete Synthesis, Insertion & ER Folding', es: '8. Completar síntesis, inserción y plegamiento' },
     objective: {
       en: 'Fold the transmembrane receptor into its native 3D conformation inside the ER lumen using Fold/Chaperone [4].',
       es: 'Pliega el receptor transmembrana en su conformación 3D nativa dentro del lumen del RE con Plegar/Chaperona [4].',
     },
-    compartment: { en: 'Rough ER Lumen · Folding Chamber', es: 'Lumen del RE Rugoso · Cámara de Plegamiento' },
+    compartment: { en: 'Rough ER Lumen · Folding Chamber', es: 'Lumen del RE rugoso · Cámara de plegamiento' },
     hint: {
       en: 'Equip Fold/Chaperone [4] to engage BiP/Calnexin. If ER Stress is high, clear misfolded proteins nearby with Degrade [6].',
       es: 'Equipa Plegar/Chaperona [4] para activar BiP/Calnexina. Si hay estrés alto, elimina proteínas mal plegadas con Degradar [6].',
@@ -166,12 +166,12 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 8,
-    title: { en: '9. Process Receptor Through the Golgi', es: '9. Procesar Receptor en el Aparato de Golgi' },
+    title: { en: '9. Process Receptor Through the Golgi', es: '9. Procesar el receptor en el aparato de Golgi' },
     objective: {
       en: 'Modify the receptor glycans and sort it across the Golgi cisternae using Catalyze [3].',
       es: 'Modifica los glicanos del receptor y clasifícalo a través de las cisternas del Golgi con Catalizar [3].',
     },
-    compartment: { en: 'Golgi Apparatus · Cis-to-Trans Stacks', es: 'Aparato de Golgi · Pilas Cis a Trans' },
+    compartment: { en: 'Golgi Apparatus · Cis-to-Trans Stacks', es: 'Aparato de Golgi · Pilas cis a trans' },
     hint: {
       en: 'Golgi glycosyltransferases mature extracellular oligosaccharides and stamp the Plasma Membrane sorting tag. Use Catalyze [3].',
       es: 'Las glicosiltransferasas maduran los oligosacáridos y marcan la señal hacia la membrana plasmática. Usa Catalizar [3].',
@@ -187,12 +187,12 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 9,
-    title: { en: '10. Deliver Receptor to Plasma Membrane', es: '10. Entregar Receptor a la Membrana Plasmática' },
+    title: { en: '10. Deliver Receptor to Plasma Membrane', es: '10. Llevar el receptor a la membrana plasmática' },
     objective: {
       en: 'Drive the secretory vesicle along microtubules to fuse with the Plasma Membrane using Transport [5].',
-      es: 'Impulsa la vesícula secretora sobre microtúbulos para fusionarse con la Membrana Plasmática con Transportar [5].',
+      es: 'Impulsa la vesícula secretora sobre microtúbulos para fusionarse con la membrana plasmática usando Transportar [5].',
     },
-    compartment: { en: 'Cytoskeleton Track · Secretory Highway', es: 'Vía Citoesquelética · Autopista Secretora' },
+    compartment: { en: 'Cytoskeleton Track · Secretory Highway', es: 'Vía del citoesqueleto · Autopista secretora' },
     hint: {
       en: 'Vesicle transport requires ATP and a Plasma Membrane sorting tag. Equip Transport [5] to fuse with the cell surface.',
       es: 'El transporte vesicular requiere ATP y señal de membrana plasmática. Equipa Transportar [5] para fusionarla.',
@@ -207,12 +207,12 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 10,
-    title: { en: '11. Bind Extracellular Ligand', es: '11. Unir Ligando Extracelular' },
+    title: { en: '11. Bind Extracellular Ligand', es: '11. Captar el ligando extracelular' },
     objective: {
       en: 'Bind the waiting extracellular growth ligand to your newly installed membrane receptor using Recruit/Bind [2].',
       es: 'Une el ligando extracelular de crecimiento a tu nuevo receptor en la membrana usando Reclutar/Unir [2].',
     },
-    compartment: { en: 'Plasma Membrane · Frontier Receptor', es: 'Membrana Plasmática · Receptor Frontera' },
+    compartment: { en: 'Plasma Membrane · Frontier Receptor', es: 'Membrana plasmática · Receptor exterior' },
     hint: {
       en: 'With the functional receptor embedded in the bilayer, equip Recruit/Bind [2] to capture the extracellular signal.',
       es: 'Con el receptor funcional insertado en la bicapa, equipa Reclutar/Unir [2] para captar la señal externa.',
@@ -228,15 +228,15 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 11,
-    title: { en: '12. Activate Intracellular Signaling Cascade', es: '12. Activar Cascada de Señalización Intracelular' },
+    title: { en: '12. Activate Intracellular Signaling Cascade', es: '12. Activar la cascada de señalización' },
     objective: {
       en: 'Trigger ATP-dependent phosphorylation along the MAPK kinase cascade using Catalyze [3].',
       es: 'Dispara la fosforilación dependiente de ATP en la cascada de quinasas MAPK con Catalizar [3].',
     },
-    compartment: { en: 'Cytosol · Kinase Relay Bridge', es: 'Citosol · Puente de Quinasas' },
+    compartment: { en: 'Cytosol · Kinase Relay Bridge', es: 'Citosol · Puente de quinasas' },
     hint: {
       en: 'Kinases catalyze phosphate transfer from ATP to amplify the receptor signal inward. Equip Catalyze [3].',
-      es: 'Las quinasas catalizan la transferencia de fosfato desde ATP para amplificar la señal. Equipa Catalizar [3].',
+      es: 'Las quinasas catalizan la transferencia de fosfato desde el ATP para amplificar la señal. Equipa Catalizar [3].',
     },
     biologyNote: {
       en: 'Phosphorylation cascades amplify a single ligand binding event into thousands of activated signaling molecules.',
@@ -248,12 +248,12 @@ export const GENE_TO_SIGNAL_STAGES: MissionStageDef[] = [
   },
   {
     index: 12,
-    title: { en: '13. Generate New Transcriptional Response', es: '13. Generar Nueva Respuesta Transcripcional' },
+    title: { en: '13. Generate New Transcriptional Response', es: '13. Generar una nueva respuesta transcripcional' },
     objective: {
       en: 'Bind the activated signaling transcription factor onto the downstream target promoter using Recruit/Bind [2].',
       es: 'Une el factor de transcripción activado al promotor diana secundario usando Reclutar/Unir [2].',
     },
-    compartment: { en: 'Nucleus · Response Gene Promoter', es: 'Núcleo · Promotor del Gen de Respuesta' },
+    compartment: { en: 'Nucleus · Response Gene Promoter', es: 'Núcleo · Promotor del gen de respuesta' },
     hint: {
       en: 'Follow the glowing kinase relay bridge to the nuclear target promoter and equip Recruit/Bind [2] to complete the loop.',
       es: 'Sigue el puente luminoso de quinasas hasta el promotor nuclear diana y equipa Reclutar/Unir [2] para cerrar el ciclo.',
@@ -274,7 +274,7 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_chromatin',
       atlasId: 'chromatin_dna',
       stageIndex: 0,
-      name: { en: 'Silenced Receptor Gene Chromatin', es: 'Cromatina del Gen Receptor Silenciado' },
+      name: { en: 'Silenced Receptor Gene Chromatin', es: 'Cromatina del gen receptor silenciado' },
       compartment: { en: 'Nucleus', es: 'Núcleo' },
       functionDesc: {
         en: 'Tightly wound nucleosomes encoding the plasma membrane growth receptor. Acetylation is required to expose the promoter.',
@@ -304,7 +304,7 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_rnapol',
       atlasId: 'rna_pol_ii',
       stageIndex: 1,
-      name: { en: 'Receptor Promoter & RNA Pol II Site', es: 'Promotor del Receptor y Sitio ARN Pol II' },
+      name: { en: 'Receptor Promoter & RNA Pol II Site', es: 'Promotor del receptor y sitio ARN Pol II' },
       compartment: { en: 'Nucleus', es: 'Núcleo' },
       functionDesc: {
         en: 'Exposed TATA-box promoter ready to recruit general transcription factors and RNA Polymerase II.',
@@ -334,7 +334,7 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_premrna',
       atlasId: 'mrna_transcript',
       stageIndex: 2,
-      name: { en: 'Nascent Pre-mRNA Transcript', es: 'Transcrito Pre-ARNm Naciente' },
+      name: { en: 'Nascent Pre-mRNA Transcript', es: 'Transcrito pre-ARNm naciente' },
       compartment: { en: 'Nucleus', es: 'Núcleo' },
       functionDesc: {
         en: 'Raw transcript containing introns and lacking protective ends. Must be spliced, 5′-capped, and polyadenylated.',
@@ -365,8 +365,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_npc',
       atlasId: 'nuclear_pore',
       stageIndex: 3,
-      name: { en: 'Nuclear Pore Complex Gateway', es: 'Compuerta de Complejo de Poro Nuclear' },
-      compartment: { en: 'Nuclear Envelope', es: 'Envoltura Nuclear' },
+      name: { en: 'Nuclear Pore Complex Gateway', es: 'Compuerta del complejo de poro nuclear' },
+      compartment: { en: 'Nuclear Envelope', es: 'Envoltura nuclear' },
       functionDesc: {
         en: 'Selective octagonal nuclear pore gating mRNA export into the cytosol. Rejects unprocessed transcripts.',
         es: 'Poro nuclear octagonal selectivo que regula la salida de ARNm al citosol. Rechaza transcritos inmaduros.',
@@ -396,7 +396,7 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_ribosome',
       atlasId: 'ribosome_80s',
       stageIndex: 4,
-      name: { en: 'Cytosolic 40S/60S Ribosome Assembly', es: 'Ensamblaje Ribosómico 40S/60S Citosólico' },
+      name: { en: 'Cytosolic 40S/60S Ribosome Assembly', es: 'Ensamblaje ribosómico 40S/60S citosólico' },
       compartment: { en: 'Cytosol', es: 'Citosol' },
       functionDesc: {
         en: 'Free ribosomal subunits waiting to bind the exported mRNA start codon (AUG) and begin polypeptide synthesis.',
@@ -427,7 +427,7 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_srp',
       atlasId: 'srp_complex',
       stageIndex: 5,
-      name: { en: 'Emerging ER Signal Peptide & SRP', es: 'Péptido Señal del RE Emergente y SRP' },
+      name: { en: 'Emerging ER Signal Peptide & SRP', es: 'Péptido señal del RE emergente y SRP' },
       compartment: { en: 'Cytosol', es: 'Citosol' },
       functionDesc: {
         en: 'The nascent transmembrane receptor displays an ER targeting signal peptide that must be recognized by SRP.',
@@ -458,8 +458,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_sec61',
       atlasId: 'sec61_translocon',
       stageIndex: 6,
-      name: { en: 'Rough ER Sec61 Translocon', es: 'Translocón Sec61 del RE Rugoso' },
-      compartment: { en: 'Rough ER Membrane', es: 'Membrana del RE Rugoso' },
+      name: { en: 'Rough ER Sec61 Translocon', es: 'Translocón Sec61 del RE rugoso' },
+      compartment: { en: 'Rough ER Membrane', es: 'Membrana del RE rugoso' },
       functionDesc: {
         en: 'ER membrane channel paired with the SRP receptor. Docks targeted ribosomes and inserts transmembrane helices into the bilayer.',
         es: 'Canal de membrana del RE acoplado al receptor de SRP. Inserta hélices transmembrana en la bicapa.',
@@ -489,8 +489,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_chaperone',
       atlasId: 'bip_chaperone',
       stageIndex: 7,
-      name: { en: 'ER Lumen BiP/Calnexin Folding Station', es: 'Estación de Plegamiento BiP/Calnexina (RE)' },
-      compartment: { en: 'Rough ER Lumen', es: 'Lumen del RE Rugoso' },
+      name: { en: 'ER Lumen BiP/Calnexin Folding Station', es: 'Estación de plegamiento BiP/Calnexina (RE)' },
+      compartment: { en: 'Rough ER Lumen', es: 'Lumen del RE rugoso' },
       functionDesc: {
         en: 'Newly inserted transmembrane receptor with exposed hydrophobic domains requiring chaperone-guided folding and disulfide pairing.',
         es: 'Receptor recién insertado con dominios hidrofóbicos expuestos que requiere plegamiento asistido por chaperonas.',
@@ -520,7 +520,7 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_golgi',
       atlasId: 'golgi_glycosyl',
       stageIndex: 8,
-      name: { en: 'Golgi Cis-to-Trans Processing Stack', es: 'Pila de Procesamiento Cis-Trans del Golgi' },
+      name: { en: 'Golgi Cis-to-Trans Processing Stack', es: 'Pila de procesamiento cis-trans del Golgi' },
       compartment: { en: 'Golgi Apparatus', es: 'Aparato de Golgi' },
       functionDesc: {
         en: 'Enzymatic cisternae modifying N-linked glycans on the folded receptor and tagging it for plasma membrane delivery.',
@@ -552,8 +552,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_vesicle',
       atlasId: 'secretory_vesicle',
       stageIndex: 9,
-      name: { en: 'Secretory Vesicle on Microtubule Track', es: 'Vesícula Secretora en Vía de Microtúbulo' },
-      compartment: { en: 'Cytoskeleton Highway', es: 'Autopista del Citoesqueleto' },
+      name: { en: 'Secretory Vesicle on Microtubule Track', es: 'Vesícula secretora sobre microtúbulo' },
+      compartment: { en: 'Cytoskeleton Highway', es: 'Autopista del citoesqueleto' },
       functionDesc: {
         en: 'Trans-Golgi secretory vesicle carrying the mature receptor via kinesin motors toward SNARE docking sites on the plasma membrane.',
         es: 'Vesícula secretora del trans-Golgi que lleva el receptor maduro mediante quinesina hacia sitios SNARE en la membrana.',
@@ -583,8 +583,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_receptor',
       atlasId: 'membrane_receptor',
       stageIndex: 10,
-      name: { en: 'Installed Plasma Membrane Receptor', es: 'Receptor Instalado en Membrana Plasmática' },
-      compartment: { en: 'Plasma Membrane', es: 'Membrana Plasmática' },
+      name: { en: 'Installed Plasma Membrane Receptor', es: 'Receptor instalado en la membrana plasmática' },
+      compartment: { en: 'Plasma Membrane', es: 'Membrana plasmática' },
       functionDesc: {
         en: 'Functional transmembrane receptor awaiting the extracellular growth factor ligand outside the bilayer.',
         es: 'Receptor transmembrana funcional esperando el ligando extracelular de crecimiento fuera de la bicapa.',
@@ -613,8 +613,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_kinase',
       atlasId: 'mapk_cascade',
       stageIndex: 11,
-      name: { en: 'MAPK Intracellular Kinase Cascade', es: 'Cascada Intracelular de Quinasas MAPK' },
-      compartment: { en: 'Cytosolic Signaling Bridge', es: 'Puente de Señalización Citosólico' },
+      name: { en: 'MAPK Intracellular Kinase Cascade', es: 'Cascada intracelular de quinasas MAPK' },
+      compartment: { en: 'Cytosolic Signaling Bridge', es: 'Puente de señalización citosólico' },
       functionDesc: {
         en: 'Three-tier kinase relay (Raf → MEK → ERK) poised to phosphorylate and amplify the receptor signal back to the nucleus.',
         es: 'Relevo de quinasas (Raf → MEK → ERK) listo para fosforilar y amplificar la señal del receptor hacia el núcleo.',
@@ -644,8 +644,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_response_gene',
       atlasId: 'transcription_factor',
       stageIndex: 12,
-      name: { en: 'Downstream Response Gene Promoter', es: 'Promotor del Gen de Respuesta Secundario' },
-      compartment: { en: 'Nucleus · Feedback Chamber', es: 'Núcleo · Cámara de Retroalimentación' },
+      name: { en: 'Downstream Response Gene Promoter', es: 'Promotor del gen de respuesta secundario' },
+      compartment: { en: 'Nucleus · Feedback Chamber', es: 'Núcleo · Cámara de retroalimentación' },
       functionDesc: {
         en: 'Target regulatory locus awaiting the signal-activated transcription factor to launch a new transcriptional wave.',
         es: 'Locus regulatorio diana esperando al factor de transcripción activado para lanzar una nueva ola transcripcional.',
@@ -676,8 +676,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_atp_1',
       atlasId: 'atp_synthase',
       stageIndex: -1,
-      name: { en: 'Mitochondrial ATP Synthase Station', es: 'Estación de ATP Sintasa Mitocondrial' },
-      compartment: { en: 'Cytosol / Mitochondrial Dock', es: 'Citosol / Acoplamiento Mitocondrial' },
+      name: { en: 'Mitochondrial ATP Synthase Station', es: 'Estación de ATP sintasa mitocondrial' },
+      compartment: { en: 'Cytosol / Mitochondrial Dock', es: 'Citosol / Acoplamiento mitocondrial' },
       functionDesc: {
         en: 'Rotary bioenergetic complex converting ADP + Pi into fresh cellular ATP and metabolic substrates.',
         es: 'Complejo bioenergético rotatorio que convierte ADP + Pi en ATP celular fresco y sustratos metabólicos.',
@@ -706,8 +706,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_misfolded_er',
       atlasId: 'proteasome_26s',
       stageIndex: -1,
-      name: { en: 'Misfolded ER Protein Aggregate', es: 'Agregado Proteico Mal Plegado del RE' },
-      compartment: { en: 'Rough ER Quality Control', es: 'Control de Calidad del RE Rugoso' },
+      name: { en: 'Misfolded ER Protein Aggregate', es: 'Agregado proteico mal plegado del RE' },
+      compartment: { en: 'Rough ER Quality Control', es: 'Control de calidad del RE rugoso' },
       functionDesc: {
         en: 'Hydrophobic misfolded byproduct burdening ER folding capacity and raising cellular stress.',
         es: 'Subproducto hidrofóbico mal plegado que satura la capacidad de plegamiento y eleva el estrés celular.',
@@ -736,8 +736,8 @@ export function createGeneToSignalEntities(): MoleculeEntity[] {
       id: 'g2s_atp_2',
       atlasId: 'atp_synthase',
       stageIndex: -1,
-      name: { en: 'Peripheral ATP Synthase Reservoir', es: 'Reserva Periférica de ATP Sintasa' },
-      compartment: { en: 'Golgi / Plasma Membrane Corridor', es: 'Corredor Golgi / Membrana Plasmática' },
+      name: { en: 'Peripheral ATP Synthase Reservoir', es: 'Reserva periférica de ATP sintasa' },
+      compartment: { en: 'Golgi / Plasma Membrane Corridor', es: 'Corredor Golgi / Membrana plasmática' },
       functionDesc: {
         en: 'Local mitochondrial ATP generator supplying energy for kinesin vesicle transport and MAPK phosphorylation.',
         es: 'Generador local de ATP mitocondrial que aporta energía para quinesina y fosforilación MAPK.',

@@ -54,7 +54,6 @@ import { ScannerPanel } from './components/ScannerPanel';
 import { CellMapModal } from './components/CellMapModal';
 import { OrganellePortalModal } from './components/OrganellePortalModal';
 import { SettingsModal } from './components/SettingsModal';
-import { cycleVisualAesthetic } from './three/aestheticConfig';
 import { SensorCalibrationModal } from './components/SensorCalibrationModal';
 import { JournalModal } from './components/JournalModal';
 import { AtlasModal } from './components/AtlasModal';
@@ -280,7 +279,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale));
-    document.documentElement.dataset.aesthetic = settings.visualAesthetic ?? 'scientific';
+    document.documentElement.dataset.aesthetic = settings.visualAesthetic ?? 'ink_paper';
     bioAudio.configure(settings.masterVolume, settings.muted);
   }, [settings.uiScale, settings.visualAesthetic, settings.masterVolume, settings.muted]);
 
@@ -292,12 +291,6 @@ export default function App() {
     const nextMode = settingsRef.current.cameraMode === 'aerial' ? 'first_person' : 'aerial';
     handleUpdateSettings({ cameraMode: nextMode });
     rendererRef.current?.setCameraMode(nextMode);
-  }, [handleUpdateSettings]);
-
-  const handleCycleVisualAesthetic = useCallback(() => {
-    const nextAesthetic = cycleVisualAesthetic(settingsRef.current.visualAesthetic ?? 'scientific');
-    handleUpdateSettings({ visualAesthetic: nextAesthetic });
-    bioAudio.playScan();
   }, [handleUpdateSettings]);
 
   const handleSetZoomLevel = useCallback((next: BiologicalZoomLevel) => {
@@ -338,10 +331,44 @@ export default function App() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Handle inspect (Right-Click / Scanner)
+  const awakenNonMissionStructure = useCallback((structureId: string): boolean => {
+    const existing = saveRef.current.inspectedStructures ?? [];
+    if (existing.includes(structureId)) {
+      return false;
+    }
+    const nextList = [...existing, structureId];
+    setSaveData((prev) => {
+      const merged = Array.from(new Set([...(prev.inspectedStructures ?? []), structureId]));
+      const nextSave: SaveData = {
+        ...prev,
+        inspectedStructures: merged,
+      };
+      saveProgressData(nextSave);
+      return nextSave;
+    });
+    rendererRef.current?.setInspectedStructures(nextList);
+    rendererRef.current?.triggerStructureColorBurst(structureId);
+    bioAudio.playSuccess(2);
+    return true;
+  }, []);
+
+  // Handle inspect (Right-Click / Scanner / Non-Mission Structure Reading)
   const handleInspectTarget = useCallback(
     (target: InspectedTarget | null) => {
       if (!target) return;
+      if (target.kind === 'structure' || target.isNonMissionStructure) {
+        const newlyAwakened = awakenNonMissionStructure(target.id);
+        if (!newlyAwakened) {
+          bioAudio.playScan();
+        }
+        setScannedTarget({
+          ...target,
+          isNonMissionStructure: true,
+          colorAwakened: true,
+        });
+        return;
+      }
+
       bioAudio.playScan();
       setScannedTarget(target);
       if (target.kind === 'organelle' && target.portalOrganelleId) {
@@ -357,13 +384,17 @@ export default function App() {
         );
       }
     },
-    [unlockAtlasMolecules]
+    [awakenNonMissionStructure, unlockAtlasMolecules]
   );
 
   // Handle interact (E / Left-Click / Mobile Hand)
   const handleInteractTarget = useCallback(
     (target: InspectedTarget | null) => {
       if (worldModeRef.current === 'lobby') {
+        if (target && (target.kind === 'structure' || target.isNonMissionStructure)) {
+          handleInspectTarget(target);
+          return;
+        }
         const portalId = target?.portalOrganelleId ?? nearbyPortalRef.current;
         if (portalId) {
           const org = ORGANELLES.find((o) => o.id === portalId);
@@ -382,7 +413,7 @@ export default function App() {
           entityId: '',
           message: {
             en: 'Aim the center reticle at a molecular complex and press [E] or Click to interact.',
-            es: 'Apunta el retículo central a un complejo molecular y pulsa [E] o Clic para interactuar.',
+            es: 'Apunta la mira central a un complejo molecular y pulsa [E] o haz clic para interactuar.',
           },
         });
         return;
@@ -573,7 +604,8 @@ export default function App() {
               setCellular(nextCell);
             }
           },
-        }
+        },
+        saveRef.current.inspectedStructures ?? []
       );
 
       renderer.setWaypointOrganelle('nucleus');
@@ -741,6 +773,7 @@ export default function App() {
 
     rendererRef.current?.clearCellDivisionVisuals();
     rendererRef.current?.setCompletedMissions([]);
+    rendererRef.current?.setInspectedStructures([]);
     rendererRef.current?.setWaypointOrganelle('nucleus');
     rendererRef.current?.setWorldMode('lobby', { x: 0, y: 5.4, z: 25.5 }, 0);
     setWorldMode('lobby');
@@ -954,11 +987,6 @@ export default function App() {
         handleToggleCameraMode();
         return;
       }
-      if (e.code === 'KeyT' && overlayRef.current === 'none') {
-        e.preventDefault();
-        handleCycleVisualAesthetic();
-        return;
-      }
       if (e.code === 'KeyH' && overlayRef.current === 'none') {
         e.preventDefault();
         setHudDrawerOpen((open) => !open);
@@ -1027,12 +1055,12 @@ export default function App() {
                 <h2 className="font-display text-lg font-bold text-white">
                   {lang === 'en'
                     ? '3D Graphics Context Unavailable'
-                    : 'Contexto Gráfico 3D No Disponible'}
+                    : 'Vista 3D no disponible'}
                 </h2>
                 <p className="text-xs sm:text-sm text-[#c4e3ea] leading-relaxed">
                   {lang === 'en'
                     ? 'Your browser could not start a WebGL2 3D view right now. You can retry starting 3D mode, enable hardware acceleration in your browser settings, or explore the Cell Map, Molecular Atlas, and Concept Trove below.'
-                    : 'Tu navegador no pudo iniciar la vista 3D WebGL2 en este momento. Puedes reintentar el modo 3D, activar la aceleración por hardware en tu navegador o explorar el Mapa Celular, el Atlas Molecular y el Archivo de Conceptos.'}
+                    : 'Tu navegador no pudo iniciar la vista 3D (WebGL2) en este momento. Puedes volver a intentarlo, activar la aceleración por hardware en tu navegador o explorar el mapa celular, el atlas molecular y tu colección.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -1041,7 +1069,7 @@ export default function App() {
                   onClick={() => setRendererRetryCount((n) => n + 1)}
                   className="min-h-[40px] px-4 py-2 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-display font-bold text-xs sm:text-sm cursor-pointer"
                 >
-                  {lang === 'en' ? 'Retry 3D View' : 'Reintentar Vista 3D'}
+                  {lang === 'en' ? 'Retry 3D View' : 'Reintentar vista 3D'}
                 </button>
                 <button
                   type="button"
@@ -1068,7 +1096,7 @@ export default function App() {
         <TitleScreen
           lang={lang}
           terminologyMode={settings.terminologyMode}
-          visualAesthetic={settings.visualAesthetic ?? 'scientific'}
+          visualAesthetic={settings.visualAesthetic ?? 'ink_paper'}
           hasProgress={hasAnyCheckpoint || anyMissionDone}
           completedCount={saveData.completedMissions.length}
           collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
@@ -1077,7 +1105,6 @@ export default function App() {
           onStartOver={handleStartOver}
           onWatchCellDivision={handleStartCellDivision}
           onChangeTerminologyMode={(mode) => handleUpdateSettings({ terminologyMode: mode })}
-          onChangeVisualAesthetic={(mode) => handleUpdateSettings({ visualAesthetic: mode })}
           onOpenSettings={() => setActiveOverlay('settings')}
           onOpenCalibration={() => setActiveOverlay('calibration')}
           onToggleLanguage={() =>
@@ -1141,7 +1168,6 @@ export default function App() {
           onToggleCameraMode={handleToggleCameraMode}
           zoomLevel={zoomLevel}
           onSetZoomLevel={handleSetZoomLevel}
-          onCycleVisualAesthetic={handleCycleVisualAesthetic}
           sideQuestMeta={worldMode === 'mission' ? getMissionSideQuestMeta(activeMissionId) : null}
         />
       )}
@@ -1211,11 +1237,12 @@ export default function App() {
         onInspect={() => rendererRef.current?.triggerInspect()}
       />
 
-      {/* MOLECULAR SCANNER INSPECTOR */}
+      {/* MOLECULAR SCANNER & STRUCTURE READER */}
       {screenState === 'playing' && activeOverlay === 'none' && (
         <ScannerPanel
           target={scannedTarget}
           lang={lang}
+          visualAesthetic={settings.visualAesthetic ?? 'ink_paper'}
           onClose={() => setScannedTarget(null)}
         />
       )}

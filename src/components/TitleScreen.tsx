@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { Sliders, Globe, Compass, RotateCcw, Play, Sparkles, BookOpen, Palette } from 'lucide-react';
+import { Sliders, Globe, Compass, RotateCcw, Play, Sparkles, BookOpen } from 'lucide-react';
 import type { Language, TerminologyMode, VisualAestheticMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { TERMINOLOGY_MODES, TERMINOLOGY_MODE_ORDER } from '../i18n/terminology';
-import { VISUAL_AESTHETICS, VISUAL_AESTHETIC_ORDER } from '../three/aestheticConfig';
 import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { MISSION_REWARDS } from '../data/rewardsTrove';
 
@@ -19,7 +18,6 @@ interface TitleScreenProps {
   onStartOver: () => void;
   onWatchCellDivision: () => void;
   onChangeTerminologyMode: (mode: TerminologyMode) => void;
-  onChangeVisualAesthetic: (mode: VisualAestheticMode) => void;
   onOpenSettings: () => void;
   onOpenCalibration: () => void;
   onToggleLanguage: () => void;
@@ -28,15 +26,15 @@ interface TitleScreenProps {
 const MODE_INTRO_BLURB: Record<TerminologyMode, { en: string; es: string }> = {
   simple: {
     en: 'Swim inside a living cell, meet friendly protein guides, and help every tiny room do its job—explained in plain everyday language with zero jargon.',
-    es: 'Nada dentro de una célula viva, conoce a guías amigables y ayuda a cada sala celular a cumplir su trabajo, explicado con lenguaje sencillo y sin tecnicismos.',
+    es: 'Recorre el interior de una célula viva, conversa con guías amigables y ayuda a cada zona a cumplir su función, todo explicado con palabras claras y sin tecnicismos.',
   },
   process: {
     en: 'Explore a living cell in 3D and guide each cellular workflow—from unlocking genes to shipping proteins and generating energy—using clear process-focused language.',
-    es: 'Explora una célula viva en 3D y dirige cada flujo de trabajo celular—desde activar genes hasta enviar proteínas y producir energía—con lenguaje claro orientado a procesos.',
+    es: 'Explora una célula viva en 3D y dirige cada proceso celular —desde activar genes hasta enviar proteínas y producir energía— con explicaciones claras paso a paso.',
   },
   molecular: {
     en: 'Navigate a living eukaryotic cell in first person, operate molecular complexes across 13 pathways, and unlock full cell division once every mission and artifact is complete.',
-    es: 'Explora una célula eucariota viva en primera persona, opera complejos moleculares en 13 vías y desbloquea la división celular completa al reunir todas las misiones y artefactos.',
+    es: 'Explora una célula eucariota en primera persona, controla complejos moleculares a lo largo de 13 rutas bioquímicas y desbloquea la división celular al completar todas las misiones y artefactos.',
   },
 };
 
@@ -52,14 +50,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartOver,
   onWatchCellDivision,
   onChangeTerminologyMode,
-  onChangeVisualAesthetic,
   onOpenSettings,
   onOpenCalibration,
   onToggleLanguage,
 }) => {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const activeModeMeta = TERMINOLOGY_MODES[terminologyMode];
-  const activeAestheticMeta = VISUAL_AESTHETICS[visualAesthetic];
   const isInk = visualAesthetic === 'ink_paper';
   const isCosmic = visualAesthetic === 'cosmic_space';
 
@@ -97,10 +93,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           {hasProgress
             ? lang === 'en'
               ? `${completedCount} / ${PLAYABLE_MISSION_LIST.length} Missions · ${collectedRelicCount} / ${MISSION_REWARDS.length} Artifacts`
-              : `${completedCount} / ${PLAYABLE_MISSION_LIST.length} Misiones · ${collectedRelicCount} / ${MISSION_REWARDS.length} Artefactos`
+              : `${completedCount} / ${PLAYABLE_MISSION_LIST.length} misiones · ${collectedRelicCount} / ${MISSION_REWARDS.length} artefactos`
             : lang === 'en'
               ? '3D Cellular Biology Adventure'
-              : 'Aventura 3D de Biología Celular'}
+              : 'Aventura de biología celular en 3D'}
         </div>
 
         <div className="flex items-center gap-2">
@@ -129,7 +125,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <button
             type="button"
             onClick={onToggleLanguage}
-            aria-label={lang === 'en' ? 'Switch language to Spanish' : 'Cambiar idioma a Inglés'}
+            aria-label={lang === 'en' ? 'Switch language to Spanish' : 'Cambiar idioma a inglés'}
             className={utilityBtnClass}
           >
             <Globe
@@ -223,92 +219,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
         <p
           data-testid="title-mode-blurb"
-          className={`text-sm md:text-[15px] leading-relaxed mb-4 max-w-lg hud-text-shadow ${
+          className={`text-sm md:text-[15px] leading-relaxed mb-5 max-w-lg hud-text-shadow ${
             isInk ? 'text-[#222226] font-medium' : isCosmic ? 'text-[#e9d5ff]' : 'text-[#cde6ec]'
           }`}
         >
           {MODE_INTRO_BLURB[terminologyMode][lang]}
         </p>
-
-        {/* 3-Option Visual Aesthetic Selector (Scientific / Ink on Paper / Cosmic Space) */}
-        <div
-          data-testid="visual-aesthetic-selector"
-          className={`mb-3.5 ${selectorCardClass}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div
-              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ${
-                isInk ? 'text-[#111113]' : isCosmic ? 'text-[#f472ff]' : 'text-[#8dc7d2]'
-              }`}
-            >
-              <Palette
-                className={`w-3.5 h-3.5 ${
-                  isInk ? 'text-[#111113]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'
-                }`}
-              />
-              <span>{t(UI_STRINGS.visualStyleLabel, lang)}</span>
-            </div>
-            <span
-              className="text-[11px] font-semibold"
-              style={{
-                color: isInk ? '#111113' : isCosmic ? '#38f2ff' : activeAestheticMeta.accentColor,
-              }}
-            >
-              {activeAestheticMeta.label[lang]}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {VISUAL_AESTHETIC_ORDER.map((aestheticId) => {
-              const meta = VISUAL_AESTHETICS[aestheticId];
-              const active = visualAesthetic === aestheticId;
-              return (
-                <button
-                  key={aestheticId}
-                  type="button"
-                  data-testid={`aesthetic-btn-${aestheticId}`}
-                  aria-pressed={active}
-                  onClick={() => onChangeVisualAesthetic(aestheticId)}
-                  className={`px-2 py-2 rounded-lg text-xs font-display font-bold transition-colors cursor-pointer flex flex-col items-center gap-1.5 text-center ${
-                    isInk
-                      ? active
-                        ? 'bg-[#111113] text-[#fbf9f3] border-2 border-[#111113]'
-                        : 'bg-[#f4f0e4] text-[#111113] border border-[#111113] hover:bg-[#e7e2d3]'
-                      : isCosmic
-                        ? active
-                          ? 'bg-[#2a0e68] text-white border-2 border-[#38f2ff] shadow-md'
-                          : 'bg-[#130838] text-[#d8b4fe] border border-[#d946ef]/30 hover:border-[#38f2ff]/60 hover:text-white'
-                        : active
-                          ? 'bg-[#133b4d] text-white border-2 border-[#5cd6c8] shadow-md'
-                          : 'bg-[#0b2333] text-[#c7e2e8] border border-[#5cd6c8]/20 hover:border-[#5cd6c8]/45 hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-1" aria-hidden="true">
-                    {meta.swatchColors.map((hex, i) => (
-                      <span
-                        key={i}
-                        className="w-2.5 h-2.5 rounded-full border"
-                        style={{
-                          backgroundColor: hex,
-                          borderColor: active && isInk ? '#fbf9f3' : isInk ? '#111113' : 'rgba(255,255,255,0.45)',
-                        }}
-                      />
-                    ))}
-                  </span>
-                  <span className="leading-tight">{meta.shortLabel[lang]}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <p
-            className={`text-xs leading-snug ${
-              isInk ? 'text-[#35353a]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9cfd8]'
-            }`}
-          >
-            {activeAestheticMeta.description[lang]}
-          </p>
-        </div>
 
         {/* 3-Mode Language Depth Selector */}
         <div

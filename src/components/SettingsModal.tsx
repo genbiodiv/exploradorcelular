@@ -21,6 +21,12 @@ interface SettingsModalProps {
 }
 
 const PRESETS: GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
+const PRESET_LABELS: Record<GraphicsPreset, { en: string; es: string }> = {
+  low: { en: 'Low', es: 'Baja' },
+  medium: { en: 'Medium', es: 'Media' },
+  high: { en: 'High', es: 'Alta' },
+  ultra: { en: 'Ultra', es: 'Ultra' },
+};
 const RES_SCALES: ResolutionScale[] = [0.5, 0.75, 1.0, 1.25, 1.5];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -72,7 +78,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Language & Display */}
           <section className="space-y-3">
             <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
-              {lang === 'en' ? 'Language & Interface' : 'Idioma e Interfaz'}
+              {lang === 'en' ? 'Language & Interface' : 'Idioma e interfaz'}
             </h3>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>{lang === 'en' ? 'Language' : 'Idioma'}</span>
@@ -133,11 +139,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>{t(UI_STRINGS.visualStyleLabel, lang)} [T]</span>
+                <span>{t(UI_STRINGS.visualStyleLabel, lang)}</span>
                 <div className="flex gap-1.5">
                   {VISUAL_AESTHETIC_ORDER.map((aestheticId) => {
                     const meta = VISUAL_AESTHETICS[aestheticId];
-                    const active = settings.visualAesthetic === aestheticId;
+                    const active = (settings.visualAesthetic ?? 'ink_paper') === aestheticId;
                     return (
                       <button
                         key={aestheticId}
@@ -166,13 +172,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
               <p className="text-xs text-[#95bec9]">
-                {VISUAL_AESTHETICS[settings.visualAesthetic].description[lang]}
+                {VISUAL_AESTHETICS[settings.visualAesthetic ?? 'ink_paper'].description[lang]}
               </p>
             </div>
 
             <label className="flex items-center justify-between gap-4">
               <span>
-                {lang === 'en' ? 'Interface Scale' : 'Escala de Interfaz'}{' '}
+                {lang === 'en' ? 'Interface Scale' : 'Tamaño de la interfaz'}{' '}
                 <span className="font-mono-num text-xs text-[#7ddcd1]">
                   {Math.round(settings.uiScale * 100)}%
                 </span>
@@ -208,10 +214,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
               {[
-                { key: 'showMinimap' as const, label: lang === 'en' ? 'Show Minimap' : 'Mostrar Minimapa' },
-                { key: 'showOrganelleLabels' as const, label: lang === 'en' ? 'Show Organelle Labels' : 'Etiquetas de Orgánulos' },
-                { key: 'showNavAssist' as const, label: lang === 'en' ? 'Navigation Guidance Beams' : 'Guías de Navegación' },
-                { key: 'reducedMotion' as const, label: lang === 'en' ? 'Reduced Motion Mode' : 'Modo Movimiento Reducido' },
+                { key: 'showMinimap' as const, label: lang === 'en' ? 'Show Minimap' : 'Mostrar minimapa' },
+                { key: 'showOrganelleLabels' as const, label: lang === 'en' ? 'Show Organelle Labels' : 'Etiquetas de orgánulos' },
+                { key: 'showNavAssist' as const, label: lang === 'en' ? 'Navigation Guidance Beams' : 'Guías de navegación' },
+                { key: 'reducedMotion' as const, label: lang === 'en' ? 'Reduced Motion Mode' : 'Reducir movimiento' },
               ].map((item) => (
                 <label
                   key={item.key}
@@ -232,31 +238,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Graphics & Performance */}
           <section className="space-y-3 pt-4 border-t border-[#5cd6c8]/15">
             <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
-              {lang === 'en' ? 'Graphics & Performance' : 'Gráficos y Rendimiento'}
+              {lang === 'en' ? 'Graphics & Performance' : 'Gráficos y rendimiento'}
             </h3>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{lang === 'en' ? 'Quality Preset' : 'Calidad Gráfica'}</span>
+              <span>{lang === 'en' ? 'Quality Preset' : 'Calidad gráfica'}</span>
               <div className="flex gap-1.5">
                 {PRESETS.map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => onUpdate({ graphicsPreset: p })}
-                    className={`px-3 py-1.5 rounded-lg text-xs capitalize font-medium cursor-pointer border ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border ${
                       settings.graphicsPreset === p
                         ? 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3]'
                         : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20'
                     }`}
                   >
-                    {p}
+                    {PRESET_LABELS[p][lang]}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{lang === 'en' ? '3D Resolution Scale' : 'Escala de Resolución 3D'}</span>
+              <span>{lang === 'en' ? '3D Resolution Scale' : 'Resolución 3D'}</span>
               <div className="flex gap-1.5">
                 {RES_SCALES.map((s) => (
                   <button
@@ -277,7 +283,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0d2433] border border-[#5cd6c8]/15 cursor-pointer">
-                <span>{lang === 'en' ? 'Auto Resolution Scaling' : 'Resolución Automática'}</span>
+                <span>{lang === 'en' ? 'Auto Resolution Scaling' : 'Resolución automática'}</span>
                 <input
                   type="checkbox"
                   checked={settings.autoResolution}
@@ -287,7 +293,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </label>
 
               <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0d2433] border border-[#5cd6c8]/15 cursor-pointer">
-                <span>{lang === 'en' ? 'Show FPS Counter' : 'Mostrar Contador FPS'}</span>
+                <span>{lang === 'en' ? 'Show FPS Counter' : 'Mostrar contador de FPS'}</span>
                 <input
                   type="checkbox"
                   checked={settings.showFps}
@@ -319,14 +325,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {canFullscreen && (
               <div className="flex items-center justify-between">
-                <span>{lang === 'en' ? 'Display Mode' : 'Modo de Pantalla'}</span>
+                <span>{lang === 'en' ? 'Display Mode' : 'Modo de pantalla'}</span>
                 <button
                   type="button"
                   onClick={toggleFullscreen}
                   className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#113042] hover:bg-[#19445c] text-xs font-medium cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5 text-[#5cd6c8]" />
-                  <span>{lang === 'en' ? 'Toggle Fullscreen' : 'Pantalla Completa'}</span>
+                  <span>{lang === 'en' ? 'Toggle Fullscreen' : 'Pantalla completa'}</span>
                 </button>
               </div>
             )}
@@ -335,7 +341,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Camera, Touch & Motion Sensors */}
           <section className="space-y-3 pt-4 border-t border-[#5cd6c8]/15">
             <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
-              {lang === 'en' ? 'Camera, Touch & Motion Sensors' : 'Cámara, Táctil y Sensores'}
+              {lang === 'en' ? 'Camera, Touch & Motion Sensors' : 'Cámara, controles táctiles y sensores'}
             </h3>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -362,7 +368,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <label className="flex items-center justify-between gap-4">
               <span>
-                {lang === 'en' ? 'Field of View (FOV)' : 'Campo de Visión (FOV)'}{' '}
+                {lang === 'en' ? 'Field of View (FOV)' : 'Campo de visión (FOV)'}{' '}
                 <span className="font-mono-num text-xs text-[#7ddcd1]">{settings.fov}°</span>
               </span>
               <input
@@ -378,7 +384,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <label className="flex items-center justify-between gap-4">
               <span>
-                {lang === 'en' ? 'Camera Sensitivity' : 'Sensibilidad de Cámara'}{' '}
+                {lang === 'en' ? 'Camera Sensitivity' : 'Sensibilidad de la cámara'}{' '}
                 <span className="font-mono-num text-xs text-[#7ddcd1]">
                   {settings.cameraSensitivity.toFixed(1)}×
                 </span>
@@ -396,7 +402,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="space-y-2">
               <div className="text-xs text-[#9ec4ce]">
-                {lang === 'en' ? 'Mobile Motion Sensor Mode' : 'Modo de Sensores Móviles'}
+                {lang === 'en' ? 'Mobile Motion Sensor Mode' : 'Sensores de movimiento (móvil)'}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(
@@ -433,7 +439,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <span>
                   {lang === 'en'
                     ? 'Show On-Screen Touch Controls'
-                    : 'Mostrar Controles Táctiles en Pantalla'}
+                    : 'Mostrar controles táctiles en pantalla'}
                 </span>
               </label>
 
@@ -452,7 +458,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
               <label className="flex items-center justify-between gap-2">
-                <span>{lang === 'en' ? 'Touch Size' : 'Tamaño Táctil'}</span>
+                <span>{lang === 'en' ? 'Touch Size' : 'Tamaño de controles'}</span>
                 <input
                   type="range"
                   min={0.8}
@@ -464,7 +470,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </label>
               <label className="flex items-center justify-between gap-2">
-                <span>{lang === 'en' ? 'Touch Opacity' : 'Opacidad Táctil'}</span>
+                <span>{lang === 'en' ? 'Touch Opacity' : 'Opacidad de controles'}</span>
                 <input
                   type="range"
                   min={0.35}
@@ -481,7 +487,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Audio */}
           <section className="space-y-3 pt-4 border-t border-[#5cd6c8]/15">
             <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
-              {lang === 'en' ? 'Audio' : 'Audio'}
+              {lang === 'en' ? 'Audio' : 'Sonido'}
             </h3>
             <div className="flex items-center justify-between gap-4">
               <label className="flex items-center gap-2 text-xs cursor-pointer">
@@ -491,7 +497,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => onUpdate({ muted: e.target.checked })}
                   className="accent-[#2db5a3] w-4 h-4"
                 />
-                <span>{lang === 'en' ? 'Mute Audio' : 'Silenciar Audio'}</span>
+                <span>{lang === 'en' ? 'Mute Audio' : 'Silenciar sonido'}</span>
               </label>
               <label className="flex items-center gap-2 text-xs">
                 <span>{lang === 'en' ? 'Volume' : 'Volumen'}</span>

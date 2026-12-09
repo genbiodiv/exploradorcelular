@@ -3,11 +3,11 @@ import type { MissionCatalogItem, OrganelleDef } from '../types/game';
 export const ORGANELLES: OrganelleDef[] = [
   {
     id: 'nucleus',
-    name: { en: 'Nucleus & Nuclear Pores', es: 'Núcleo y Poros Nucleares' },
-    subtitle: { en: 'Genome Command & Chromatin Vault', es: 'Centro Genómico y Bóveda de Cromatina' },
+    name: { en: 'Nucleus & Nuclear Pores', es: 'Núcleo y poros nucleares' },
+    subtitle: { en: 'Genome Command & Chromatin Vault', es: 'Centro de control genético y bóveda de cromatina' },
     description: {
       en: 'Enclosed by a double nuclear envelope perforated by octagonal Nuclear Pore Complexes. Houses chromatin fibers where gene accessibility, transcription, and RNA maturation begin.',
-      es: 'Rodeado por una doble envoltura nuclear perforada por Complejos de Poro Nuclear octagonales. Alberga la cromatina donde inician la accesibilidad génica, la transcripción y la maduración del ARN.',
+      es: 'Rodeado por una doble envoltura nuclear perforada por complejos de poro nuclear octagonales. Protege la cromatina donde comienzan la activación génica, la transcripción y la maduración del ARN.',
     },
     position: { x: 0, y: 7.4, z: -14.0 },
     radius: 7.2,
@@ -18,11 +18,11 @@ export const ORGANELLES: OrganelleDef[] = [
   },
   {
     id: 'rough_er',
-    name: { en: 'Rough Endoplasmic Reticulum', es: 'Retículo Endoplasmático Rugoso' },
-    subtitle: { en: 'Co-Translational Folding Labyrinth', es: 'Laberinto de Plegamiento Cotraduccional' },
+    name: { en: 'Rough Endoplasmic Reticulum', es: 'Retículo endoplasmático rugoso' },
+    subtitle: { en: 'Co-Translational Folding Labyrinth', es: 'Laberinto de plegamiento proteico' },
     description: {
       en: 'Folded membrane cisternae continuous with the nuclear envelope, studded with cytosolic ribosomes. Secretory and membrane proteins enter through Sec61 translocons to fold with ER chaperones.',
-      es: 'Cisternas membranosas plegadas continuas con la envoltura nuclear, tapizadas de ribosomas. Las proteínas secretoras y de membrana entran por translocones Sec61 para plegarse con chaperonas.',
+      es: 'Cisternas membranosas plegadas conectadas a la envoltura nuclear y tapizadas de ribosomas. Las proteínas secretoras y de membrana entran por canales Sec61 para plegarse con ayuda de chaperonas.',
     },
     position: { x: 25.5, y: 6.8, z: -13.5 },
     radius: 5.8,
@@ -33,11 +33,11 @@ export const ORGANELLES: OrganelleDef[] = [
   },
   {
     id: 'smooth_er',
-    name: { en: 'Smooth Endoplasmic Reticulum', es: 'Retículo Endoplasmático Liso' },
-    subtitle: { en: 'Lipid Biosynthesis & Calcium Buffer', es: 'Biosíntesis Lipídica y Reserva de Calcio' },
+    name: { en: 'Smooth Endoplasmic Reticulum', es: 'Retículo endoplasmático liso' },
+    subtitle: { en: 'Lipid Biosynthesis & Calcium Buffer', es: 'Síntesis de lípidos y reserva de calcio' },
     description: {
       en: 'Anastomosing tubular membranes devoid of ribosomes. Synthesizes membrane phospholipids and steroids, detoxifies lipophilic compounds, and stores intracellular Ca²⁺ ions.',
-      es: 'Membranas tubulares ramificadas sin ribosomas. Sintetiza fosfolípidos y esteroides, detoxifica compuestos lipofílicos y almacena iones Ca²⁺ intracelulares.',
+      es: 'Red de túbulos membranosos sin ribosomas. Fabrica fosfolípidos y esteroides, neutraliza compuestos lipofílicos y almacena iones Ca²⁺ en el interior celular.',
     },
     position: { x: 38.0, y: 12.6, z: 7.5 },
     radius: 4.5,
@@ -48,11 +48,11 @@ export const ORGANELLES: OrganelleDef[] = [
   },
   {
     id: 'ribosomes',
-    name: { en: 'Cytosolic Ribosomes', es: 'Ribosomas Citosólicos' },
-    subtitle: { en: 'Polypeptide Synthesis Engines', es: 'Motores de Síntesis Polipeptídica' },
+    name: { en: 'Cytosolic Ribosomes', es: 'Ribosomas citosólicos' },
+    subtitle: { en: 'Polypeptide Synthesis Engines', es: 'Fábricas de cadenas proteicas' },
     description: {
       en: 'Ribonucleoprotein machines composed of large (60S) and small (40S) subunits that decode mRNA codons into polypeptide chains—initiating translation in the cytosol before SRP targeting.',
-      es: 'Máquinas ribonucleoproteicas formadas por subunidades mayor (60S) y menor (40S) que decodifican codones de ARNm en cadenas polipeptídicas antes del direccionamiento por SRP.',
+      es: 'Complejos ribonucleoproteicos formados por una subunidad mayor (60S) y una menor (40S) que leen los codones del ARNm para ensamblar cadenas polipeptídicas antes de su envío al RE.',
     },
     position: { x: 18.0, y: 4.8, z: 14.5 },
     radius: 3.8,
@@ -64,10 +64,10 @@ export const ORGANELLES: OrganelleDef[] = [
   {
     id: 'golgi',
     name: { en: 'Golgi Apparatus', es: 'Aparato de Golgi' },
-    subtitle: { en: 'Glycosylation & Vesicular Sorting Hub', es: 'Centro de Glicosilación y Clasificación Vesicular' },
+    subtitle: { en: 'Glycosylation & Vesicular Sorting Hub', es: 'Centro de glicosilación y distribución vesicular' },
     description: {
       en: 'Polarized stacks of flattened cisternae (cis, medial, trans) that remodel ER-initiated N-linked oligosaccharides, add O-linked glycans, and package finished proteins into destination-tagged transport vesicles.',
-      es: 'Pilas polarizadas de cisternas aplanadas (cis, medial, trans) que remodelan oligosacáridos N-ligados iniciados en el RE, añaden glicanos O-ligados y empaquetan proteínas en vesículas de transporte etiquetadas.',
+      es: 'Pilas ordenadas de cisternas aplanadas (cis, medial y trans) que remodelan los oligosacáridos N-ligados iniciados en el RE, añaden glicanos O-ligados y empaquetan las proteínas en vesículas con destino asignado.',
     },
     position: { x: 22.0, y: 10.6, z: 33.5 },
     radius: 5.2,
@@ -79,10 +79,10 @@ export const ORGANELLES: OrganelleDef[] = [
   {
     id: 'mitochondria',
     name: { en: 'Mitochondria', es: 'Mitocondrias' },
-    subtitle: { en: 'Oxidative Phosphorylation & ATP Powerhouse', es: 'Fosforilación Oxidativa y Generación de ATP' },
+    subtitle: { en: 'Oxidative Phosphorylation & ATP Powerhouse', es: 'Fosforilación oxidativa y producción de ATP' },
     description: {
       en: 'Double-membrane bioenergetic organelles whose folded inner cristae house the electron transport chain and rotary ATP synthases fueling every energy-dependent molecular mechanism.',
-      es: 'Orgánulos bioenergéticos de doble membrana cuyas crestas internas plegadas albergan la cadena respiratoria y las ATP sintasas rotatorias que impulsan cada proceso celular.',
+      es: 'Orgánulos bioenergéticos de doble membrana cuyas crestas internas albergan la cadena respiratoria y las ATP sintasas rotatorias que suministran energía a toda la célula.',
     },
     position: { x: -31.0, y: 12.2, z: 8.5 },
     radius: 5.0,
@@ -94,10 +94,10 @@ export const ORGANELLES: OrganelleDef[] = [
   {
     id: 'lysosomes',
     name: { en: 'Lysosomes', es: 'Lisosomas' },
-    subtitle: { en: 'Acidic Hydrolytic Recycling Chambers', es: 'Cámaras Ácidas de Reciclaje Hidrolítico' },
+    subtitle: { en: 'Acidic Hydrolytic Recycling Chambers', es: 'Cámaras ácidas de reciclaje celular' },
     description: {
       en: 'Membrane-bound acidic organelles (pH ~4.5–5.0) packed with acid hydrolases that dismantle worn-out organelles via autophagy and digest endocytosed macromolecules back into raw substrates.',
-      es: 'Orgánulos ácidos rodeados de membrana (pH ~4,5–5,0) repletos de hidrolasas ácidas que desmontan orgánulos dañados por autofagia y digieren macromoléculas endocitadas en sustratos reutilizables.',
+      es: 'Orgánulos ácidos rodeados de membrana (pH ~4,5–5,0) llenos de hidrolasas que desmontan orgánulos deteriorados por autofagia y reciclan macromoléculas en materiales reutilizables.',
     },
     position: { x: -30.5, y: 5.4, z: -22.5 },
     radius: 4.0,
@@ -109,10 +109,10 @@ export const ORGANELLES: OrganelleDef[] = [
   {
     id: 'proteasomes',
     name: { en: 'Proteasomes', es: 'Proteasomas' },
-    subtitle: { en: 'Ubiquitin-Guided Protein Quality Control', es: 'Control de Calidad Guiado por Ubiquitina' },
+    subtitle: { en: 'Ubiquitin-Guided Protein Quality Control', es: 'Control de calidad guiado por ubiquitina' },
     description: {
       en: 'Barrel-shaped ATP-dependent protease complexes that recognize polyubiquitin chains on misfolded or obsolete proteins, threading and cleaving them into short peptides.',
-      es: 'Complejos proteásicos en forma de barril dependientes de ATP que reconocen cadenas de poliubiquitina en proteínas mal plegadas u obsoletas, degradándolas en péptidos cortos.',
+      es: 'Complejos proteásicos con forma de barril que, usando ATP, reconocen cadenas de poliubiquitina en proteínas dañadas u obsoletas y las fragmentan en péptidos cortos.',
     },
     position: { x: -16.5, y: 14.4, z: -38.0 },
     radius: 3.5,
@@ -123,11 +123,11 @@ export const ORGANELLES: OrganelleDef[] = [
   },
   {
     id: 'endosomes',
-    name: { en: 'Endosomes & Transport Vesicles', es: 'Endosomas y Vesículas de Transporte' },
-    subtitle: { en: 'Dynamic Membrane Trafficking Stations', es: 'Estaciones Dinámicas de Tráfico Membranoso' },
+    name: { en: 'Endosomes & Transport Vesicles', es: 'Endosomas y vesículas de transporte' },
+    subtitle: { en: 'Dynamic Membrane Trafficking Stations', es: 'Estaciones dinámicas de tráfico membranoso' },
     description: {
       en: 'Sorting compartments that receive internalized plasma membrane receptors and route them either back to the cell surface or onward toward lysosomal degradation.',
-      es: 'Compartimentos de clasificación que reciben receptores internalizados de la membrana plasmática y los devuelven a la superficie o los envían hacia la degradación lisosomal.',
+      es: 'Compartimentos de clasificación que reciben receptores retirados de la membrana plasmática y deciden si devolverlos a la superficie o enviarlos al lisosoma.',
     },
     position: { x: -25.0, y: 9.2, z: 34.5 },
     radius: 4.0,
@@ -138,11 +138,11 @@ export const ORGANELLES: OrganelleDef[] = [
   },
   {
     id: 'cytoskeleton',
-    name: { en: 'Cytoskeleton Highways', es: 'Autopistas del Citoesqueleto' },
-    subtitle: { en: 'Microtubule Tracks & Actin Scaffolding', es: 'Vías de Microtúbulos y Andamiaje de Actina' },
+    name: { en: 'Cytoskeleton Highways', es: 'Autopistas del citoesqueleto' },
+    subtitle: { en: 'Microtubule Tracks & Actin Scaffolding', es: 'Rutas de microtúbulos y soporte de actina' },
     description: {
       en: 'Polarized microtubules and actin filaments serve as directional railways for kinesin, dynein, and myosin motors, while apolar intermediate filaments reinforce mechanical tensile strength.',
-      es: 'Los microtúbulos y filamentos de actina polarizados sirven de vías direccionales para quinesina, dineína y miosina, mientras los filamentos intermedios apolares aportan resistencia mecánica.',
+      es: 'Los microtúbulos y filamentos de actina actúan como rieles direccionales para los motores quinesina, dineína y miosina, mientras que los filamentos intermedios aportan resistencia mecánica.',
     },
     position: { x: -9.5, y: 6.2, z: 14.0 },
     radius: 3.2,
@@ -153,11 +153,11 @@ export const ORGANELLES: OrganelleDef[] = [
   },
   {
     id: 'plasma_membrane',
-    name: { en: 'Plasma Membrane & Receptors', es: 'Membrana Plasmática y Receptores' },
-    subtitle: { en: 'Selective Bilayer & Signal Transduction Frontier', es: 'Bicapa Selectiva y Frontera de Transducción de Señales' },
+    name: { en: 'Plasma Membrane & Receptors', es: 'Membrana plasmática y receptores' },
+    subtitle: { en: 'Selective Bilayer & Signal Transduction Frontier', es: 'Bicapa selectiva y frontera de señalización' },
     description: {
       en: 'The semi-permeable phospholipid bilayer separating cytosol from the extracellular world. Embedded transmembrane receptors sense external ligands and relay biochemical signals inside.',
-      es: 'La bicapa fosfolipídica semipermeable que separa el citosol del entorno extracelular. Los receptores transmembrana detectan ligandos externos y transmiten señales bioquímicas hacia el interior.',
+      es: 'La bicapa fosfolipídica semipermeable que separa el interior celular del exterior. Sus receptores transmembrana detectan ligandos externos y transmiten la señal hacia dentro.',
     },
     position: { x: 0, y: 9.2, z: 47.0 },
     radius: 6.2,
@@ -171,14 +171,14 @@ export const ORGANELLES: OrganelleDef[] = [
 export const MISSION_CATALOG: MissionCatalogItem[] = [
   {
     id: 'from-gene-to-signal',
-    title: { en: 'From Gene to Signal', es: 'Del Gen a la Señal' },
+    title: { en: 'From Gene to Signal', es: 'Del gen a la señal' },
     concepts: {
       en: 'Integrated 13-stage campaign: Chromatin → Transcription → mRNA Export → SRP/ER Translation → Folding → Golgi → Secretion → Signaling Cascade → Transcriptional Feedback',
-      es: 'Campaña integrada de 13 etapas: Cromatina → Transcripción → Exportación ARNm → Traducción SRP/RE → Plegamiento → Golgi → Secreción → Cascada de Señalización → Retroalimentación Transcripcional',
+      es: 'Campaña completa de 13 etapas: cromatina → transcripción → exportación del ARNm → traducción en el RE → plegamiento → Golgi → secreción → cascada de señalización → respuesta transcripcional',
     },
     summary: {
       en: 'The cell is blind to an extracellular growth cue because its membrane receptor gene lies silenced. Guide the full molecular journey from chromatin activation to a living transcriptional response.',
-      es: 'La célula no puede responder a una señal extracelular porque carece de un receptor funcional. Guía el viaje molecular completo desde la activación de la cromatina hasta una nueva respuesta transcripcional.',
+      es: 'La célula no puede captar una señal externa porque carece de un receptor funcional. Acompaña todo el recorrido molecular, desde activar la cromatina hasta generar una nueva respuesta génica.',
     },
     organelleId: 'nucleus',
     status: 'playable',
@@ -186,11 +186,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'the-silent-gene',
-    title: { en: 'The Silent Gene', es: 'El Gen Silencioso' },
-    concepts: { en: 'Chromatin, genome regulation, transcription', es: 'Cromatina, regulación genómica, transcripción' },
+    title: { en: 'The Silent Gene', es: 'El gen silencioso' },
+    concepts: { en: 'Chromatin, genome regulation, transcription', es: 'Cromatina, regulación génica y transcripción' },
     summary: {
       en: 'Remodel heterochromatin domains and assemble enhancers to awaken a repressed metabolic locus.',
-      es: 'Remodela dominios de heterocromatina y ensambla potenciadores para activar un locus metabólico reprimido.',
+      es: 'Remodela la heterocromatina y reúne potenciadores para reactivar un gen metabólico silenciado.',
     },
     organelleId: 'nucleus',
     status: 'playable',
@@ -198,11 +198,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'the-unfinished-message',
-    title: { en: 'The Unfinished Message', es: 'El Mensaje Inacabado' },
+    title: { en: 'The Unfinished Message', es: 'El mensaje incompleto' },
     concepts: { en: 'RNA processing and nuclear export', es: 'Procesamiento del ARN y exportación nuclear' },
     summary: {
       en: 'Resolve alternative splicing defects and attach export receptors before transcripts degrade in the nucleoplasm.',
-      es: 'Resuelve defectos de empalme alternativo y acopla receptores de exportación antes de que el transcrito se degrade.',
+      es: 'Corrige fallos de corte y empalme y añade receptores de exportación antes de que el transcrito se degrade.',
     },
     organelleId: 'nucleus',
     status: 'playable',
@@ -210,11 +210,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'build-the-machine',
-    title: { en: 'Build the Machine', es: 'Construye la Máquina' },
-    concepts: { en: 'Translation and protein synthesis', es: 'Traducción y síntesis proteica' },
+    title: { en: 'Build the Machine', es: 'Construye la máquina' },
+    concepts: { en: 'Translation and protein synthesis', es: 'Traducción y síntesis de proteínas' },
     summary: {
       en: 'Coordinate initiation factors, charged tRNAs, and ribosomal elongation under amino-acid scarcity.',
-      es: 'Coordina factores de iniciación, ARNt cargados y elongación ribosómica bajo escasez de aminoácidos.',
+      es: 'Coordina factores de iniciación, ARNt cargados y elongación ribosómica cuando escasean los aminoácidos.',
     },
     organelleId: 'ribosomes',
     status: 'playable',
@@ -222,11 +222,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'the-protein-that-got-lost',
-    title: { en: 'The Protein That Got Lost', es: 'La Proteína Perdida' },
-    concepts: { en: 'Protein targeting and localization', es: 'Direccionamiento y localización proteica' },
+    title: { en: 'The Protein That Got Lost', es: 'La proteína extraviada' },
+    concepts: { en: 'Protein targeting and localization', es: 'Direccionamiento y localización de proteínas' },
     summary: {
       en: 'Diagnose mutated zip-code peptides (NLS, MTS, ER signal) misrouting enzymes to the wrong organelles.',
-      es: 'Diagnostica péptidos señal mutados (NLS, MTS, señal RE) que desvían enzimas hacia orgánulos equivocados.',
+      es: 'Detecta péptidos señal defectuosos (NLS, MTS y señal del RE) que desvían enzimas al orgánulo equivocado.',
     },
     organelleId: 'rough_er',
     status: 'playable',
@@ -234,11 +234,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'folding-under-pressure',
-    title: { en: 'Folding Under Pressure', es: 'Plegamiento Bajo Presión' },
+    title: { en: 'Folding Under Pressure', es: 'Plegamiento bajo presión' },
     concepts: { en: 'Chaperones, protein folding and quality control', es: 'Chaperonas, plegamiento proteico y control de calidad' },
     summary: {
       en: 'Balance the Unfolded Protein Response (UPR) when heat shock floods the ER lumen with hydrophobic aggregates.',
-      es: 'Equilibra la respuesta a proteínas desplegadas (UPR) cuando el choque térmico inunda el lumen del RE.',
+      es: 'Equilibra la respuesta a proteínas mal plegadas (UPR) cuando el choque térmico satura el lumen del RE.',
     },
     organelleId: 'rough_er',
     status: 'playable',
@@ -246,7 +246,7 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'package-outside-world',
-    title: { en: 'A Package for the Outside World', es: 'Un Paquete para el Exterior' },
+    title: { en: 'A Package for the Outside World', es: 'Un envío al exterior' },
     concepts: { en: 'ER, Golgi, vesicular transport and secretion', es: 'RE, Golgi, transporte vesicular y secreción' },
     summary: {
       en: 'Direct COPII, COPI, and SNARE-mediated vesicular traffic from ER exit sites to regulated exocytosis.',
@@ -258,11 +258,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'the-message-from-outside',
-    title: { en: 'The Message from Outside', es: 'El Mensaje del Exterior' },
+    title: { en: 'The Message from Outside', es: 'El mensaje del exterior' },
     concepts: { en: 'Receptors and signal transduction', es: 'Receptores y transducción de señales' },
     summary: {
       en: 'Untangle crosstalk between GPCR cAMP pathways and receptor tyrosine kinase phosphorylation cascades.',
-      es: 'Desenreda la señalización cruzada entre receptores GPCR y cascadas de fosforilación de receptores tirosina quinasa.',
+      es: 'Coordina la señalización cruzada entre receptores GPCR y cascadas de fosforilación de receptores tirosina quinasa.',
     },
     organelleId: 'plasma_membrane',
     status: 'playable',
@@ -270,11 +270,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'the-disappearing-receptor',
-    title: { en: 'The Disappearing Receptor', es: 'El Receptor que Desaparece' },
+    title: { en: 'The Disappearing Receptor', es: 'El receptor desaparecido' },
     concepts: { en: 'Endocytosis, recycling and membrane dynamics', es: 'Endocitosis, reciclaje y dinámica de membrana' },
     summary: {
       en: 'Guide clathrin-coated pits and early endosome sorting to prevent receptor desensitization.',
-      es: 'Guía vesículas recubiertas de clatrina y endosomas tempranos para regular la desensibilización del receptor.',
+      es: 'Guía las vesículas de clatrina y los endosomas tempranos para renovar el receptor y evitar que pierda sensibilidad.',
     },
     organelleId: 'endosomes',
     status: 'playable',
@@ -282,14 +282,14 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'take-out-the-garbage',
-    title: { en: 'Take Out the Garbage', es: 'Sacar la Basura' },
+    title: { en: 'Take Out the Garbage', es: 'Sacar la basura' },
     concepts: {
       en: '7-stage proteostasis campaign: ERAD Triage → K48 Ubiquitin → 26S Proteasome → PINK1/Parkin Mitophagy → Autophagosome → V-ATPase → Autolysosome',
-      es: 'Campaña de proteostasis de 7 etapas: ERAD → Ubiquitina K48 → Proteasoma 26S → Mitofagia PINK1/Parkin → Autofagosoma → V-ATPasa → Autolisosoma',
+      es: 'Campaña de limpieza celular de 7 etapas: ERAD → ubiquitina K48 → proteasoma 26S → mitofagia PINK1/Parkin → autofagosoma → V-ATPasa → autolisosoma',
     },
     summary: {
       en: 'Clear overwhelming ER stress by tagging misfolded proteins with K48 polyubiquitin for the 26S proteasome and recycling a ROS-leaking mitochondrion through an acidified autolysosome.',
-      es: 'Elimina el estrés del RE etiquetando proteínas mal plegadas con poliubiquitina K48 para el proteasoma 26S y reciclando una mitocondria dañada en un autolisosoma ácido.',
+      es: 'Alivia el estrés del RE marcando proteínas mal plegadas con poliubiquitina K48 para el proteasoma 26S y reciclando una mitocondria dañada en un autolisosoma ácido.',
     },
     organelleId: 'lysosomes',
     status: 'playable',
@@ -297,14 +297,14 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'energy-crisis',
-    title: { en: 'Energy Crisis', es: 'Crisis Energética' },
+    title: { en: 'Energy Crisis', es: 'Crisis energética' },
     concepts: {
       en: '7-stage bioenergetics campaign: Pyruvate Import → TCA Cycle → ETC Complexes I, III & IV → Proton-Motive Force → F₀F₁ ATP Synthase → ANT Export',
-      es: 'Campaña bioenergética de 7 etapas: Piruvato → Ciclo de Krebs → Complejos I, III y IV → Fuerza Protón-Motriz → ATP Sintasa F₀F₁ → Exportación ANT',
+      es: 'Campaña bioenergética de 7 etapas: piruvato → ciclo de Krebs → complejos I, III y IV → fuerza protón-motriz → ATP sintasa F₀F₁ → exportación ANT',
     },
     summary: {
       en: 'Cellular ATP has collapsed! Step inside the mitochondrial cristae to restart pyruvate import, drive NADH electron transport onto O₂, spin F₀F₁ ATP synthase, and export fresh ATP.',
-      es: '¡El ATP celular ha colapsado! Entra en las crestas mitocondriales para reiniciar la entrada de piruvato, la cadena respiratoria hacia el O₂, la ATP sintasa F₀F₁ y la exportación por ANT.',
+      es: '¡El ATP de la célula se ha desplomado! Entra en las crestas mitocondriales para reactivar la entrada de piruvato, la cadena respiratoria hacia el O₂, la ATP sintasa F₀F₁ y la exportación por ANT.',
     },
     organelleId: 'mitochondria',
     status: 'playable',
@@ -312,11 +312,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'the-broken-membrane',
-    title: { en: 'The Broken Membrane', es: 'La Membrana Rota' },
+    title: { en: 'The Broken Membrane', es: 'La membrana desgarrada' },
     concepts: { en: 'Membrane repair and homeostasis', es: 'Reparación de membrana y homeostasis' },
     summary: {
       en: 'Sense Ca²⁺ influx from a plasma membrane lesion and recruit lipid vesicles and ESCRT complexes to seal the breach.',
-      es: 'Detecta la entrada de Ca²⁺ ante una lesión de membrana y recluta vesículas lipídicas y complejos ESCRT para sellarla.',
+      es: 'Detecta la entrada de Ca²⁺ ante una rotura de la membrana y moviliza vesículas lipídicas y complejos ESCRT para sellarla.',
     },
     organelleId: 'plasma_membrane',
     status: 'playable',
@@ -324,11 +324,11 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
   },
   {
     id: 'should-we-divide',
-    title: { en: 'Should We Divide?', es: '¿Debemos Dividirnos?' },
+    title: { en: 'Should We Divide?', es: '¿Es momento de dividirse?' },
     concepts: { en: 'Cell cycle, DNA damage and apoptosis', es: 'Ciclo celular, daño al ADN y apoptosis' },
     summary: {
       en: 'Evaluate p53 DNA-damage checkpoints to decide between repair arrest, mitosis, or programmed cell death.',
-      es: 'Evalúa los puntos de control de daño al ADN mediados por p53 para decidir entre reparación, mitosis o apoptosis.',
+      es: 'Evalúa los puntos de control del daño al ADN mediados por p53 para decidir entre frenar y reparar, dividirse o activar la apoptosis.',
     },
     organelleId: 'nucleus',
     status: 'playable',

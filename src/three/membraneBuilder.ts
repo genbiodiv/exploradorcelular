@@ -144,28 +144,30 @@ export function buildPlasmaMembraneFeatures(cellRadius: number): PlasmaMembraneD
       animatedParts.push(crown);
     }
 
+    const raftId = `lipid-raft-${idx}`;
+    raftGroup.userData.__structureId = raftId;
     const worldPos = placeOnDome(raftGroup, theta, elev);
     group.add(raftGroup);
 
-    // Make every lipid raft inspectable with the Scanner [1] or zoomable!
+    // Make every lipid raft directly interactable & readable to awaken its colors!
     const proxy = new THREE.Mesh(new THREE.SphereGeometry(4.2, 8, 8), hitProxyMat);
     proxy.position.set(worldPos.x, worldPos.y, worldPos.z);
-    proxy.userData = { membraneFeatureId: `lipid-raft-${idx}` };
+    proxy.userData = { membraneFeatureId: raftId };
     group.add(proxy);
 
     inspectables.push({
-      id: `lipid-raft-${idx}`,
-      name: { en: 'Cholesterol-Rich Lipid Raft', es: 'Balsa Lipídica Rica en Colesterol' },
-      compartment: { en: 'Outer Plasma Membrane Microdomain', es: 'Microdominio de Membrana Plasmática' },
+      id: raftId,
+      name: { en: 'Cholesterol-Rich Lipid Raft', es: 'Balsa lipídica rica en colesterol' },
+      compartment: { en: 'Outer Plasma Membrane Microdomain', es: 'Microdominio de la membrana plasmática' },
       functionDesc: {
         en: 'Tightly packed sphingolipid and cholesterol microdomain that concentrates signaling receptors (GPCRs, RTKs, GPI-anchored proteins) into rapid response hubs.',
-        es: 'Microdominio compacto de esfingolípidos y colesterol que agrupa receptores (GPCR, RTK y proteínas ancladas a GPI) para acelerar la señalización.',
+        es: 'Zona compacta de esfingolípidos y colesterol que agrupa receptores (GPCR, RTK y proteínas ancladas a GPI) para acelerar la respuesta a señales.',
       },
-      stateLabel: { en: 'Ordered Signaling Platform', es: 'Plataforma Ordenada de Señalización' },
+      stateLabel: { en: 'Ordered Signaling Platform', es: 'Plataforma ordenada de señalización' },
       partners: { en: 'Cholesterol · Sphingolipids · Caveolin-1 · GPCR/RTK Dimers', es: 'Colesterol · Esfingolípidos · Caveolina-1 · Dímeros GPCR/RTK' },
       actionHint: {
-        en: 'Use Zoom [Z] → Complex / Molecule to inspect clustered signaling proteins inside this lipid raft.',
-        es: 'Usa Zoom [Z] → Complejo / Molécula para inspeccionar los receptores agrupados en esta balsa lipídica.',
+        en: '[E / Click] Read about this structure & awaken its color',
+        es: '[E / Clic] Leer sobre esta estructura y darle color',
       },
       accentColor: '#fbbf24',
       position: worldPos,
@@ -249,74 +251,73 @@ export function buildPlasmaMembraneFeatures(cellRadius: number): PlasmaMembraneD
       pGroup.add(head);
     }
 
+    const featureId = `membrane-${spec.kind}-${idx}`;
+    pGroup.userData.__structureId = featureId;
     const worldPos = placeOnDome(pGroup, spec.theta, spec.elev);
     group.add(pGroup);
 
-    // Expose lower-horizon membrane proteins as scannable targets for players exploring the outer wall
-    if (spec.elev <= 10) {
-      const proxy = new THREE.Mesh(new THREE.SphereGeometry(2.3, 8, 8), hitProxyMat);
-      proxy.position.set(worldPos.x, worldPos.y, worldPos.z);
-      const featureId = `membrane-${spec.kind}-${idx}`;
-      proxy.userData = { membraneFeatureId: featureId };
-      group.add(proxy);
+    // Expose every embedded transmembrane protein as an interactive readable structure
+    const proxy = new THREE.Mesh(new THREE.SphereGeometry(2.6, 8, 8), hitProxyMat);
+    proxy.position.set(worldPos.x, worldPos.y, worldPos.z);
+    proxy.userData = { membraneFeatureId: featureId };
+    group.add(proxy);
 
-      const meta =
-        spec.kind === 'glut'
+    const meta =
+      spec.kind === 'glut'
+        ? {
+            name: { en: 'GLUT Glucose Transporter', es: 'Transportador de glucosa GLUT' },
+            functionDesc: {
+              en: 'Transmembrane carrier that imports blood glucose into the cytosol to fuel glycolysis and mitochondrial ATP respiration.',
+              es: 'Proteína transmembrana que deja pasar glucosa hacia el citosol para alimentar la glucólisis y la respiración mitocondrial.',
+            },
+            partners: { en: 'D-Glucose · Hexokinase · Glycolysis', es: 'D-glucosa · Hexoquinasa · Glucólisis' },
+            accent: '#34d399',
+          }
+        : spec.kind === 'pump'
           ? {
-              name: { en: 'GLUT Glucose Transporter', es: 'Transportador de Glucosa GLUT' },
+              name: { en: 'Na⁺/K⁺-ATPase Ion Pump', es: 'Bomba iónica Na⁺/K⁺-ATPasa' },
               functionDesc: {
-                en: 'Transmembrane carrier that imports blood glucose into the cytosol to fuel glycolysis and mitochondrial ATP respiration.',
-                es: 'Proteína transmembrana que importa glucosa al citosol para alimentar la glucólisis y la respiración mitocondrial.',
+                en: 'Uses ATP to pump 3 Na⁺ out and 2 K⁺ in, maintaining membrane potential and powering secondary nutrient import.',
+                es: 'Consume ATP para bombear 3 iones Na⁺ hacia fuera y 2 iones K⁺ hacia dentro, manteniendo el potencial eléctrico de la membrana.',
               },
-              partners: { en: 'D-Glucose · Hexokinase · Glycolysis', es: 'D-Glucosa · Hexoquinasa · Glucólisis' },
-              accent: '#34d399',
+              partners: { en: 'ATP · Na⁺ · K⁺ · Plasma Membrane', es: 'ATP · Na⁺ · K⁺ · Membrana plasmática' },
+              accent: '#38bdf8',
             }
-          : spec.kind === 'pump'
+          : spec.kind === 'channel'
             ? {
-                name: { en: 'Na⁺/K⁺-ATPase Ion Pump', es: 'Bomba Iónica Na⁺/K⁺-ATPasa' },
+                name: { en: 'Gated Ion Channel', es: 'Canal iónico regulado' },
                 functionDesc: {
-                  en: 'Uses ATP to pump 3 Na⁺ out and 2 K⁺ in, maintaining membrane potential and powering secondary nutrient import.',
-                  es: 'Usa ATP para bombear 3 Na⁺ hacia afuera y 2 K⁺ adentro, manteniendo el potencial de membrana.',
+                  en: 'Selective transmembrane pore allowing rapid Ca²⁺, K⁺, or Na⁺ signaling fluxes across the plasma membrane.',
+                  es: 'Poro transmembrana selectivo que permite pasos rápidos de Ca²⁺, K⁺ o Na⁺ a través de la membrana.',
                 },
-                partners: { en: 'ATP · Na⁺ · K⁺ · Plasma Membrane', es: 'ATP · Na⁺ · K⁺ · Membrana Plasmática' },
-                accent: '#38bdf8',
+                partners: { en: 'Ca²⁺ · K⁺ · Membrane Potential', es: 'Ca²⁺ · K⁺ · Potencial de membrana' },
+                accent: '#c084fc',
               }
-            : spec.kind === 'channel'
-              ? {
-                  name: { en: 'Gated Ion Channel', es: 'Canal Iónico Regulado' },
-                  functionDesc: {
-                    en: 'Selective transmembrane pore allowing rapid Ca²⁺, K⁺, or Na⁺ signaling fluxes across the plasma membrane.',
-                    es: 'Poro transmembrana selectivo que permite flujos rápidos de Ca²⁺, K⁺ o Na⁺ a través de la membrana.',
-                  },
-                  partners: { en: 'Ca²⁺ · K⁺ · Membrane Potential', es: 'Ca²⁺ · K⁺ · Potencial de Membrana' },
-                  accent: '#c084fc',
-                }
-              : {
-                  name: { en: 'Integrin Adhesion Dimer', es: 'Dímero de Adhesión Integrina' },
-                  functionDesc: {
-                    en: 'Links the extracellular matrix directly to the internal actin cytoskeleton so the cell senses mechanical force.',
-                    es: 'Conecta la matriz extracelular con el citoesqueleto de actina interno para sentir fuerzas mecánicas.',
-                  },
-                  partners: { en: 'Extracellular Matrix · Talin · Cortical Actin', es: 'Matriz Extracelular · Talina · Actina Cortical' },
-                  accent: '#fb923c',
-                };
+            : {
+                name: { en: 'Integrin Adhesion Dimer', es: 'Dímero de adhesión integrina' },
+                functionDesc: {
+                  en: 'Links the extracellular matrix directly to the internal actin cytoskeleton so the cell senses mechanical force.',
+                  es: 'Conecta la matriz extracelular con el citoesqueleto de actina interno para que la célula perciba fuerzas mecánicas.',
+                },
+                partners: { en: 'Extracellular Matrix · Talin · Cortical Actin', es: 'Matriz extracelular · Talina · Actina cortical' },
+                accent: '#fb923c',
+              };
 
-      inspectables.push({
-        id: featureId,
-        name: meta.name,
-        compartment: { en: 'Outer Plasma Membrane', es: 'Membrana Plasmática Externa' },
-        functionDesc: meta.functionDesc,
-        stateLabel: { en: 'Embedded Transmembrane Complex', es: 'Complejo Transmembrana Activo' },
-        partners: meta.partners,
-        actionHint: {
-          en: 'Zoom in [Z] to Complex or Molecule scale to examine transmembrane helices, or visit the Membrane Portal for missions.',
-          es: 'Acerca el Zoom [Z] a Complejo o Molécula para examinar las hélices transmembrana.',
-        },
-        accentColor: meta.accent,
-        position: worldPos,
-        hitProxy: proxy,
-      });
-    }
+    inspectables.push({
+      id: featureId,
+      name: meta.name,
+      compartment: { en: 'Outer Plasma Membrane', es: 'Membrana plasmática exterior' },
+      functionDesc: meta.functionDesc,
+      stateLabel: { en: 'Embedded Transmembrane Complex', es: 'Complejo transmembrana activo' },
+      partners: meta.partners,
+      actionHint: {
+        en: '[E / Click] Read about this membrane complex & awaken its color',
+        es: '[E / Clic] Leer sobre este complejo y darle color',
+      },
+      accentColor: meta.accent,
+      position: worldPos,
+      hitProxy: proxy,
+    });
   });
 
   return { group, inspectables, animatedParts };

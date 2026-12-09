@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   reducedMotion: false,
   language: 'en',
   terminologyMode: 'molecular',
-  visualAesthetic: 'scientific',
+  visualAesthetic: 'ink_paper',
   showMinimap: true,
   showOrganelleLabels: true,
   showNavAssist: true,
@@ -38,6 +38,7 @@ export const DEFAULT_SAVE: SaveData = {
   discoveredAtlasIds: ['chromatin_dna', 'nuclear_pore'],
   collectedRelicIds: [],
   unlockedConceptIds: [],
+  inspectedStructures: [],
   geneToSignalCheckpoint: 0,
   missionCheckpoints: {},
   totalInteractions: 0,
@@ -107,6 +108,9 @@ export function loadSaveData(): SaveData {
         : DEFAULT_SAVE.discoveredAtlasIds,
       collectedRelicIds: Array.from(relicSet),
       unlockedConceptIds: Array.from(conceptSet),
+      inspectedStructures: Array.isArray(parsed.inspectedStructures)
+        ? Array.from(new Set(parsed.inspectedStructures.filter((s): s is string => typeof s === 'string')))
+        : [],
       missionCheckpoints: rawMap,
     };
   } catch {
@@ -134,6 +138,7 @@ export function resetSaveData(): SaveData {
     discoveredAtlasIds: [...DEFAULT_SAVE.discoveredAtlasIds],
     collectedRelicIds: [],
     unlockedConceptIds: [],
+    inspectedStructures: [],
     missionCheckpoints: {},
   };
 }

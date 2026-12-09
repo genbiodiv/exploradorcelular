@@ -63,6 +63,14 @@ import {
   type MembraneFeatureTarget,
 } from './membraneBuilder';
 import {
+  buildNonMissionStructures,
+  type NonMissionStructureHandle,
+} from './nonMissionBuilders';
+import {
+  getAwakenedStructureIds,
+  shouldCytoskeletonTrackAwaken,
+} from '../engine/colorAwakening';
+import {
   animateProteinNpc,
   buildProteinNpcModel,
   type ProteinNpcHandle,
@@ -81,11 +89,13 @@ export class WebGLUnavailableError extends Error {
 }
 
 export interface ProjectedLabel {
-  id: OrganelleId;
+  id: string;
   x: number;
   y: number;
   distance: number;
   visible: boolean;
+  awakened?: boolean;
+  isNonMission?: boolean;
 }
 
 export interface RendererHudSnapshot {
@@ -167,6 +177,8 @@ export class CellWorldRenderer {
   private cellDivisionGroup = new THREE.Group();
   private organelleHandles: OrganelleMeshHandle[] = [];
   private organelleColliders: SphereCollider[] = [];
+  private nonMissionHandles: NonMissionStructureHandle[] = [];
+  private highwayTrackRefs: Array<{ mesh: THREE.Mesh; from?: OrganelleId; to?: OrganelleId }> = [];
   private membraneInspectables: MembraneFeatureTarget[] = [];
   private membraneAnimatedParts: THREE.Object3D[] = [];
   private moleculeHandles = new Map<string, MoleculeMeshHandle>();
@@ -216,9 +228,9 @@ export class CellWorldRenderer {
   private missionGuideBeacon!: THREE.Mesh;
   private avatar!: PlayerAvatarHandle;
 
-  // 3-Aesthetic Visual Engine (Scientific / Ink-on-Paper / Cosmic Space)
+  // 3-Aesthetic Visual Engine (Ink-on-Paper Default / Scientific / Cosmic Space)
   private aestheticStyler!: SceneAestheticStyler;
-  private activeVisualAesthetic: VisualAestheticMode = 'scientific';
+  private activeVisualAesthetic: VisualAestheticMode = 'ink_paper';
   private hemiLight!: THREE.HemisphereLight;
   private keyLight!: THREE.DirectionalLight;
   private rimLight!: THREE.DirectionalLight;
@@ -229,6 +241,7 @@ export class CellWorldRenderer {
   private cameraMode: CameraMode = 'first_person';
   private aerialBlend = 0;
   private completedMissionIds: string[] = [];
+  private inspectedStructureIds: string[] = [];
   private missionCompletedInLobby = false;
 
   // Player 3D swimming kinematic state
@@ -327,11 +340,13 @@ export class CellWorldRenderer {
     container: HTMLElement,
     initialSettings: GameSettings,
     completedMissions: string[],
-    callbacks: CellWorldCallbacks
+    callbacks: CellWorldCallbacks,
+    inspectedStructures: string[] = []
   ) {
     this.container = container;
     this.settings = { ...initialSettings };
     this.completedMissionIds = [...completedMissions];
+    this.inspectedStructureIds = [...inspectedStructures];
     this.missionCompletedInLobby = completedMissions.length > 0;
     this.callbacks = callbacks;
 
@@ -427,7 +442,7 @@ export class CellWorldRenderer {
     this.cellDivisionGroup.visible = false;
     this.zoomFovCurrent = initialSettings.fov;
 
-    this.applyVisualAesthetic(initialSettings.visualAesthetic ?? 'scientific');
+    this.applyVisualAesthetic(initialSettings.visualAesthetic ?? 'ink_paper');
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -686,31 +701,39 @@ export class CellWorldRenderer {
       ['endosomes', 'plasma_membrane', 3.5],
       ['cytoskeleton', 'ribosomes', 2.4],
     ];
-    const highwayRoutes: Array<[Vec3, Vec3, number]> = [];
+    const highwayRoutes: Array<{ a: Vec3; b: Vec3; lift: number; from?: OrganelleId; to?: OrganelleId }> = [];
     for (const [idA, idB, lift] of highwayPairs) {
       const a = orgById.get(idA);
       const b = orgById.get(idB);
-      if (a && b) highwayRoutes.push([a, b, lift]);
+      if (a && b) highwayRoutes.push({ a, b, lift, from: idA, to: idB });
     }
     // Sweeping overhead volumetric actin filaments spanning the spacious upper cytosol
     highwayRoutes.push(
-      [{ x: -42, y: 8.5, z: -28 }, { x: 42, y: 10.5, z: 28 }, 18.5],
-      [{ x: -40, y: 9.0, z: 30 }, { x: 40, y: 9.2, z: -30 }, 16.5]
+      { a: { x: -42, y: 8.5, z: -28 }, b: { x: 42, y: 10.5, z: 28 }, lift: 18.5 },
+      { a: { x: -40, y: 9.0, z: 30 }, b: { x: 40, y: 9.2, z: -30 }, lift: 16.5 }
     );
 
-    for (const [a, b, lift] of highwayRoutes) {
+    this.highwayTrackRefs = [];
+    for (const route of highwayRoutes) {
       const mid = new THREE.Vector3(
-        (a.x + b.x) * 0.5,
-        (a.y + b.y) * 0.5 + lift,
-        (a.z + b.z) * 0.5
+        (route.a.x + route.b.x) * 0.5,
+        (route.a.y + route.b.y) * 0.5 + route.lift,
+        (route.a.z + route.b.z) * 0.5
       );
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(a.x, a.y, a.z),
+        new THREE.Vector3(route.a.x, route.a.y, route.a.z),
         mid,
-        new THREE.Vector3(b.x, b.y, b.z),
+        new THREE.Vector3(route.b.x, route.b.y, route.b.z),
       ]);
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.19, 6, false), trackMat);
       this.lobbyGroup.add(tube);
+      this.highwayTrackRefs.push({ mesh: tube, from: route.from, to: route.to });
+    }
+
+    // 3b. Dedicated Non-Mission Cytosolic Structures (interactive, readable, color-awakening in Ink & Paper mode)
+    this.nonMissionHandles = buildNonMissionStructures();
+    for (const handle of this.nonMissionHandles) {
+      this.lobbyGroup.add(handle.group);
     }
 
     // 4. All 11 Composite 3D Organelles
@@ -741,6 +764,7 @@ export class CellWorldRenderer {
 
     for (const org of ORGANELLES) {
       const handle = buildOrganelleModel(org, this.textures, this.missionCompletedInLobby);
+      handle.group.userData.__structureId = org.id;
       this.lobbyGroup.add(handle.group);
       this.organelleHandles.push(handle);
       this.organelleColliders.push({
@@ -748,6 +772,18 @@ export class CellWorldRenderer {
         position: org.position,
         radius: org.radius * 0.62,
       });
+    }
+
+    for (const nm of this.nonMissionHandles) {
+      this.organelleColliders.push({
+        id: nm.def.id,
+        position: nm.def.position,
+        radius: nm.def.radius * 0.55,
+      });
+    }
+
+    if (this.aestheticStyler) {
+      this.refreshColorAwakening();
     }
   }
 
@@ -1511,7 +1547,11 @@ export class CellWorldRenderer {
     this.labyrinthGroup.add(this.missionGuideBeacon);
 
     this.syncMissionEntities(entities, currentStageIndex);
-    this.aestheticStyler.applyToSubtree(this.labyrinthGroup, this.activeVisualAesthetic);
+    this.aestheticStyler.applyToSubtree(
+      this.labyrinthGroup,
+      this.activeVisualAesthetic,
+      this.getAwakenedSet()
+    );
   }
 
   private buildOuterSupplyCircleVisuals(
@@ -1666,6 +1706,17 @@ export class CellWorldRenderer {
         haloMat.emissiveIntensity = 0.25;
         handle.targetProgress = 0;
       }
+
+      // Mark completed mission molecular machines so they burst into multicolor in Ink-on-Paper mode
+      handle.group.userData.__structureId = entity.completed ? `mol_done:${entity.id}` : `mol_pending:${entity.id}`;
+    }
+
+    if (this.aestheticStyler && this.activeVisualAesthetic === 'ink_paper') {
+      this.aestheticStyler.applyToSubtree(
+        this.labyrinthGroup,
+        this.activeVisualAesthetic,
+        this.getAwakenedSet()
+      );
     }
   }
 
@@ -2201,6 +2252,61 @@ export class CellWorldRenderer {
     }
   }
 
+  public setInspectedStructures(ids: string[]): void {
+    const prevKey = this.inspectedStructureIds.join(',');
+    const nextKey = ids.join(',');
+    if (prevKey !== nextKey) {
+      this.inspectedStructureIds = [...ids];
+      this.refreshColorAwakening();
+    }
+  }
+
+  public triggerStructureColorBurst(structureId: string): void {
+    const nm = this.nonMissionHandles.find((h) => h.def.id === structureId);
+    if (nm) {
+      this.spawnInteractionBurst(nm.def.position, true, 'scanner');
+      return;
+    }
+    const mem = this.membraneInspectables.find((m) => m.id === structureId);
+    if (mem) {
+      this.spawnInteractionBurst(mem.position, true, 'scanner');
+      return;
+    }
+    const org = ORGANELLES.find((o) => o.id === structureId);
+    if (org) {
+      this.spawnInteractionBurst(org.position, true, 'catalyst');
+    }
+  }
+
+  private getAwakenedSet(): Set<string> {
+    const set = getAwakenedStructureIds(this.completedMissionIds, this.inspectedStructureIds);
+    for (const ent of this.moleculeEntities) {
+      if (ent.completed) {
+        set.add(`mol_done:${ent.id}`);
+      }
+    }
+    return set;
+  }
+
+  private refreshColorAwakening(): void {
+    const awakened = this.getAwakenedSet();
+    for (const track of this.highwayTrackRefs) {
+      if (track.from && track.to) {
+        track.mesh.userData.__awakenedTrack = shouldCytoskeletonTrackAwaken(
+          track.from,
+          track.to,
+          awakened
+        );
+      } else {
+        track.mesh.userData.__awakenedTrack = awakened.has('cytoskeleton');
+      }
+    }
+    if (this.aestheticStyler) {
+      this.aestheticStyler.applyToSubtree(this.lobbyGroup, this.activeVisualAesthetic, awakened);
+      this.aestheticStyler.applyToSubtree(this.labyrinthGroup, this.activeVisualAesthetic, awakened);
+    }
+  }
+
   public setWaypointOrganelle(id: OrganelleId | null): void {
     this.waypointOrganelleId = id;
     if (!id) {
@@ -2339,8 +2445,21 @@ export class CellWorldRenderer {
     this.renderer.toneMappingExposure = preset.exposureScale * this.settings.brightness;
     this.applyAtmosphereForCurrentMode(this.screenState === 'cell_division');
 
-    this.aestheticStyler.applyToSubtree(this.lobbyGroup, mode);
-    this.aestheticStyler.applyToSubtree(this.labyrinthGroup, mode);
+    const awakened = this.getAwakenedSet();
+    for (const track of this.highwayTrackRefs) {
+      if (track.from && track.to) {
+        track.mesh.userData.__awakenedTrack = shouldCytoskeletonTrackAwaken(
+          track.from,
+          track.to,
+          awakened
+        );
+      } else {
+        track.mesh.userData.__awakenedTrack = awakened.has('cytoskeleton');
+      }
+    }
+
+    this.aestheticStyler.applyToSubtree(this.lobbyGroup, mode, awakened);
+    this.aestheticStyler.applyToSubtree(this.labyrinthGroup, mode, awakened);
     this.aestheticStyler.applyToSubtree(this.cellDivisionGroup, mode);
     this.aestheticStyler.applyToSubtree(this.welcomeNpcAnchor, mode);
     if (this.avatar) {
@@ -2361,7 +2480,7 @@ export class CellWorldRenderer {
     }
     this.camera.fov = next.fov;
     this.camera.updateProjectionMatrix();
-    const targetAesthetic = next.visualAesthetic ?? 'scientific';
+    const targetAesthetic = next.visualAesthetic ?? 'ink_paper';
     if (targetAesthetic !== prevAesthetic) {
       this.applyVisualAesthetic(targetAesthetic);
     } else {
@@ -2706,12 +2825,12 @@ export class CellWorldRenderer {
       functionDesc: def.description,
       stateLabel: hasPlayable
         ? anyCompleted
-          ? { en: 'Mission Complete · Organelle Active', es: 'Misión Completada · Orgánulo Activo' }
-          : { en: 'Playable Mission Portal Available', es: 'Portal de Misión Jugable Disponible' }
-        : { en: 'Living Organelle · Future Mission Portal', es: 'Orgánulo Vivo · Portal de Misión Futura' },
+          ? { en: 'Mission Complete · Organelle Active', es: 'Misión completada · Orgánulo activo' }
+          : { en: 'Playable Mission Portal Available', es: 'Misión disponible' }
+        : { en: 'Living Organelle · Future Mission Portal', es: 'Orgánulo · Próximamente' },
       actionHint: {
         en: '[E / Click] Open Mission Portal · [RMB] Scan Organelle',
-        es: '[E / Clic] Abrir Portal · [Clic Der.] Escanear Orgánulo',
+        es: '[E / Clic] Abrir misión · [Clic der.] Ver detalles',
       },
       distance,
       accentColor: def.accentColor,
@@ -2734,7 +2853,7 @@ export class CellWorldRenderer {
       partners: chosenEntity.partners,
       actionHint: {
         en: '[E / Click] Apply Selected Tool · [RMB] Deep Scan',
-        es: '[E / Clic] Aplicar Herramienta · [Clic Der.] Escaneo Profundo',
+        es: '[E / Clic] Usar herramienta · [Clic der.] Ver detalles',
       },
       distance,
       accentColor: chosenEntity.completed ? '#34d399' : '#fbbf24',
@@ -2748,46 +2867,85 @@ export class CellWorldRenderer {
     this.raycaster.far = this.worldMode === 'lobby' ? (isAerial ? 72 : 48) : (isAerial ? 36 : 24);
 
     if (this.worldMode === 'lobby') {
-      const proxies = this.organelleHandles.map((h) => h.hitProxy);
-      let hits = this.raycaster.intersectObjects(proxies, false);
+      const orgProxies = this.organelleHandles.map((h) => h.hitProxy);
+      const nonMissionProxies = this.nonMissionHandles.map((h) => h.hitProxy);
+      const combinedProxies = [...orgProxies, ...nonMissionProxies];
+      let hits = this.raycaster.intersectObjects(combinedProxies, false);
 
-      // In aerial mode, fall back to a forward ray from the Bio-Explorer avatar so walking up to an organelle locks cleanly
+      // In aerial mode, fall back to a forward ray from the Bio-Explorer avatar so walking up to a structure locks cleanly
       if (hits.length === 0 && isAerial) {
         const yawTotal = this.playerYaw + this.sensorYawOffset;
         _avatarOrigin.set(this.playerPos.x, this.playerPos.y, this.playerPos.z);
         _avatarForward.set(-Math.sin(yawTotal), 0.04, -Math.cos(yawTotal)).normalize();
         this.raycaster.set(_avatarOrigin, _avatarForward);
         this.raycaster.far = 42;
-        hits = this.raycaster.intersectObjects(proxies, false);
+        hits = this.raycaster.intersectObjects(combinedProxies, false);
       }
 
       if (hits.length > 0) {
-        const orgId = hits[0].object.userData.organelleId as OrganelleId;
-        const def = ORGANELLES.find((o) => o.id === orgId);
-        if (def) return this.buildOrganelleTarget(def, hits[0].distance);
+        const hitObj = hits[0].object;
+        const nmId = hitObj.userData.nonMissionStructureId as string | undefined;
+        if (nmId) {
+          const nmHandle = this.nonMissionHandles.find((h) => h.def.id === nmId);
+          if (nmHandle) {
+            const awakened = this.inspectedStructureIds.includes(nmHandle.def.id);
+            return {
+              kind: 'structure',
+              id: nmHandle.def.id,
+              name: nmHandle.def.name,
+              compartment: nmHandle.def.compartment,
+              functionDesc: nmHandle.def.functionDesc,
+              stateLabel: awakened
+                ? { en: 'Color Awakened · Structure Read', es: '¡A todo color! · Estructura explorada' }
+                : nmHandle.def.stateLabel,
+              partners: nmHandle.def.partners,
+              actionHint: awakened
+                ? { en: '[E / Click] Read Structure Notes', es: '[E / Clic] Leer sobre esta estructura' }
+                : {
+                    en: '[E / Click] Read about this structure & awaken its color',
+                    es: '[E / Clic] Leer sobre esta estructura y darle color',
+                  },
+              distance: hits[0].distance,
+              accentColor: nmHandle.def.accentColor,
+              isNonMissionStructure: true,
+              colorAwakened: awakened,
+            };
+          }
+        }
+        const orgId = hitObj.userData.organelleId as OrganelleId | undefined;
+        if (orgId) {
+          const def = ORGANELLES.find((o) => o.id === orgId);
+          if (def) return this.buildOrganelleTarget(def, hits[0].distance);
+        }
       }
 
-      // Check outer plasma membrane proteins & cholesterol-rich lipid rafts!
+      // Check outer plasma membrane proteins & cholesterol-rich lipid rafts (non-mission interactive structures)!
       const membraneProxies = this.membraneInspectables.map((m) => m.hitProxy);
       this.raycaster.setFromCamera(_centerNdc, this.camera);
-      this.raycaster.far = 64;
+      this.raycaster.far = 68;
       const memHits = this.raycaster.intersectObjects(membraneProxies, false);
       if (memHits.length > 0) {
         const featId = memHits[0].object.userData.membraneFeatureId as string;
         const feat = this.membraneInspectables.find((m) => m.id === featId);
         if (feat) {
+          const awakened = this.inspectedStructureIds.includes(feat.id);
           return {
-            kind: 'organelle',
+            kind: 'structure',
             id: feat.id,
             name: feat.name,
             compartment: feat.compartment,
             functionDesc: feat.functionDesc,
-            stateLabel: feat.stateLabel,
+            stateLabel: awakened
+              ? { en: 'Color Awakened · Structure Read', es: '¡A todo color! · Estructura explorada' }
+              : feat.stateLabel,
             partners: feat.partners,
-            actionHint: feat.actionHint,
+            actionHint: awakened
+              ? { en: '[E / Click] Read Structure Notes', es: '[E / Clic] Leer sobre esta estructura' }
+              : feat.actionHint,
             distance: memHits[0].distance,
             accentColor: feat.accentColor,
-            portalOrganelleId: 'plasma_membrane',
+            isNonMissionStructure: true,
+            colorAwakened: awakened,
           };
         }
       }
@@ -2875,6 +3033,7 @@ export class CellWorldRenderer {
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     const out: ProjectedLabel[] = [];
+    const awakened = this.getAwakenedSet();
 
     for (const org of ORGANELLES) {
       _proj.set(org.position.x, org.position.y + org.radius * 0.65, org.position.z);
@@ -2896,6 +3055,32 @@ export class CellWorldRenderer {
         y: ((-_proj.y + 1) * 0.5) * height,
         distance: dist,
         visible,
+        awakened: awakened.has(org.id),
+        isNonMission: false,
+      });
+    }
+
+    for (const nm of this.nonMissionHandles) {
+      _proj.set(nm.def.position.x, nm.def.position.y + nm.def.radius * 0.85, nm.def.position.z);
+      const dist = _proj.distanceTo(this.camera.position);
+      _proj.project(this.camera);
+      const visible =
+        _proj.z >= -1 &&
+        _proj.z <= 1 &&
+        _proj.x >= -0.95 &&
+        _proj.x <= 0.95 &&
+        _proj.y >= -0.88 &&
+        _proj.y <= 0.88 &&
+        dist < 62;
+
+      out.push({
+        id: nm.def.id,
+        x: ((_proj.x + 1) * 0.5) * width,
+        y: ((-_proj.y + 1) * 0.5) * height,
+        distance: dist,
+        visible,
+        awakened: awakened.has(nm.def.id),
+        isNonMission: true,
       });
     }
     return out;
@@ -3364,6 +3549,12 @@ export class CellWorldRenderer {
       for (let i = 0; i < this.membraneAnimatedParts.length; i++) {
         const mp = this.membraneAnimatedParts[i];
         mp.rotation.y += dt * (0.65 + (i % 3) * 0.25) * motionScale;
+      }
+      for (const nm of this.nonMissionHandles) {
+        for (let i = 0; i < nm.animatedParts.length; i++) {
+          const part = nm.animatedParts[i];
+          part.rotation.y += dt * (0.38 + i * 0.14) * motionScale;
+        }
       }
     }
 

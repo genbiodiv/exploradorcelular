@@ -261,7 +261,7 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
             ·
           </span>
           <span className="font-mono-num text-[#8dc7d2]">
-            {stageCount} {lang === 'en' ? 'Steps' : 'Pasos'}
+            {stageCount} {lang === 'en' ? 'Steps' : 'pasos'}
           </span>
         </div>
       </div>
@@ -304,7 +304,11 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
             </div>
 
             {/* Dialogue Progress Pips */}
-            <div className="flex items-center gap-1.5 shrink-0" role="tablist" aria-label="Dialogue steps">
+            <div
+              className="flex items-center gap-1.5 shrink-0"
+              role="tablist"
+              aria-label={lang === 'en' ? 'Dialogue steps' : 'Pasos del diálogo'}
+            >
               {Array.from({ length: totalSteps }).map((_, idx) => {
                 const active = idx === stepIndex;
                 return (
@@ -376,7 +380,7 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">{t(UI_STRINGS.returnToLobby, lang)}</span>
-                <span className="sm:hidden">{lang === 'en' ? 'Lobby' : 'Vestíbulo'}</span>
+                <span className="sm:hidden">{lang === 'en' ? 'Lobby' : 'Célula'}</span>
               </button>
 
               {stepIndex > 0 && (

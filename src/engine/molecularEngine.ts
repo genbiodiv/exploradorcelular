@@ -514,7 +514,7 @@ export function evaluateMolecularInteraction(
             entityId,
             message: {
               en: `Emergency reserve pulse from ${entity.name.en}! Complete the remaining Outer Supply Circle stations to reset the loop for full capacity.`,
-              es: `¡Pulso de emergencia desde ${entity.name.es}! Completa las demás estaciones del Círculo Exterior para reiniciar el bucle al 100 %.`,
+              es: `¡Recarga de emergencia en ${entity.name.es}! Completa las demás estaciones del circuito exterior para reiniciar el recorrido al 100 %.`,
             },
             atpDelta: Math.round((entity.atpReward ?? 0) * 0.55),
           },
@@ -534,8 +534,8 @@ export function evaluateMolecularInteraction(
               ? `${entity.name.en} already pulsed this lap. Follow the Outer Supply Circle to "${nextRingStation.name.en}" to complete the loop bonus, or return to the main pathway!`
               : `${entity.name.en} is active. Return to the main pathway!`,
             es: nextRingStation
-              ? `${entity.name.es} ya aportó en esta vuelta. Sigue el Círculo Exterior hacia "${nextRingStation.name.es}" para el bono de vuelta o vuelve a la vía principal.`
-              : `${entity.name.es} está activo. ¡Vuelve a la vía principal!`,
+              ? `${entity.name.es} ya recargó en esta vuelta. Sigue por el circuito exterior hasta «${nextRingStation.name.es}» para conseguir la bonificación de vuelta completa, o regresa al recorrido principal.`
+              : `${entity.name.es} ya está activo. ¡Vuelve al recorrido principal!`,
           },
         },
       };
@@ -577,7 +577,7 @@ export function evaluateMolecularInteraction(
       );
       feedbackMessage = {
         en: `${entity.successMessage.en} Full Outer Supply Circle complete (+12 ATP, +14 Materials, +12 Folding & Membrane, -12 Stress) — the ring has refreshed for another lap anytime!`,
-        es: `${entity.successMessage.es} ¡Vuelta completa al Círculo Exterior (+12 ATP, +14 Materiales, +12 Plegado y Membrana, -12 Estrés) — el anillo se renovó para otra vuelta cuando quieras!`,
+        es: `${entity.successMessage.es} ¡Vuelta completa al circuito exterior! (+12 ATP, +14 materiales, +12 plegado y membrana, -12 estrés). El circuito queda listo para otra vuelta cuando lo necesites.`,
       };
     }
 
@@ -704,7 +704,7 @@ export function evaluateMolecularInteraction(
         entityId,
         message: {
           en: `Insufficient ATP (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Swim out to the Outer Supply Circle's Energy station or energize an ATP Synthase with Catalyze [3].`,
-          es: `ATP insuficiente (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Nada hacia la estación de Energía en el Círculo Exterior o activa una ATP Sintasa con Catalizar [3].`,
+          es: `ATP insuficiente (${Math.round(runtime.cellular.atp)}/${entity.atpCost}). Nada hacia la estación de energía del circuito exterior o activa una ATP sintasa con Catalizar [3].`,
         },
       },
     };
@@ -722,7 +722,7 @@ export function evaluateMolecularInteraction(
         entityId,
         message: {
           en: `Not enough raw molecular materials (${Math.round(runtime.cellular.resources)}/${effectiveResourceCost}). Swim onto the Outer Supply Circle to replenish building blocks (amino acids, nucleotides, sugars, or donors)!`,
-          es: `Faltan materiales moleculares (${Math.round(runtime.cellular.resources)}/${effectiveResourceCost}). ¡Nada al Círculo Exterior para reponer bloques básicos (aminoácidos, nucleótidos, azúcares o donadores)!`,
+          es: `Faltan materiales básicos (${Math.round(runtime.cellular.resources)}/${effectiveResourceCost}). ¡Nada hacia el circuito exterior para reponer suministros (aminoácidos, nucleótidos, azúcares o cofactores)!`,
         },
       },
     };
@@ -740,7 +740,7 @@ export function evaluateMolecularInteraction(
         entityId,
         message: {
           en: 'Folding capacity is depleted! Swim to the Outer Supply Circle’s Chaperone/Folding station or clear misfolded aggregates with Degrade/Recycle [6].',
-          es: '¡Capacidad de plegamiento agotada! Nada a la estación de Chaperonas del Círculo Exterior o limpia agregados con Degradar/Reciclar [6].',
+          es: '¡Capacidad de plegamiento agotada! Nada a la estación de chaperonas del circuito exterior o limpia los agregados con Degradar / Reciclar [6].',
         },
       },
     };
@@ -758,7 +758,7 @@ export function evaluateMolecularInteraction(
         entityId,
         message: {
           en: 'Membrane lipid reserves are critically low! Swim onto the Outer Supply Circle to replenish phospholipids, Ca²⁺, or lipid rafts.',
-          es: '¡Reservas lipídicas de membrana muy bajas! Nada al Círculo Exterior para reponer fosfolípidos, Ca²⁺ o balsas lipídicas.',
+          es: '¡Las reservas de lípidos de membrana están muy bajas! Nada hacia el circuito exterior para reponer fosfolípidos, Ca²⁺ o balsas lipídicas.',
         },
       },
     };

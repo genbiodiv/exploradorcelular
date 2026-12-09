@@ -8,27 +8,27 @@ export const UI_STRINGS = {
   },
   subtitle: {
     en: 'The Living Labyrinth',
-    es: 'El Laberinto Vivo',
+    es: 'El laberinto vivo',
   },
   enterCell: {
     en: 'Enter the Cell',
-    es: 'Entrar a la Célula',
+    es: 'Entrar en la célula',
   },
   continueCell: {
     en: 'Resume Last Save',
-    es: 'Reanudar Última Partida',
+    es: 'Continuar partida',
   },
   startOver: {
     en: 'Start Over',
-    es: 'Empezar de Nuevo',
+    es: 'Empezar de cero',
   },
   confirmStartOver: {
     en: 'Reset all saved missions & artifacts and start fresh?',
-    es: '¿Reiniciar todas las misiones y artefactos guardados y empezar de cero?',
+    es: '¿Seguro que quieres borrar todo tu progreso y empezar desde cero?',
   },
   confirmResetBtn: {
     en: 'Yes, Start Over',
-    es: 'Sí, Empezar de Nuevo',
+    es: 'Sí, empezar de cero',
   },
   cancel: {
     en: 'Cancel',
@@ -36,67 +36,67 @@ export const UI_STRINGS = {
   },
   languageStyleLabel: {
     en: 'Explanation Style',
-    es: 'Nivel de Lenguaje',
+    es: 'Nivel de lenguaje',
   },
   visualStyleLabel: {
     en: 'Visual Aesthetic',
-    es: 'Estética Visual',
+    es: 'Estilo visual',
   },
   cycleVisualStyle: {
     en: 'Switch Visual Style',
-    es: 'Cambiar Estética Visual',
+    es: 'Cambiar estilo visual',
   },
   watchCellDivision: {
     en: 'Watch Cell Division',
-    es: 'Ver División Celular',
+    es: 'Ver división celular',
   },
   beginCellDivision: {
     en: 'Trigger Cell Division (Mitosis)',
-    es: 'Iniciar División Celular (Mitosis)',
+    es: 'Iniciar división celular (mitosis)',
   },
   startNewCellCycle: {
     en: 'Start Over (New Cell Cycle)',
-    es: 'Empezar de Nuevo (Nuevo Ciclo)',
+    es: 'Empezar un nuevo ciclo',
   },
   replayDivision: {
     en: 'Replay Division',
-    es: 'Repetir División',
+    es: 'Volver a ver la división',
   },
   keepExploring: {
     en: 'Keep Exploring Cell',
-    es: 'Seguir Explorando',
+    es: 'Seguir explorando',
   },
   skipToFinale: {
     en: 'Skip to Daughter Cells',
-    es: 'Saltar al Final',
+    es: 'Ir al final',
   },
   cellDivisionCompleteTitle: {
     en: 'Cell Division Complete — Two Living Cells!',
-    es: '¡División Celular Completa — Dos Células Vivas!',
+    es: '¡División celular completada: dos células vivas!',
   },
   settings: {
     en: 'Settings',
-    es: 'Configuración',
+    es: 'Ajustes',
   },
   sensorCalibration: {
     en: 'Sensor Calibration',
-    es: 'Calibración de Sensores',
+    es: 'Calibrar sensores',
   },
   controlsHintDesktop: {
     en: 'Space + Arrows/WASD Swim · Shift + Arrows/WASD Rotate · Mouse Drag Look · E / Click Interact · V Camera · I Trove · M Map · Esc Pause',
-    es: 'Espacio + Flechas/WASD Nadar · Shift + Flechas/WASD Girar · Ratón Mirar · E / Clic Interactuar · V Cámara · I Tesoro · M Mapa · Esc Pausa',
+    es: 'Espacio + Flechas/WASD: nadar · Shift + Flechas/WASD: girar · Arrastrar: mirar · E / Clic: interactuar · V: cámara · I: colección · M: mapa · Esc: pausa',
   },
   controlsHintMobile: {
     en: 'Left Stick Swim · Up/Down Dive · Right Drag Look · Action Buttons to Interact & Scan',
-    es: 'Joystick Nadar · Subir/Bajar · Arrastrar Der. Mirar · Botones para Interactuar y Escanear',
+    es: 'Joystick izq.: nadar · Subir/Bajar · Arrastrar der.: mirar · Botones: interactuar y escanear',
   },
   cellLobby: {
     en: 'Living Cell Lobby',
-    es: 'Vestíbulo Celular Vivo',
+    es: 'Interior de la célula',
   },
   activeMission: {
     en: 'Active Mission',
-    es: 'Misión Activa',
+    es: 'Misión activa',
   },
   objective: {
     en: 'Objective',
@@ -108,11 +108,11 @@ export const UI_STRINGS = {
   },
   lobbyObjectiveIdle: {
     en: 'Explore the organelles in first person. Approach the Nucleus or open the Map [M] to enter "From Gene to Signal".',
-    es: 'Explora los orgánulos en primera persona. Acércate al Núcleo o abre el Mapa [M] para entrar en "Del Gen a la Señal".',
+    es: 'Explora los orgánulos en primera persona. Acércate al núcleo o abre el mapa [M] para iniciar «Del gen a la señal».',
   },
   lobbyObjectiveDone: {
     en: 'Cell receptor pathway active! Continue exploring the living cell or replay "From Gene to Signal".',
-    es: '¡Vía del receptor activa! Sigue explorando la célula viva o repite "Del Gen a la Señal".',
+    es: '¡La vía del receptor ya está activa! Sigue explorando la célula o vuelve a jugar «Del gen a la señal».',
   },
   interactPrompt: {
     en: 'Interact',
@@ -124,15 +124,15 @@ export const UI_STRINGS = {
   },
   enterPortal: {
     en: 'Open Mission Portal',
-    es: 'Abrir Portal de Misión',
+    es: 'Ver misiones',
   },
   clickToLock: {
     en: 'Shift + Arrows/WASD to rotate · Space + Arrows/WASD to swim · Drag also looks',
-    es: 'Shift + Flechas/WASD para girar · Espacio + Flechas/WASD para nadar · Arrastrar también mira',
+    es: 'Shift + Flechas/WASD para girar · Espacio + Flechas/WASD para nadar · También puedes arrastrar para mirar',
   },
   map: {
     en: 'Cell Map',
-    es: 'Mapa Celular',
+    es: 'Mapa celular',
   },
   journal: {
     en: 'Journal',
@@ -140,31 +140,31 @@ export const UI_STRINGS = {
   },
   atlas: {
     en: 'Molecular Atlas',
-    es: 'Atlas Molecular',
+    es: 'Atlas molecular',
   },
   trove: {
     en: 'Inventory & Concept Trove',
-    es: 'Inventario y Tesoro Conceptual',
+    es: 'Colección y conceptos',
   },
   inventoryTab: {
     en: 'Molecular Inventory',
-    es: 'Inventario Molecular',
+    es: 'Colección molecular',
   },
   conceptsTab: {
     en: 'Concept Trove',
-    es: 'Tesoro Conceptual',
+    es: 'Conceptos clave',
   },
   rewardsAcquired: {
     en: 'Mission Rewards Acquired',
-    es: 'Recompensas de Misión Obtenidas',
+    es: 'Recompensas obtenidas',
   },
   openTrove: {
     en: 'Open Inventory & Trove',
-    es: 'Abrir Inventario y Tesoro',
+    es: 'Ver colección y conceptos',
   },
   swimElevation: {
     en: 'Depth',
-    es: 'Altitud',
+    es: 'Altura',
   },
   pause: {
     en: 'Pause',
@@ -180,31 +180,31 @@ export const UI_STRINGS = {
   },
   cameraView: {
     en: 'Camera View',
-    es: 'Vista de Cámara',
+    es: 'Cámara',
   },
   cameraFirstPerson: {
     en: '1st Person',
-    es: '1ª Persona',
+    es: '1.ª persona',
   },
   cameraAerial: {
     en: 'Aerial View',
-    es: 'Vista Aérea',
+    es: 'Vista aérea',
   },
   returnToLobby: {
     en: 'Return to Cell Lobby',
-    es: 'Volver al Vestíbulo Celular',
+    es: 'Volver al interior celular',
   },
   returnToTitle: {
     en: 'Title Screen',
-    es: 'Pantalla Inicial',
+    es: 'Menú principal',
   },
   restartMission: {
     en: 'Restart Mission',
-    es: 'Reiniciar Misión',
+    es: 'Reiniciar misión',
   },
   jumpToCheckpoint: {
     en: 'Return to Checkpoint',
-    es: 'Volver al Punto de Control',
+    es: 'Volver al punto de control',
   },
   close: {
     en: 'Close',
@@ -212,11 +212,11 @@ export const UI_STRINGS = {
   },
   playable: {
     en: 'Playable Campaign',
-    es: 'Campaña Jugable',
+    es: 'Disponible',
   },
   comingSoon: {
     en: 'Planned Expansion',
-    es: 'Expansión Planificada',
+    es: 'Próximamente',
   },
   completed: {
     en: 'Completed',
@@ -224,19 +224,19 @@ export const UI_STRINGS = {
   },
   launchMission: {
     en: 'Enter Molecular Labyrinth',
-    es: 'Entrar al Laberinto Molecular',
+    es: 'Iniciar misión',
   },
   resumeCheckpoint: {
     en: 'Resume from Checkpoint',
-    es: 'Reanudar desde Punto de Control',
+    es: 'Continuar desde el punto de control',
   },
   notImplementedNote: {
     en: 'Portal architecture prepared for future curriculum module.',
-    es: 'Portal preparado para futuro módulo curricular.',
+    es: 'Este portal estará disponible en una futura expansión.',
   },
   showHint: {
     en: 'Biology Guide',
-    es: 'Guía Biológica',
+    es: 'Pista biológica',
   },
   missionBriefing: {
     en: 'Mission Intro',
@@ -244,27 +244,27 @@ export const UI_STRINGS = {
   },
   welcomeProteinHost: {
     en: 'Your Protein Guide',
-    es: 'Tu Proteína Guía',
+    es: 'Tu proteína guía',
   },
   welcomeProblemHeading: {
     en: 'What is happening right now',
-    es: 'Qué está pasando ahora mismo',
+    es: '¿Qué está ocurriendo ahora?',
   },
   welcomeWhyHeading: {
     en: 'Why this job matters to the cell',
-    es: 'Por qué este trabajo importa a la célula',
+    es: '¿Por qué es vital para la célula?',
   },
   welcomeConsequenceHeading: {
     en: 'What happens to the cell if this fails',
-    es: 'Qué le pasa a la célula si esto falla',
+    es: '¿Qué pasa si este proceso falla?',
   },
   beginMission: {
     en: 'Start Mission',
-    es: 'Comenzar Misión',
+    es: 'Comenzar misión',
   },
   continueMission: {
     en: 'Continue Mission',
-    es: 'Continuar Misión',
+    es: 'Continuar misión',
   },
   dialogueNext: {
     en: 'Next',
@@ -276,15 +276,15 @@ export const UI_STRINGS = {
   },
   dialogueSkip: {
     en: 'Skip Intro',
-    es: 'Saltar Intro',
+    es: 'Saltar intro',
   },
   energyDemandHeading: {
     en: 'Energy & Raw Materials Needed',
-    es: 'Energía y Materiales Necesarios',
+    es: 'Energía y recursos necesarios',
   },
   zoomScaleLabel: {
     en: 'Zoom Scale',
-    es: 'Escala de Zoom',
+    es: 'Escala de zoom',
   },
   zoomShortcutHint: {
     en: 'Wheel or [ / ] / Z',
@@ -292,19 +292,19 @@ export const UI_STRINGS = {
   },
   supplySideQuest: {
     en: 'Outer Supply Circle',
-    es: 'Círculo de Suministro',
+    es: 'Circuito de suministros',
   },
   outerCircleLapHint: {
     en: 'Visit any outer station to refill · 4/4 refreshes loop',
-    es: 'Visita cualquier estación exterior · 4/4 renueva bucle',
+    es: 'Visita cualquier estación exterior para recargar · 4/4 renueva el circuito',
   },
   reserveLowAlert: {
     en: 'Low Reserve',
-    es: 'Reserva Baja',
+    es: 'Reserva baja',
   },
   supplyComplete: {
     en: 'All Reserves Balanced',
-    es: 'Reservas Equilibradas',
+    es: 'Reservas equilibradas',
   },
   materialsLabel: {
     en: 'Materials',
@@ -312,7 +312,7 @@ export const UI_STRINGS = {
   },
   howToAdvance: {
     en: 'How to Advance',
-    es: 'Cómo Avanzar',
+    es: 'Cómo avanzar',
   },
   targetStation: {
     en: 'Target',
@@ -332,27 +332,27 @@ export const UI_STRINGS = {
   },
   faceTarget: {
     en: 'Face Target [R]',
-    es: 'Mirar Objetivo [R]',
+    es: 'Mirar al objetivo [R]',
   },
   whyItMatters: {
     en: 'Biological Mechanism',
-    es: 'Mecanismo Biológico',
+    es: 'Mecanismo biológico',
   },
   lobbyNextStepIdle: {
     en: 'Approach the Nucleus ahead (or open Cell Map [M]) and press [E] to launch "From Gene to Signal".',
-    es: 'Acércate al Núcleo adelante (o abre el Mapa [M]) y pulsa [E] para iniciar "Del Gen a la Señal".',
+    es: 'Acércate al núcleo que tienes delante (o abre el mapa [M]) y pulsa [E] para empezar «Del gen a la señal».',
   },
   lobbyNextStepNear: {
     en: 'Press [E] or click the button below to inspect this organelle and open its mission portal.',
-    es: 'Pulsa [E] o el botón inferior para inspeccionar este orgánulo y abrir su portal de misión.',
+    es: 'Pulsa [E] o el botón de abajo para inspeccionar este orgánulo y ver sus misiones.',
   },
   hideTools: {
     en: 'Hide Tools',
-    es: 'Ocultar Herramientas',
+    es: 'Ocultar herramientas',
   },
   showTools: {
     en: 'Show Tools',
-    es: 'Mostrar Herramientas',
+    es: 'Mostrar herramientas',
   },
   guideTab: {
     en: 'Guide',
@@ -360,23 +360,23 @@ export const UI_STRINGS = {
   },
   hideGuidePanel: {
     en: 'Close Guide Panel [H]',
-    es: 'Cerrar Panel Guía [H]',
+    es: 'Ocultar guía [H]',
   },
   showGuidePanel: {
     en: 'Open Guide Panel [H]',
-    es: 'Abrir Panel Guía [H]',
+    es: 'Mostrar guía [H]',
   },
   magnifyEnter: {
     en: 'Magnifying to Molecular Scale (×100,000)...',
-    es: 'Ampliando a Escala Molecular (×100.000)...',
+    es: 'Acercándonos a escala molecular (×100.000)...',
   },
   magnifyExit: {
     en: 'Returning to Cellular Scale...',
-    es: 'Regresando a Escala Celular...',
+    es: 'Volviendo a escala celular...',
   },
   cellularDynamics: {
     en: 'Cellular Dynamics',
-    es: 'Dinámica Celular',
+    es: 'Estado celular',
   },
   atp: {
     en: 'ATP',
@@ -388,7 +388,7 @@ export const UI_STRINGS = {
   },
   foldingCap: {
     en: 'Folding Cap.',
-    es: 'Cap. Plegado',
+    es: 'Plegado',
   },
   signaling: {
     en: 'Signaling',
@@ -408,7 +408,7 @@ export const UI_STRINGS = {
   },
   scannerTitle: {
     en: 'Molecular Scanner',
-    es: 'Escáner Molecular',
+    es: 'Escáner molecular',
   },
   compartmentLabel: {
     en: 'Compartment',
@@ -416,91 +416,91 @@ export const UI_STRINGS = {
   },
   stateLabel: {
     en: 'Current State',
-    es: 'Estado Actual',
+    es: 'Estado actual',
   },
   signalLabel: {
     en: 'Targeting Signal',
-    es: 'Señal de Destino',
+    es: 'Señal de destino',
   },
   partnersLabel: {
     en: 'Interaction Partners',
-    es: 'Socios de Interacción',
+    es: 'Interactúa con',
   },
   functionLabel: {
     en: 'Biological Role',
-    es: 'Función Biológica',
+    es: 'Función biológica',
   },
   missionCompleteTitle: {
     en: 'Signaling Loop Established',
-    es: 'Circuito de Señalización Establecido',
+    es: 'Circuito de señalización completado',
   },
   missionCompleteSubtitle: {
     en: 'From Gene to Signal — Campaign Complete',
-    es: 'Del Gen a la Señal — Campaña Completada',
+    es: 'Del gen a la señal — Misión completada',
   },
   synthesisHeading: {
     en: 'Biological Relationships Demonstrated',
-    es: 'Relaciones Biológicas Demostradas',
+    es: 'Qué acabas de demostrar',
   },
   synthesisBody: {
     en: 'You traced the complete central dogma and secretory pathway in living 3D space: chromatin remodeling unlocked a silent receptor gene, transcription and RNA processing created an export-competent mRNA, SRP recognized its nascent ER signal peptide to dock translation onto the rough ER, chaperones folded the transmembrane protein, the Golgi glycosylated and sorted it into secretory vesicles, and plasma membrane insertion finally let the cell detect an extracellular ligand—triggering a kinase cascade that returned to the nucleus to regulate new downstream genes.',
-    es: 'Trazaste el dogma central y la vía secretora completos en espacio 3D vivo: la remodelación de la cromatina desbloqueó un gen receptor silencioso, la transcripción y el procesamiento del ARN crearon un ARNm exportable, la SRP reconoció su péptido señal del RE para acoplar la traducción al RE rugoso, las chaperonas plegaron la proteína transmembrana, el Golgi la glicosiló y clasificó en vesículas secretoras, y su inserción en la membrana plasmática permitió detectar un ligando extracelular, activando una cascada de quinasas que regresó al núcleo para regular nuevos genes.',
+    es: 'Recorriste en 3D todo el dogma central y la vía secretora: al remodelar la cromatina activaste un gen receptor silencioso; la transcripción y la maduración del ARN generaron un ARNm listo para salir del núcleo; la SRP reconoció su péptido señal para acoplar la traducción al RE rugoso; las chaperonas plegaron la proteína transmembrana; el aparato de Golgi la glicosiló y la empaquetó en vesículas secretoras; y al insertarse en la membrana plasmática permitió detectar un ligando externo, desencadenando una cascada de quinasas que regresó al núcleo para regular nuevos genes.',
   },
   accuracyMetric: {
     en: 'Mechanism Precision',
-    es: 'Precisión Mecanística',
+    es: 'Precisión biológica',
   },
   stagesMetric: {
     en: 'Pathway Stages',
-    es: 'Etapas de la Vía',
+    es: 'Etapas completadas',
   },
   atlasMetric: {
     en: 'Molecules Cataloged',
-    es: 'Moléculas Catalogadas',
+    es: 'Moléculas descubiertas',
   },
   setWaypoint: {
     en: 'Guide to Organelle',
-    es: 'Guiar al Orgánulo',
+    es: 'Marcar ruta',
   },
   clearWaypoint: {
     en: 'Clear Guidance',
-    es: 'Quitar Guía',
+    es: 'Quitar ruta',
   },
   teleportNear: {
     en: 'Navigate to Organelle',
-    es: 'Navegar al Orgánulo',
+    es: 'Ir hasta aquí',
   },
   dragToRotateMap: {
     en: 'Drag to rotate 3D cell map · Click an organelle to inspect or set guidance',
-    es: 'Arrastra para girar el mapa celular 3D · Haz clic en un orgánulo para inspeccionar o guiar',
+    es: 'Arrastra para girar el mapa 3D · Haz clic en un orgánulo para verlo o marcar la ruta',
   },
   navModeTouch: {
     en: 'Touch Only',
-    es: 'Solo Táctil',
+    es: 'Solo controles táctiles',
   },
   navModeAssisted: {
     en: 'Touch + Orientation Assisted',
-    es: 'Táctil + Orientación Asistida',
+    es: 'Táctil con orientación asistida',
   },
   navModeGyro: {
     en: 'Immersive Gyroscope + Joystick',
-    es: 'Giroscopio Inmersivo + Joystick',
+    es: 'Giroscopio y joystick',
   },
   calibrateNeutral: {
     en: 'Set Current Pose as Neutral',
-    es: 'Fijar Posición Actual como Neutra',
+    es: 'Usar posición actual como neutra',
   },
   requestSensorPerm: {
     en: 'Enable Motion Sensors',
-    es: 'Activar Sensores de Movimiento',
+    es: 'Activar sensores de movimiento',
   },
   sensorUnavailable: {
     en: 'Motion sensors unavailable on this device or browser — touch controls remain active.',
-    es: 'Sensores de movimiento no disponibles en este dispositivo — los controles táctiles permanecen activos.',
+    es: 'Este dispositivo o navegador no dispone de sensores de movimiento; los controles táctiles siguen activos.',
   },
   sensorReady: {
     en: 'Motion sensors active. Hold device comfortably and tap Calibrate.',
-    es: 'Sensores activos. Sostén el dispositivo cómodamente y pulsa Calibrar.',
+    es: 'Sensores listos. Sostén el dispositivo con comodidad y pulsa para calibrar.',
   },
   discoveredCount: {
     en: 'Discovered',
@@ -508,7 +508,7 @@ export const UI_STRINGS = {
   },
   undiscoveredMolecule: {
     en: 'Undiscovered Molecule — Scan or interact during exploration to catalog.',
-    es: 'Molécula sin descubrir — Escanea o interactúa durante la exploración para catalogarla.',
+    es: 'Molécula aún sin descubrir — Escanéala o interactúa con ella al explorar para registrarla.',
   },
 } as const;
 
@@ -532,35 +532,35 @@ export const MOLECULAR_TOOLS: ToolMetadata[] = [
     id: 'binder',
     keyHint: '2',
     name: { en: 'Recruit / Bind', es: 'Reclutar / Unir' },
-    role: { en: 'Assemble complexes & bind partners', es: 'Ensambla complejos y une socios' },
+    role: { en: 'Assemble complexes & bind partners', es: 'Ensambla complejos y acopla moléculas' },
     color: '#60a5fa',
   },
   {
     id: 'catalyst',
     keyHint: '3',
     name: { en: 'Catalyze / Modify', es: 'Catalizar / Modificar' },
-    role: { en: 'Remodel, splice, glycosylate, phosphorylate', es: 'Remodela, empalma, glicosila, fosforila' },
+    role: { en: 'Remodel, splice, glycosylate, phosphorylate', es: 'Remodela, empalma, glicosila o fosforila' },
     color: '#f5b942',
   },
   {
     id: 'chaperone',
     keyHint: '4',
     name: { en: 'Fold / Chaperone', es: 'Plegar / Chaperona' },
-    role: { en: 'Guide native 3D protein folding', es: 'Guía el plegamiento 3D proteico' },
+    role: { en: 'Guide native 3D protein folding', es: 'Guía el plegamiento correcto en 3D' },
     color: '#a78bfa',
   },
   {
     id: 'transporter',
     keyHint: '5',
     name: { en: 'Transport / Dock', es: 'Transportar / Acoplar' },
-    role: { en: 'Export pores, translocons & vesicles', es: 'Exportación nuclear, translocón y vesículas' },
+    role: { en: 'Export pores, translocons & vesicles', es: 'Mueve cargas por poros, canales y vesículas' },
     color: '#34d399',
   },
   {
     id: 'degrader',
     keyHint: '6',
     name: { en: 'Degrade / Recycle', es: 'Degradar / Reciclar' },
-    role: { en: 'Clear misfolded proteins & relieve stress', es: 'Elimina proteínas mal plegadas y reduce estrés' },
+    role: { en: 'Clear misfolded proteins & relieve stress', es: 'Elimina proteínas dañadas y alivia el estrés' },
     color: '#f87171',
   },
 ];

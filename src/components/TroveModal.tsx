@@ -137,7 +137,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
               <p className="text-xs text-[#8dc7d2]">
                 {lang === 'en'
                   ? 'Molecular artifacts earned in 3D missions and university-level biology principles unlocked along the way.'
-                  : 'Artefactos moleculares obtenidos en misiones 3D y principios universitarios de biología desbloqueados.'}
+                  : 'Artefactos moleculares obtenidos en tus misiones 3D y conceptos de biología celular que has ido desbloqueando.'}
               </p>
             </div>
           </div>
@@ -246,7 +246,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
                             ? t(bundle.relic.name, lang)
                             : lang === 'en'
                               ? 'Undiscovered Relic'
-                              : 'Reliquia Oculta'}
+                              : 'Reliquia sin descubrir'}
                         </div>
                         <div className="text-[10px] text-[#84b2be] truncate mt-0.5">
                           {t(bundle.relic.category, lang)}
@@ -285,7 +285,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
                             ? t(bundle.concept.title, lang)
                             : lang === 'en'
                               ? 'Locked Concept — Complete Mission to Unlock'
-                              : 'Concepto Bloqueado — Completa la Misión'}
+                              : 'Concepto bloqueado — Completa la misión'}
                         </div>
                       </div>
                       {unlocked ? (
@@ -338,7 +338,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
 
                   <div className="p-3.5 rounded-lg bg-[#0c2433] border border-[#5cd6c8]/20 space-y-1">
                     <div className="text-[11px] font-semibold text-[#fbbf24]">
-                      {lang === 'en' ? 'Biological Mastery Resonance' : 'Resonancia Biológica'}
+                      {lang === 'en' ? 'Biological Mastery Resonance' : 'Efecto biológico'}
                     </div>
                     <p className="text-xs text-[#d4ecf0] leading-relaxed">
                       {t(selectedBundle.relic.biologicalPower, lang)}
@@ -358,13 +358,13 @@ export const TroveModal: React.FC<TroveModalProps> = ({
                     <Lock className="w-6 h-6 text-[#698e9c]" />
                   </div>
                   <div className="font-display text-base font-bold text-white">
-                    {lang === 'en' ? 'Relic Not Yet Acquired' : 'Reliquia Aún No Obtenida'}
+                    {lang === 'en' ? 'Relic Not Yet Acquired' : 'Aún sin descubrir'}
                   </div>
                   <p className="text-xs text-[#9ec4ce] leading-relaxed">
                     {missionMeta
                       ? lang === 'en'
                         ? `Complete "${t(missionMeta.title, lang)}" to materialize this 3D molecular artifact and add it to your inventory.`
-                        : `Completa "${t(missionMeta.title, lang)}" para materializar este artefacto molecular 3D y añadirlo a tu inventario.`
+                        : `Completa «${t(missionMeta.title, lang)}» para conseguir este artefacto molecular 3D y añadirlo a tu colección.`
                       : ''}
                   </p>
                 </div>
@@ -385,7 +385,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
 
                 <div className="space-y-1">
                   <div className="text-[11px] font-semibold text-[#7ddcd1]">
-                    {lang === 'en' ? 'Core Principle' : 'Principio Central'}
+                    {lang === 'en' ? 'Core Principle' : 'Principio fundamental'}
                   </div>
                   <p className="text-xs sm:text-sm text-[#e3f4f7] leading-relaxed">
                     {t(selectedBundle.concept.corePrinciple, lang)}
@@ -394,7 +394,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
 
                 <div className="p-3.5 rounded-lg bg-[#0c2433] border border-[#5cd6c8]/22 space-y-1">
                   <div className="text-[11px] font-semibold text-[#fbbf24]">
-                    {lang === 'en' ? 'Molecular Pathway Logic' : 'Lógica de la Vía Molecular'}
+                    {lang === 'en' ? 'Molecular Pathway Logic' : 'Cómo funciona el proceso'}
                   </div>
                   <p className="text-xs text-[#d4ecf0] leading-relaxed">
                     {t(selectedBundle.concept.keyMechanism, lang)}
@@ -403,7 +403,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
 
                 <div className="p-3.5 rounded-lg bg-[#0b212e] border border-[#34d399]/22 space-y-1">
                   <div className="text-[11px] font-semibold text-[#34d399]">
-                    {lang === 'en' ? 'Biomedical & Real-World Significance' : 'Importancia Biomédica'}
+                    {lang === 'en' ? 'Biomedical & Real-World Significance' : 'Importancia biomédica'}
                   </div>
                   <p className="text-xs text-[#d4ecf0] leading-relaxed">
                     {t(selectedBundle.concept.realWorldConnection, lang)}
@@ -416,13 +416,13 @@ export const TroveModal: React.FC<TroveModalProps> = ({
                   <Lock className="w-6 h-6 text-[#698e9c]" />
                 </div>
                 <div className="font-display text-base font-bold text-white">
-                  {lang === 'en' ? 'Concept Locked' : 'Concepto Bloqueado'}
+                  {lang === 'en' ? 'Concept Locked' : 'Concepto bloqueado'}
                 </div>
                 <p className="text-xs text-[#9ec4ce] leading-relaxed">
                   {missionMeta
                     ? lang === 'en'
                       ? `Complete "${t(missionMeta.title, lang)}" to unlock this university cell biology entry in your Concept Trove.`
-                      : `Completa "${t(missionMeta.title, lang)}" para desbloquear esta entrada en tu Tesoro Conceptual.`
+                      : `Completa «${t(missionMeta.title, lang)}» para desbloquear esta ficha en tu guía de conceptos.`
                     : ''}
                 </p>
               </div>

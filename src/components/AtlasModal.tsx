@@ -101,7 +101,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                 <div className="pt-4 border-t border-[#5cd6c8]/15 space-y-3 text-xs">
                   <div>
                     <div className="text-[#7ddcd1] font-semibold mb-1">
-                      {lang === 'en' ? 'Molecular Mechanism' : 'Mecanismo Molecular'}
+                      {lang === 'en' ? 'Molecular Mechanism' : 'Mecanismo molecular'}
                     </div>
                     <p className="text-[#bddae0] leading-relaxed">{t(entry.mechanism, lang)}</p>
                   </div>

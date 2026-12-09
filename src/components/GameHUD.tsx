@@ -21,7 +21,6 @@ import {
   ZoomIn,
   Zap,
   CheckCircle2,
-  Palette,
 } from 'lucide-react';
 import type {
   BiologicalZoomLevel,
@@ -55,7 +54,7 @@ import {
   formatDistanceLabel,
 } from '../engine/guidance';
 import { BIOLOGICAL_ZOOM_ORDER, getZoomSpec } from '../engine/zoomScale';
-import { VISUAL_AESTHETICS } from '../three/aestheticConfig';
+import { getNonMissionStructureById } from '../engine/colorAwakening';
 
 interface GameHUDProps {
   worldMode: WorldMode;
@@ -100,7 +99,6 @@ interface GameHUDProps {
   onOpenBriefing: () => void;
   zoomLevel: BiologicalZoomLevel;
   onSetZoomLevel: (level: BiologicalZoomLevel) => void;
-  onCycleVisualAesthetic: () => void;
   sideQuestMeta: MissionSideQuestMeta | null;
 }
 
@@ -193,14 +191,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onOpenBriefing,
   zoomLevel,
   onSetZoomLevel,
-  onCycleVisualAesthetic,
   sideQuestMeta,
 }) => {
   const lang = settings.language;
-  const aesthetic = settings.visualAesthetic ?? 'scientific';
+  const aesthetic = settings.visualAesthetic ?? 'ink_paper';
   const isInk = aesthetic === 'ink_paper';
   const isCosmic = aesthetic === 'cosmic_space';
-  const activeAestheticMeta = VISUAL_AESTHETICS[aesthetic];
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
@@ -302,13 +298,16 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none ui-scaled">
-      {/* World-projected Organelle Labels in Cell Lobby */}
+      {/* World-projected Organelle & Non-Mission Structure Labels in Cell Lobby */}
       {worldMode === 'lobby' &&
         settings.showOrganelleLabels &&
         organelleLabels.map((lbl) => {
           if (!lbl.visible) return null;
           const org = ORGANELLES.find((o) => o.id === lbl.id);
-          if (!org) return null;
+          const nm = org ? null : getNonMissionStructureById(lbl.id);
+          const item = org ?? nm;
+          if (!item) return null;
+          const isAwakenedColor = isInk && Boolean(lbl.awakened);
           return (
             <div
               key={lbl.id}
@@ -321,17 +320,23 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               <div
                 className={`text-[11px] font-medium hud-text-shadow whitespace-nowrap flex items-center gap-1.5 ${
                   isInk
-                    ? 'px-1.5 py-0.5 rounded bg-[#fbf9f3]/92 border border-[#111113] text-[#111113] font-semibold'
+                    ? 'px-1.5 py-0.5 rounded bg-[#fbf9f3]/94 border border-[#111113] text-[#111113] font-semibold'
                     : isCosmic
                       ? 'text-[#f3e8ff]'
                       : 'text-[#e6f7fa]'
                 }`}
               >
                 <span
-                  className="inline-block w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: isInk ? '#111113' : org.accentColor }}
+                  className="inline-block w-2 h-2 rounded-full"
+                  style={{
+                    background: isAwakenedColor
+                      ? 'conic-gradient(#ec4899, #f59e0b, #10b981, #06b6d4, #8b5cf6, #ec4899)'
+                      : isInk
+                        ? '#111113'
+                        : item.accentColor,
+                  }}
                 />
-                <span>{t(org.name, lang)}</span>
+                <span>{t(item.name, lang)}</span>
                 <span
                   className={`font-mono-num text-[10px] ${
                     isInk ? 'text-[#3a3a40]' : isCosmic ? 'text-[#67e8f9]' : 'text-[#8dc7d2]'
@@ -802,38 +807,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               {fps} FPS · {Math.round(effectiveScale * 100)}%
             </div>
           )}
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="aesthetic-mode-toggle"
-            aria-label={`${t(UI_STRINGS.cycleVisualStyle, lang)}: ${activeAestheticMeta.label[lang]} [T]`}
-            title={`${t(UI_STRINGS.visualStyleLabel, lang)}: ${activeAestheticMeta.label[lang]} [T]`}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onCycleVisualAesthetic();
-            }}
-            className={`h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              isInk
-                ? 'bg-[#fbf9f3] hover:bg-[#111113] border-2 border-[#111113] text-[#111113] hover:text-[#fbf9f3] shadow-[2px_2px_0_#111113]'
-                : isCosmic
-                  ? 'bg-[#17083d]/92 hover:bg-[#2a0f68] border border-[#38f2ff]/60 text-[#f3e8ff]'
-                  : 'bg-[#071620]/88 hover:bg-[#133245] border border-[#5cd6c8]/28 text-[#d8f1f5]'
-            }`}
-          >
-            <Palette
-              className={`w-4 h-4 shrink-0 ${
-                isInk ? 'text-current' : isCosmic ? 'text-[#f472ff]' : 'text-[#5cd6c8]'
-              }`}
-            />
-            <span className="hidden lg:inline">{activeAestheticMeta.shortLabel[lang]}</span>
-            <span
-              className={`hidden xl:inline font-mono-num text-[10px] ${
-                isInk ? 'opacity-75' : isCosmic ? 'text-[#38f2ff]' : 'text-[#7ddcd1]'
-              }`}
-            >
-              [T]
-            </span>
-          </button>
           <button
             type="button"
             tabIndex={-1}

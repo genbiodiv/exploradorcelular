@@ -183,7 +183,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#fbbf24]">
                   <Award className="w-3 h-3" />
-                  <span>{lang === 'en' ? 'Added to Inventory' : 'Añadido al Inventario'}</span>
+                  <span>{lang === 'en' ? 'Added to Inventory' : 'Añadido a tu colección'}</span>
                 </div>
                 <div className="font-display text-sm font-bold text-white mt-0.5">
                   {t(reward.relic.name, lang)}
@@ -198,7 +198,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
               <BookMarked className="w-4 h-4 text-[#5cd6c8] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-[10px] font-semibold uppercase text-[#7ddcd1]">
-                  {lang === 'en' ? 'Added to Concept Trove' : 'Añadido al Tesoro Conceptual'}
+                  {lang === 'en' ? 'Added to Concept Trove' : 'Añadido a conceptos clave'}
                 </div>
                 <div className="font-display text-sm font-bold text-white mt-0.5">
                   {t(reward.concept.title, lang)}

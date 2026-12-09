@@ -28,7 +28,7 @@ export const BIOLOGICAL_ZOOM_SPECS: Record<BiologicalZoomLevel, BiologicalZoomSp
   whole_cell: {
     id: 'whole_cell',
     order: 0,
-    label: { en: 'Whole Cell', es: 'Célula Completa' },
+    label: { en: 'Whole Cell', es: 'Célula completa' },
     shortLabel: { en: 'Cell', es: 'Célula' },
     scaleBarText: '50 µm',
     magnificationText: '1×',

@@ -86,10 +86,18 @@ import {
   VISUAL_AESTHETIC_ORDER,
   VISUAL_AESTHETICS,
   computeInkStyleForMesh,
+  computeMulticoloredInkRgb,
   cycleVisualAesthetic,
   getMissionAtmosphereHex,
   transformRgbToCosmic,
 } from '../three/aestheticConfig';
+import {
+  NON_MISSION_STRUCTURES,
+  getAwakenedOrganellesForMissions,
+  getAwakenedStructureIds,
+  isStructureColorAwakened,
+  shouldCytoskeletonTrackAwaken,
+} from './colorAwakening';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -945,14 +953,14 @@ test('three terminology depth modes adapt technical text cleanly in English and 
   assert.equal(adaptTextForMode('Mitochondria', 'molecular', 'en'), 'Mitochondria');
 
   // Spanish adaptation (gender, number, contractions, and natural phrasing)
-  const technicalEs = 'La ARN Polimerasa II copia el pre-ARNm usando ATP en el RE Rugoso.';
+  const technicalEs = 'La ARN polimerasa II copia el pre-ARNm usando ATP en el RE rugoso.';
   const simpleEs = adaptTextForMode(technicalEs, 'simple', 'es');
-  assert.ok(!/ARN Polimerasa II|\bATP\b/i.test(simpleEs), `Expected simple ES to adapt jargon: ${simpleEs}`);
-  assert.match(simpleEs, /^El Copiador de Genes/i);
+  assert.ok(!/ARN polimerasa II|\bATP\b/i.test(simpleEs), `Expected simple ES to adapt jargon: ${simpleEs}`);
+  assert.match(simpleEs, /^La copiadora de genes/i);
   assert.match(simpleEs, /combustible/i);
-  assert.equal(adaptTextForMode('Mitocondrias', 'simple', 'es'), 'Centrales Eléctricas');
-  assert.equal(adaptTextForMode('Mitocondria', 'simple', 'es'), 'Central Eléctrica');
-  assert.equal(adaptTextForMode('Mitocondrias', 'process', 'es'), 'Generadores de Energía');
+  assert.equal(adaptTextForMode('Mitocondrias', 'simple', 'es'), 'Centrales de energía');
+  assert.equal(adaptTextForMode('Mitocondria', 'simple', 'es'), 'Central de energía');
+  assert.equal(adaptTextForMode('Mitocondrias', 'process', 'es'), 'Generadores de energía');
 
   // Verify Unicode-safe word boundaries preserve prepositions after accented vowels ("energía a toda")
   const accentedPrepEs = adaptTextForMode(
@@ -962,9 +970,9 @@ test('three terminology depth modes adapt technical text cleanly in English and 
   );
   assert.match(accentedPrepEs, /energía a toda la célula/i);
 
-  // Verify Spanish conjunction agreement ("e Histonas" -> "y Bobinas de ADN")
-  const conjEs = adaptTextForMode('Antioxidantes e Histonas', 'simple', 'es');
-  assert.equal(conjEs, 'Antioxidantes y Bobinas de ADN');
+  // Verify Spanish conjunction agreement ("e histonas" -> "y bobinas de ADN")
+  const conjEs = adaptTextForMode('Antioxidantes e histonas', 'simple', 'es');
+  assert.equal(conjEs, 'Antioxidantes y bobinas de ADN');
 });
 
 test('Simple mode preserves clean Spanish and English grammar and syntax across the entire app corpus', () => {
@@ -1037,19 +1045,19 @@ test('Simple mode preserves clean Spanish and English grammar and syntax across 
     ['wrong-e-conjunction', /(?<!\p{L})e\s+(?!(?:i|í|hi|hí)\p{L})[\p{L}]/iu],
     [
       'masc-gender-mismatch',
-      /(?<!\p{L})(?:la|de la|a la|una|esta)\s+(?:ADN|combustible|taller|centro|borrador|copiador|constructor|lector|editor|fluido|desempaquetador|paquete|cierre|equilibrio|mensaje|portal|túnel|código|sensor|globo|triturador|canal|bloque|relleno|tramo|bolsillo|portador|desbloqueo|etiquetado)(?!\p{L})/iu,
+      /(?<!\p{L})(?:la|de la|a la|una|esta)\s+(?:ADN|combustible|taller|centro|borrador|constructor|lector|editor|fluido|paquete|cierre|equilibrio|mensaje|portal|túnel|código|sensor|globo|triturador|canal|bloque|relleno|tramo|bolsillo|transportador|portador|desbloqueo|etiquetado|equipo)(?!\p{L})/iu,
     ],
     [
       'fem-gender-mismatch',
-      /(?<!\p{L})(?:el|del|al|un|este|ese)\s+(?:cinta|puerta|piel|sala|etiqueta|burbuja|señal|trituradora|oficina|estación|pared|antena|bomba|cadena|pieza|letra|parte|central|capa|turbina|envoltura|plataforma|canasta|fábrica|limpieza|división|copia|fabricación|activación|descomposición|compuerta|cubierta|enzima|región|bobina|clasificadora)(?!\p{L})/iu,
+      /(?<!\p{L})(?:el|del|al|un|este|ese)\s+(?:cinta|puerta|piel|zona|etiqueta|burbuja|señal|trituradora|oficina|estación|pared|antena|bomba|cadena|pieza|letra|parte|central|capa|turbina|envoltura|plataforma|canasta|fábrica|limpieza|división|copia|copiadora|desempaquetadora|fabricación|activación|descomposición|compuerta|cubierta|enzima|región|bobina|clasificadora)(?!\p{L})/iu,
     ],
     [
       'plural-masc-mismatch',
-      /(?<!\p{L})(?:las|unas)\s+(?:carretes|constructores|centros|paquetes|cierres|lípidos|mensajes|portales|túneles|códigos|sensores|globos|trituradores|bloques|rellenos|tramos|portadores|desempaquetadores)(?!\p{L})/iu,
+      /(?<!\p{L})(?:las|unas)\s+(?:carretes|constructores|centros|paquetes|cierres|lípidos|mensajes|portales|túneles|códigos|sensores|globos|trituradores|bloques|rellenos|tramos|transportadores|portadores|equipos)(?!\p{L})/iu,
     ],
     [
       'plural-fem-mismatch',
-      /(?<!\p{L})(?:los|unos|estos)\s+(?:cintas|puertas|salas|etiquetas|burbujas|señales|trituradoras|oficinas|estaciones|paredes|antenas|bombas|cadenas|piezas|centrales|capas|turbinas|envolturas|plataformas|canastas|bobinas)(?!\p{L})/iu,
+      /(?<!\p{L})(?:los|unos|estos)\s+(?:cintas|puertas|zonas|etiquetas|burbujas|señales|trituradoras|oficinas|estaciones|paredes|antenas|bombas|cadenas|piezas|centrales|capas|turbinas|envolturas|plataformas|canastas|bobinas|copiadoras|desempaquetadoras)(?!\p{L})/iu,
     ],
     ['adjacent-duplicate', /(?<!\p{L})([\p{L}]{2,}(?:\s+[\p{L}]{2,}){0,2})[\s-]+\1(?!\p{L})/iu],
     ['mid-sentence-cap-prep', /(?<![.!?—:·]\s)(?<=\s)(?:De|Del|En|Con|Por|Para)\s+[a-záéíóúñ]/],
@@ -1057,20 +1065,38 @@ test('Simple mode preserves clean Spanish and English grammar and syntax across 
     ['dropped-preposition', /energía toda la célula/i],
     [
       'tautology-or-collision',
-      /abrir el ADN abierto|ADN (?:abierto|cerrado) (?:condensada|permisiva|expuesta|compacta|abierta)|energía combustible|salas celulares (?:completos|dañados|ácidos)|bloques bloque|ayudantes? de forma ayudante|envoltura de envío envoltura/i,
+      /abrir el ADN abierto|ADN (?:abierto|cerrado) (?:condensada|permisiva|expuesta|compacta|abierta)|energía combustible|zonas de la célula (?:completos|dañados|ácidos)|bloques bloque|asistentes? de plegado asistente|envoltura de envío envoltura/i,
+    ],
+  ];
+
+  // Literal calques & untranslated English leaks banned across ALL 3 Spanish modes
+  const esCalqueOrLeakPatterns: Array<[string, RegExp]> = [
+    ['english-leak', /\b(?:Recap|Yaw|Pitch)\b/],
+    [
+      'literal-calque',
+      /Vestíbulo|Color Despertado|célula dominada|Cartera de Envíos|acción diminuta|complejos? diminutos?|salas? celulares?|ayudantes? de forma|¡Detén todo!/i,
     ],
   ];
 
   const esViolations: string[] = [];
   for (const [k, raw] of esStrings) {
-    const out = adaptTextForMode(raw, 'simple', 'es');
-    for (const [ruleName, rx] of esBadPatterns) {
-      if (rx.test(out)) {
-        esViolations.push(`${ruleName} @ ${k}: ${out}`);
+    for (const mode of TERMINOLOGY_MODE_ORDER) {
+      const out = adaptTextForMode(raw, mode, 'es');
+      for (const [ruleName, rx] of esCalqueOrLeakPatterns) {
+        if (rx.test(out)) {
+          esViolations.push(`${ruleName}(${mode}) @ ${k}: ${out}`);
+        }
+      }
+      if (mode === 'simple') {
+        for (const [ruleName, rx] of esBadPatterns) {
+          if (rx.test(out)) {
+            esViolations.push(`${ruleName} @ ${k}: ${out}`);
+          }
+        }
       }
     }
   }
-  assert.deepEqual(esViolations, [], `Spanish Simple-mode grammar violations:\n${esViolations.join('\n')}`);
+  assert.deepEqual(esViolations, [], `Spanish naturalness / grammar violations:\n${esViolations.join('\n')}`);
 
   const enBadPatterns: Array<[string, RegExp]> = [
     ['adjacent-duplicate', /(?<!\p{L})([\p{L}]{2,}(?:\s+[\p{L}]{2,}){0,2})[\s-]+\1(?!\p{L})/iu],
@@ -1275,13 +1301,13 @@ test('all 13 playable missions feature spacious inter-stage distances, diverse w
   );
 });
 
-test('visual aesthetics cover 3 complete presets (scientific, ink_paper, cosmic_space) with deterministic cycling and defaults', () => {
-  assert.deepEqual(VISUAL_AESTHETIC_ORDER, ['scientific', 'ink_paper', 'cosmic_space']);
-  assert.equal(DEFAULT_SETTINGS.visualAesthetic, 'scientific');
+test('visual aesthetics default to ink_paper (black and white) with scientific and cosmic_space available in settings', () => {
+  assert.deepEqual(VISUAL_AESTHETIC_ORDER, ['ink_paper', 'scientific', 'cosmic_space']);
+  assert.equal(DEFAULT_SETTINGS.visualAesthetic, 'ink_paper');
 
-  assert.equal(cycleVisualAesthetic('scientific'), 'ink_paper');
-  assert.equal(cycleVisualAesthetic('ink_paper'), 'cosmic_space');
-  assert.equal(cycleVisualAesthetic('cosmic_space'), 'scientific');
+  assert.equal(cycleVisualAesthetic('ink_paper'), 'scientific');
+  assert.equal(cycleVisualAesthetic('scientific'), 'cosmic_space');
+  assert.equal(cycleVisualAesthetic('cosmic_space'), 'ink_paper');
 
   for (const mode of VISUAL_AESTHETIC_ORDER) {
     const meta = VISUAL_AESTHETICS[mode];
@@ -1363,6 +1389,70 @@ test('cosmic RGB color transformer lifts muted and neutral colors into vibrant g
     }
   }
 });
+
+test('in ink_paper mode, completing missions awakens relevant organelles and inspecting non-mission structures awakens them independently', () => {
+  // Fresh save has zero awakened structures
+  assert.equal(getAwakenedStructureIds([], []).size, 0);
+  assert.equal(DEFAULT_SAVE.inspectedStructures.length, 0);
+
+  // Completing Energy Crisis awakens Mitochondria (and leaves Nucleus, Golgi, Lysosomes black-and-white)
+  const afterEnergy = getAwakenedOrganellesForMissions(['energy-crisis']);
+  assert.equal(afterEnergy.has('mitochondria'), true);
+  assert.equal(afterEnergy.has('nucleus'), false);
+  assert.equal(afterEnergy.has('lysosomes'), false);
+
+  // Completing From Gene to Signal awakens all 5 pathway organelles
+  const afterG2S = getAwakenedOrganellesForMissions(['from-gene-to-signal']);
+  for (const orgId of ['nucleus', 'ribosomes', 'rough_er', 'golgi', 'plasma_membrane'] as const) {
+    assert.equal(afterG2S.has(orgId), true, `Expected ${orgId} to awaken after from-gene-to-signal`);
+  }
+  assert.equal(afterG2S.has('mitochondria'), false);
+
+  // Cytoskeleton track blooms when both connected endpoints are awakened (e.g., nucleus <-> rough_er)
+  const g2sUnified = getAwakenedStructureIds(['from-gene-to-signal'], []);
+  assert.equal(shouldCytoskeletonTrackAwaken('nucleus', 'rough_er', g2sUnified), true);
+  assert.equal(shouldCytoskeletonTrackAwaken('nucleus', 'mitochondria', g2sUnified), false);
+
+  // Inspecting non-mission structures awakens them into color, while mission organelles still require mission completion
+  assert.equal(isStructureColorAwakened('centrosome_pair', [], []), false);
+  assert.equal(isStructureColorAwakened('centrosome_pair', [], ['centrosome_pair']), true);
+  assert.equal(isStructureColorAwakened('lipid-raft-0', [], ['lipid-raft-0']), true);
+  assert.equal(isStructureColorAwakened('membrane-glut-0', [], ['membrane-glut-0']), true);
+  assert.equal(
+    isStructureColorAwakened('nucleus', [], ['nucleus']),
+    false,
+    'Mission organelle must awaken from completing a relevant mission rather than bare inspection'
+  );
+
+  // All 4 dedicated non-mission cytosolic structures have bilingual descriptions and valid spacious lobby placement
+  assert.equal(NON_MISSION_STRUCTURES.length, 4);
+  for (const s of NON_MISSION_STRUCTURES) {
+    assert.ok(s.name.en.length > 0 && s.name.es.length > 0);
+    assert.ok(s.functionDesc.en.length > 30 && s.functionDesc.es.length > 30);
+    const radialDist = Math.hypot(s.position.x, s.position.z);
+    assert.ok(radialDist < LOBBY_CELL_RADIUS - 12, `${s.id} too close to outer cell wall`);
+    for (const org of ORGANELLES) {
+      const dist = Math.hypot(s.position.x - org.position.x, s.position.z - org.position.z);
+      assert.ok(
+        dist >= s.radius + org.radius * 0.8,
+        `${s.id} overlaps organelle ${org.id} (${dist.toFixed(1)}m)`
+      );
+    }
+  }
+});
+
+test('computeMulticoloredInkRgb produces vibrant multicolored variation across adjacent sub-parts', () => {
+  const seenColors = new Set<string>();
+  for (let i = 0; i < 6; i++) {
+    const [r, g, b] = computeMulticoloredInkRgb(0.45, 0.45, 0.45, i);
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    assert.ok(chroma >= 0.4, `awakened ink color part ${i} must be saturated (chroma ${chroma.toFixed(2)})`);
+    assert.ok(r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1);
+    seenColors.add(`${Math.round(r * 10)}-${Math.round(g * 10)}-${Math.round(b * 10)}`);
+  }
+  assert.ok(seenColors.size >= 4, `Expected >= 4 distinct multicolored hues across 6 parts, got ${seenColors.size}`);
+});
+
 
 
 

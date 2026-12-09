@@ -81,7 +81,7 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
     const words = concise.split(/\s+/);
     if (words.length <= 1) return concise;
     // Avoid generic colliding first words ("Centro", "Centrales", "Aparato", "Outer", "Control")
-    if (/^(?:Centro|Aparato|Oficina|Taller|Fábrica|Piel)$/i.test(words[0]) && words.length >= 3 && /^de$/i.test(words[1])) {
+    if (/^(?:Centro|Aparato|Oficina|Taller|Fábrica|Piel|Envoltura|Zona)$/i.test(words[0]) && words.length >= 3 && /^de$/i.test(words[1])) {
       return words[2];
     }
     if (/^(?:Outer|Incoming|Internal|Packing|Protein|Cell|Gene)$/i.test(words[0]) && words.length >= 2) {
@@ -263,7 +263,7 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
 
               <div className="mt-4 pt-3 border-t border-[#5cd6c8]/15">
                 <div className="text-xs font-semibold text-[#eaf6f8] mb-2">
-                  {lang === 'en' ? 'Associated Missions' : 'Misiones Asociadas'}
+                  {lang === 'en' ? 'Associated Missions' : 'Misiones disponibles'}
                 </div>
                 <div className="space-y-2">
                   {orgMissions.map((m) => {

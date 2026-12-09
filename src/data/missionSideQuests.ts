@@ -61,9 +61,9 @@ export const LIMITING_FACTOR_COLORS: Record<LimitingFactorKind, string> = {
 export const LIMITING_FACTOR_LABELS: Record<LimitingFactorKind, LocalizedText> = {
   atp: { en: 'ATP Energy', es: 'Energía ATP' },
   materials: { en: 'Raw Materials', es: 'Materiales' },
-  folding: { en: 'Folding Capacity', es: 'Cap. Plegado' },
-  membrane: { en: 'Membrane Lipids', es: 'Lípidos Membrana' },
-  redox_stress: { en: 'Redox & Stress', es: 'Redox y Estrés' },
+  folding: { en: 'Folding Capacity', es: 'Plegado' },
+  membrane: { en: 'Membrane Lipids', es: 'Lípidos de membrana' },
+  redox_stress: { en: 'Redox & Stress', es: 'Redox y estrés' },
 };
 
 /**
@@ -87,7 +87,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'from-gene-to-signal',
       title: {
         en: 'Outer Supply Circle: Multi-Reserve Homeostasis',
-        es: 'Círculo Exterior: Homeostasis de Reservas',
+        es: 'Circuito exterior: equilibrio de reservas',
       },
       demandSummary: {
         en: 'Every stage drains a different reserve: ATP powers enzymes, nucleotides & amino acids build RNA/protein, chaperones handle folding load, and Smooth ER lipids supply vesicles.',
@@ -95,7 +95,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Swim out onto the glowing Outer Supply Circle anytime to refill whichever reserve is running low—completing all 4 stations triggers a full Homeostasis Bonus!',
-        es: 'Nada al Círculo Exterior luminoso cuando necesites recargar cualquier reserva: ¡completar las 4 estaciones activa un Bono de Homeostasis!',
+        es: 'Acércate al circuito exterior luminoso siempre que necesites recargar alguna reserva: ¡completar las 4 estaciones activa una bonificación de equilibrio!',
       },
     },
     stations: [
@@ -103,8 +103,8 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         idSuffix: 'ring-glut-atp',
         atlasId: 'glut_transporter',
         limitingFactor: 'atp',
-        name: { en: 'Membrane GLUT & Respiration Loop', es: 'Canal GLUT y Respiración Mitocondrial' },
-        compartment: { en: 'Outer Circle · East Bioenergetics', es: 'Círculo Exterior · Bioenergética' },
+        name: { en: 'Membrane GLUT & Respiration Loop', es: 'Canal GLUT y respiración mitocondrial' },
+        compartment: { en: 'Outer Circle · East Bioenergetics', es: 'Circuito exterior · Bioenergética' },
         functionDesc: {
           en: 'Imports extracellular glucose via GLUT and routes pyruvate to mitochondria to replenish ATP.',
           es: 'Importa glucosa vía GLUT y lleva piruvato a la mitocondria para reponer el ATP.',
@@ -119,7 +119,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Glucose intake & respiration surged cellular ATP (+34 ATP, +10 Materials)!',
-          es: '¡La entrada de glucosa y la respiración recargaron el ATP (+34 ATP, +10 Materiales)!',
+          es: '¡La entrada de glucosa y la respiración recargaron el ATP (+34 ATP, +10 materiales)!',
         },
         why: {
           en: 'Limiting factor: ATP energy for polymerases, remodelers, motors, and kinases.',
@@ -130,8 +130,8 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         idSuffix: 'ring-amino-ntp',
         atlasId: 'pyruvate_carrier',
         limitingFactor: 'materials',
-        name: { en: 'Amino Acid & Nucleoside Importer (LAT1)', es: 'Importador de Aminoácidos y Nucleósidos' },
-        compartment: { en: 'Outer Circle · South-East Substrates', es: 'Círculo Exterior · Sustratos' },
+        name: { en: 'Amino Acid & Nucleoside Importer (LAT1)', es: 'Importador de aminoácidos y nucleósidos' },
+        compartment: { en: 'Outer Circle · South-East Substrates', es: 'Circuito exterior · Sustratos' },
         functionDesc: {
           en: 'Brings in essential amino acids and ribonucleotide precursors—the physical bricks of mRNA and receptor proteins.',
           es: 'Ingresa aminoácidos esenciales y ribonucleótidos: los bloques físicos del ARNm y receptores.',
@@ -146,7 +146,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Fresh amino acids & nucleotides stocked (+34 Materials) for transcription and translation!',
-          es: '¡Aminoácidos y nucleótidos frescos repuestos (+34 Materiales) para transcripción y traducción!',
+          es: '¡Aminoácidos y nucleótidos frescos repuestos (+34 materiales) para transcripción y traducción!',
         },
         why: {
           en: 'Limiting factor: Raw building blocks—ribosomes and polymerases stall without substrates.',
@@ -157,8 +157,8 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         idSuffix: 'ring-er-redox',
         atlasId: 'bip_chaperone',
         limitingFactor: 'folding',
-        name: { en: 'ER Chaperone & Glutathione Redox Refill', es: 'Recarga de Chaperonas y Redox Glutatión' },
-        compartment: { en: 'Outer Circle · West Proteostasis', es: 'Círculo Exterior · Proteostasis' },
+        name: { en: 'ER Chaperone & Glutathione Redox Refill', es: 'Recarga de chaperonas y glutatión redox' },
+        compartment: { en: 'Outer Circle · West Proteostasis', es: 'Circuito exterior · Proteostasis' },
         functionDesc: {
           en: 'Rebalances ER lumen glutathione redox and recycles BiP/Calnexin chaperones to restore folding capacity.',
           es: 'Reequilibra el redox del glutatión en el RE y recicla chaperonas BiP/Calnexina.',
@@ -173,7 +173,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'BiP chaperones refreshed and ER stress eased (+30 Folding Cap., -18 Stress)!',
-          es: '¡Chaperonas BiP renovadas y estrés del RE reducido (+30 Cap. Plegado, -18 Estrés)!',
+          es: '¡Chaperonas BiP renovadas y estrés del RE reducido (+30 plegamiento, -18 estrés)!',
         },
         why: {
           en: 'Limiting factor: ER folding bandwidth—overloaded chaperones trigger ER stress.',
@@ -184,8 +184,8 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         idSuffix: 'ring-ser-lipids',
         atlasId: 'membrane_lipids',
         limitingFactor: 'membrane',
-        name: { en: 'Smooth ER Phospholipid & Vesicle Pool', es: 'Reserva de Fosfolípidos del RE Liso' },
-        compartment: { en: 'Outer Circle · North-West Lipids', es: 'Círculo Exterior · Lípidos' },
+        name: { en: 'Smooth ER Phospholipid & Vesicle Pool', es: 'Reserva de fosfolípidos del RE liso' },
+        compartment: { en: 'Outer Circle · North-West Lipids', es: 'Circuito exterior · Lípidos' },
         functionDesc: {
           en: 'Synthesizes fresh phospholipids and cholesterol so budding vesicles never deplete cellular membranes.',
           es: 'Sintetiza fosfolípidos y colesterol frescos para que las vesículas no agoten las membranas.',
@@ -200,7 +200,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Smooth ER replenished bilayer phospholipids (+26 Membrane, +14 Materials)!',
-          es: '¡El RE liso repuso fosfolípidos de bicapa (+26 Membrana, +14 Materiales)!',
+          es: '¡El RE liso repuso fosfolípidos de bicapa (+26 membrana, +14 materiales)!',
         },
         why: {
           en: 'Limiting factor: Membrane lipids—vesicle budding and exocytosis consume real bilayer.',
@@ -216,7 +216,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'the-silent-gene',
       title: {
         en: 'Outer Supply Circle: Epigenetic Cofactors & NTPs',
-        es: 'Círculo Exterior: Cofactores Epigenéticos y NTP',
+        es: 'Circuito exterior: cofactores epigenéticos y NTP',
       },
       demandSummary: {
         en: 'Unlocking silent DNA is limited by chemical donors—not just ATP: histone acetyltransferases require Acetyl-CoA, demethylases require α-Ketoglutarate, and Pol II needs NTPs.',
@@ -233,7 +233,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'hat_remodeler',
         limitingFactor: 'materials',
         name: { en: 'Citrate → Acetyl-CoA Donor Shuttle (ACLY)', es: 'Lanzadera Citrato → Acetil-CoA (ACLY)' },
-        compartment: { en: 'Outer Circle · East Acetyl Pool', es: 'Círculo Exterior · Reserva Acetilo' },
+        compartment: { en: 'Outer Circle · East Acetyl Pool', es: 'Circuito exterior · Reserva Acetilo' },
         functionDesc: {
           en: 'Cleaves mitochondrial citrate inside the nucleus to generate Acetyl-CoA—the physical chemical tag HAT enzymes attach to histone lysines.',
           es: 'Escinde citrato en el núcleo para generar Acetil-CoA, la etiqueta química que las HAT unen a las histonas.',
@@ -248,7 +248,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Nuclear Acetyl-CoA pool refilled (+32 Materials) for histone tail acetylation!',
-          es: '¡Reserva nuclear de Acetil-CoA recargada (+32 Materiales) para acetilar histonas!',
+          es: '¡Reserva nuclear de Acetil-CoA recargada (+32 materiales) para acetilar histonas!',
         },
         why: {
           en: 'Limiting factor: Acetyl-CoA donors—without acetyl groups, HAT enzymes cannot loosen chromatin.',
@@ -260,7 +260,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'chromatin_dna',
         limitingFactor: 'redox_stress',
         name: { en: 'α-Ketoglutarate & Fe²⁺ Demethylase Cofactor Pump', es: 'Bomba de Cofactor α-Cetoglutarato y Fe²⁺' },
-        compartment: { en: 'Outer Circle · South-East Cofactors', es: 'Círculo Exterior · Cofactores' },
+        compartment: { en: 'Outer Circle · South-East Cofactors', es: 'Circuito exterior · Cofactores' },
         functionDesc: {
           en: 'Supplies α-ketoglutarate and clears inhibitory succinate so JmjC histone demethylases can erase H3K9me3 marks.',
           es: 'Aporta α-cetoglutarato y retira succinato inhibidor para que las desmetilasas borren H3K9me3.',
@@ -276,7 +276,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'α-Ketoglutarate cofactors restored (+18 Folding Cap., -20 Stress, +14 Materials)!',
-          es: '¡Cofactores α-cetoglutarato repuestos (+18 Cap. Plegado, -20 Estrés, +14 Materiales)!',
+          es: '¡Cofactores α-cetoglutarato repuestos (+18 plegamiento, -20 estrés, +14 materiales)!',
         },
         why: {
           en: 'Limiting factor: Metabolic cofactors—histone demethylases strictly depend on α-ketoglutarate.',
@@ -288,7 +288,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'nuclear_pore',
         limitingFactor: 'folding',
         name: { en: 'Nucleosome Chaperone (FACT) & NTP Gate', es: 'Chaperona de Nucleosomas (FACT) y NTP' },
-        compartment: { en: 'Outer Circle · West Chromatin', es: 'Círculo Exterior · Cromatina' },
+        compartment: { en: 'Outer Circle · West Chromatin', es: 'Circuito exterior · Cromatina' },
         functionDesc: {
           en: 'Replenishes histone chaperones that gently displace nucleosomes ahead of RNA Pol II without tangling DNA.',
           es: 'Repone chaperonas de histonas que desplazan nucleosomas sin enredar el ADN.',
@@ -303,7 +303,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'FACT histone chaperones ready (+26 Folding Cap., +14 Membrane)!',
-          es: '¡Chaperonas de histonas FACT listas (+26 Cap. Plegado, +14 Membrana)!',
+          es: '¡Chaperonas de histonas FACT listas (+26 plegamiento, +14 membrana)!',
         },
         why: {
           en: 'Limiting factor: Histone chaperones keep unpacked chromatin organized during transcription.',
@@ -315,7 +315,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'Perinuclear SWI/SNF ATP Station', es: 'Estación de ATP Perinuclear SWI/SNF' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Provides continuous ATP hydrolysis power for SWI/SNF nucleosome sliding and TFIIH CTD phosphorylation.',
           es: 'Aporta energía ATP continua para deslizar nucleosomas con SWI/SNF y activar TFIIH.',
@@ -330,7 +330,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Perinuclear ATP recharged (+34 ATP, +12 Membrane)!',
-          es: '¡ATP perinuclear recargado (+34 ATP, +12 Membrana)!',
+          es: '¡ATP perinuclear recargado (+34 ATP, +12 membrana)!',
         },
         why: {
           en: 'Limiting factor: ATP drives physical sliding of histone octamers along DNA.',
@@ -346,7 +346,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'the-unfinished-message',
       title: {
         en: 'Outer Supply Circle: RNA Caps, snRNPs & Poly-A',
-        es: 'Círculo Exterior: Caperuzas, snRNP y Poli-A',
+        es: 'Circuito exterior: caperuzas, snRNP y cola poli-A',
       },
       demandSummary: {
         en: 'RNA maturation depends on S-adenosylmethionine (SAM) methyl groups for 5′ capping, recycled U1–U6 snRNPs for splicing, and ~200 adenine bases for every 3′ poly-A tail.',
@@ -354,7 +354,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Loop along the Outer Supply Circle to restock SAM methyl donors, snRNP complexes, poly-A bases, or export ATP.',
-        es: 'Recorre el Círculo Exterior para reponer donadores SAM, complejos snRNP, adeninas o ATP de exportación.',
+        es: 'Recorre el circuito exterior para reponer donadores SAM, complejos snRNP, adeninas o ATP de exportación.',
       },
     },
     stations: [
@@ -363,7 +363,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'mrna_transcript',
         limitingFactor: 'materials',
         name: { en: 'SAM Methyl Donor Pool (5′ m7G Cap)', es: 'Reserva de Metilo SAM (Caperuza 5′)' },
-        compartment: { en: 'Outer Circle · East One-Carbon', es: 'Círculo Exterior · Donadores SAM' },
+        compartment: { en: 'Outer Circle · East One-Carbon', es: 'Circuito exterior · Donadores SAM' },
         functionDesc: {
           en: 'Supplies S-adenosylmethionine (SAM) methyl groups needed to methylate the protective 5′ m7G RNA cap.',
           es: 'Aporta grupos metilo de S-adenosilmetionina (SAM) para metilar la caperuza protectora 5′ m7G.',
@@ -378,7 +378,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'SAM methyl donors & adenine bases restocked (+34 Materials, -8 Stress)!',
-          es: '¡Donadores metilo SAM y bases de adenina repuestos (+34 Materiales, -8 Estrés)!',
+          es: '¡Donadores metilo SAM y bases de adenina repuestos (+34 materiales, -8 estrés)!',
         },
         why: {
           en: 'Limiting factor: Methyl donors—without SAM, the 5′ cap cannot shield mRNA from degradation.',
@@ -390,7 +390,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'spliceosome',
         limitingFactor: 'folding',
         name: { en: 'Spliceosome U1–U6 snRNP Recycling Bay', es: 'Bahía de Reciclaje de snRNP U1–U6' },
-        compartment: { en: 'Outer Circle · South-East Splicing', es: 'Círculo Exterior · Empalme' },
+        compartment: { en: 'Outer Circle · South-East Splicing', es: 'Circuito exterior · Empalme' },
         functionDesc: {
           en: 'Unwinds excised intron lariats and reassembles U4/U6·U5 tri-snRNPs so splicing never bottlenecks.',
           es: 'Desenrolla lazos intrónicos y reensambla tri-snRNP U4/U6·U5 para evitar cuellos de botella.',
@@ -405,7 +405,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Spliceosome snRNP assemblies recycled (+30 Folding Cap., -14 Stress)!',
-          es: '¡snRNP del espliceosoma reciclados (+30 Cap. Plegado, -14 Estrés)!',
+          es: '¡snRNP del espliceosoma reciclados (+30 plegamiento, -14 estrés)!',
         },
         why: {
           en: 'Limiting factor: Recycled snRNPs—cells must reuse spliceosome rings after every intron.',
@@ -417,7 +417,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'nuclear_pore',
         limitingFactor: 'membrane',
         name: { en: 'Nuclear Envelope FG-Mesh Maintainer', es: 'Mantenimiento de Malla FG Nuclear' },
-        compartment: { en: 'Outer Circle · West Nuclear Rim', es: 'Círculo Exterior · Envoltura' },
+        compartment: { en: 'Outer Circle · West Nuclear Rim', es: 'Circuito exterior · Envoltura' },
         functionDesc: {
           en: 'Maintains selective FG-repeat nucleoporin barriers and nuclear envelope integrity during heavy mRNA export.',
           es: 'Mantiene la barrera selectiva de nucleoporinas FG y la integridad nuclear durante la exportación.',
@@ -432,7 +432,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Nuclear Pore envelope barrier reinforced (+26 Membrane, +12 Materials)!',
-          es: '¡Barrera de la envoltura nuclear reforzada (+26 Membrana, +12 Materiales)!',
+          es: '¡Barrera de la envoltura nuclear reforzada (+26 membrana, +12 materiales)!',
         },
         why: {
           en: 'Limiting factor: Selective nuclear barrier quality prevents leaking unspliced RNA.',
@@ -444,7 +444,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'RNA Helicase & Poly-A ATP Supply', es: 'Suministro ATP para Helicasas y Poli-A' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Generates ATP for DEAD-box RNA helicases (Dbp5) that pull mature mRNP smoothly into the cytosol.',
           es: 'Genera ATP para helicasas DEAD-box (Dbp5) que tiran del ARNm maduro hacia el citosol.',
@@ -459,7 +459,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'ATP for RNA helicases & poly-A polymerase recharged (+34 ATP, +10 Materials)!',
-          es: '¡ATP para helicasas y polimerasa poli-A recargado (+34 ATP, +10 Materiales)!',
+          es: '¡ATP para helicasas y polimerasa poli-A recargado (+34 ATP, +10 materiales)!',
         },
         why: {
           en: 'Limiting factor: ATP drives directional RNA remodeling and cytosolic export.',
@@ -475,7 +475,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'build-the-machine',
       title: {
         en: 'Outer Supply Circle: Amino Acids, Mg²⁺ & Folding',
-        es: 'Círculo Exterior: Aminoácidos, Mg²⁺ y Plegado',
+        es: 'Circuito exterior: aminoácidos, Mg²⁺ y plegado',
       },
       demandSummary: {
         en: 'Translation stalls if ANY of 4 reserves run out: essential amino acids (LAT1), Mg²⁺ ions stabilizing 80S ribosomes, Hsp70 folding helpers, or GTP/ATP elongation fuel.',
@@ -483,7 +483,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Use the Outer Supply Circle around the ribosome bay to restock amino acids, Mg²⁺, Hsp70 chaperones, and translation GTP/ATP.',
-        es: 'Usa el Círculo Exterior para reponer aminoácidos, Mg²⁺, chaperonas Hsp70 y GTP/ATP de traducción.',
+        es: 'Usa el circuito exterior para reponer aminoácidos, Mg²⁺, chaperonas Hsp70 y GTP/ATP de traducción.',
       },
     },
     stations: [
@@ -492,7 +492,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'ribosome_80s',
         limitingFactor: 'materials',
         name: { en: 'LAT1 Essential Amino Acid Importer', es: 'Importador de Aminoácidos Esenciales LAT1' },
-        compartment: { en: 'Outer Circle · East Amino Pool', es: 'Círculo Exterior · Aminoácidos' },
+        compartment: { en: 'Outer Circle · East Amino Pool', es: 'Circuito exterior · Aminoácidos' },
         functionDesc: {
           en: 'Imports branched-chain and essential amino acids across the membrane so aminoacyl-tRNA synthetases never stall.',
           es: 'Importa aminoácidos esenciales para que las aminoacil-ARNt sintetasas nunca se detengan.',
@@ -506,7 +506,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Essential amino acids flooded the cytosol (+36 Materials) for tRNA charging!',
-          es: '¡Aminoácidos esenciales cargados en el citosol (+36 Materiales) para los ARNt!',
+          es: '¡Aminoácidos esenciales cargados en el citosol (+36 materiales) para los ARNt!',
         },
         why: {
           en: 'Limiting factor: Essential amino acids—a single missing amino acid stalls the entire 80S ribosome.',
@@ -518,7 +518,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'membrane_lipids',
         limitingFactor: 'membrane',
         name: { en: 'Mg²⁺ Ion & Ribosome Subunit Stabilizer', es: 'Canal de Iones Mg²⁺ y Estabilidad 80S' },
-        compartment: { en: 'Outer Circle · South-East Ions', es: 'Círculo Exterior · Iones Mg²⁺' },
+        compartment: { en: 'Outer Circle · South-East Ions', es: 'Circuito exterior · Iones Mg²⁺' },
         functionDesc: {
           en: 'Maintains intracellular Mg²⁺ concentration required to neutralize rRNA phosphate repulsion and hold 40S+60S subunits together.',
           es: 'Mantiene el Mg²⁺ necesario para neutralizar fosfatos del ARNr y mantener unidas las subunidades 40S+60S.',
@@ -533,7 +533,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Intracellular Mg²⁺ balanced (+26 Membrane, -10 Stress)—80S ribosomes locked stable!',
-          es: '¡Mg²⁺ intracelular equilibrado (+26 Membrana, -10 Estrés) para ribosomas 80S estables!',
+          es: '¡Mg²⁺ intracelular equilibrado (+26 membrana, -10 estrés) para ribosomas 80S estables!',
         },
         why: {
           en: 'Limiting factor: Mg²⁺ ions—too little magnesium causes 80S ribosomes to fall apart into 40S + 60S.',
@@ -545,7 +545,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'bip_chaperone',
         limitingFactor: 'folding',
         name: { en: 'Cytosolic Hsp70 / Hsp40 Chaperone Reserve', es: 'Reserva de Chaperonas Citosólicas Hsp70' },
-        compartment: { en: 'Outer Circle · West Folding', es: 'Círculo Exterior · Plegamiento' },
+        compartment: { en: 'Outer Circle · West Folding', es: 'Circuito exterior · Plegamiento' },
         functionDesc: {
           en: 'Replenishes ribosome-associated chaperones that catch nascent polypeptides emerging from the 60S exit tunnel.',
           es: 'Repone chaperonas asociadas al ribosoma que protegen las cadenas nacientes al salir del túnel 60S.',
@@ -560,7 +560,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Cytosolic Hsp70 chaperone pool refreshed (+32 Folding Cap., -14 Stress)!',
-          es: '¡Reserva citosólica de Hsp70 renovada (+32 Cap. Plegado, -14 Estrés)!',
+          es: '¡Reserva citosólica de Hsp70 renovada (+32 plegamiento, -14 estrés)!',
         },
         why: {
           en: 'Limiting factor: Nascent chains aggregate instantly without Hsp70 chaperones at the exit tunnel.',
@@ -572,7 +572,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'GTP / ATP Elongation Power Hub', es: 'Centro Energético GTP / ATP de Traducción' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Pays the steep bioenergetic cost of protein synthesis: 2 ATP equivalents for tRNA charging + 2 GTP for EF1α/eEF2 per amino acid.',
           es: 'Cubre el alto costo de la síntesis proteica: 2 equivalentes ATP al cargar ARNt + 2 GTP por aminoácido.',
@@ -587,7 +587,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'GTP/ATP translation fuel recharged (+34 ATP, +10 Materials)!',
-          es: '¡Combustible GTP/ATP de traducción recargado (+34 ATP, +10 Materiales)!',
+          es: '¡Combustible GTP/ATP de traducción recargado (+34 ATP, +10 materiales)!',
         },
         why: {
           en: 'Limiting factor: Translation consumes up to 50% of a rapidly growing cell’s energy budget.',
@@ -603,7 +603,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'the-protein-that-got-lost',
       title: {
         en: 'Outer Supply Circle: Ran-GTP, Δψ & Unfoldases',
-        es: 'Círculo Exterior: Ran-GTP, Δψ y Desplegasas',
+        es: 'Circuito exterior: Ran-GTP, Δψ y desplegasas',
       },
       demandSummary: {
         en: 'Sorting proteins to the right organelles depends on directional gradients—not just ATP: Ran-GTP nuclear gradients, cytosolic Hsp70 unfoldases, mitochondrial membrane potential (Δψ), and COPI lipids.',
@@ -611,7 +611,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Visit any station on the Outer Supply Circle to rebuild gradients, folding capacity, or membrane trafficking lipids.',
-        es: 'Visita cualquier estación del Círculo Exterior para restaurar gradientes, plegado o lípidos de tráfico.',
+        es: 'Visita cualquier estación del circuito exterior para restaurar gradientes, plegado o lípidos de tráfico.',
       },
     },
     stations: [
@@ -620,7 +620,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'nuclear_pore',
         limitingFactor: 'materials',
         name: { en: 'Ran-GEF / Ran-GTP Directional Gradient Hub', es: 'Centro de Gradiente Ran-GEF / Ran-GTP' },
-        compartment: { en: 'Outer Circle · East Nuclear Axis', es: 'Círculo Exterior · Eje Nuclear' },
+        compartment: { en: 'Outer Circle · East Nuclear Axis', es: 'Circuito exterior · Eje Nuclear' },
         functionDesc: {
           en: 'Maintains high Ran-GTP inside the nucleus so Importin-α/β releases nuclear cargo strictly inside the right compartment.',
           es: 'Mantiene alto Ran-GTP en el núcleo para que la Importina-α/β libere su carga en el lugar correcto.',
@@ -635,7 +635,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Ran-GTP nuclear directionality gradient restored (+34 Materials, +8 ATP)!',
-          es: '¡Gradiente direccional Ran-GTP restaurado (+34 Materiales, +8 ATP)!',
+          es: '¡Gradiente direccional Ran-GTP restaurado (+34 materiales, +8 ATP)!',
         },
         why: {
           en: 'Limiting factor: Without a sharp Ran-GTP gradient, nuclear import becomes random diffusion.',
@@ -647,7 +647,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'bip_chaperone',
         limitingFactor: 'folding',
         name: { en: 'Pre-Import Hsp70 Threading Chaperones', es: 'Chaperonas Hsp70 de Pre-Importación' },
-        compartment: { en: 'Outer Circle · South-East Chaperones', es: 'Círculo Exterior · Chaperonas' },
+        compartment: { en: 'Outer Circle · South-East Chaperones', es: 'Circuito exterior · Chaperonas' },
         functionDesc: {
           en: 'Keeps mitochondrial precursors loosely unfolded in the cytosol so they can thread cleanly through narrow TOM/TIM pores.',
           es: 'Mantiene los precursores mitocondriales desplegados para cruzar los estrechos poros TOM/TIM.',
@@ -662,7 +662,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Pre-import Hsp70 chaperones mobilized (+32 Folding Cap., -14 Stress)!',
-          es: '¡Chaperonas Hsp70 de pre-importación listas (+32 Cap. Plegado, -14 Estrés)!',
+          es: '¡Chaperonas Hsp70 de pre-importación listas (+32 plegamiento, -14 estrés)!',
         },
         why: {
           en: 'Limiting factor: Pre-folded proteins physically jam the TOM/TIM mitochondrial pore.',
@@ -674,7 +674,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'copii_coat',
         limitingFactor: 'membrane',
         name: { en: 'ER–Golgi COPI Retrieval Membrane Pool', es: 'Reserva Membranosa COPI RE–Golgi' },
-        compartment: { en: 'Outer Circle · West Membrane', es: 'Círculo Exterior · Membrana' },
+        compartment: { en: 'Outer Circle · West Membrane', es: 'Circuito exterior · Membrana' },
         functionDesc: {
           en: 'Supplies phospholipids and Arf1-COPI coat components for retrograde KDEL chaperone rescue.',
           es: 'Aporta fosfolípidos y cubierta Arf1-COPI para rescatar chaperonas KDEL.',
@@ -689,7 +689,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'COPI retrograde trafficking membrane pool topped up (+28 Membrane, +10 Materials)!',
-          es: '¡Reserva membranosa retrógrada COPI recargada (+28 Membrana, +10 Materiales)!',
+          es: '¡Reserva membranosa retrógrada COPI recargada (+28 membrana, +10 materiales)!',
         },
         why: {
           en: 'Limiting factor: Retrograde vesicle coats prevent the ER from losing its resident enzymes.',
@@ -701,7 +701,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'Inner-Membrane Δψ Potential & mtHsp70 Fuel', es: 'Potencial Δψ y Energía mtHsp70' },
-        compartment: { en: 'Outer Circle · North-West Bioenergetics', es: 'Círculo Exterior · Bioenergética' },
+        compartment: { en: 'Outer Circle · North-West Bioenergetics', es: 'Circuito exterior · Bioenergética' },
         functionDesc: {
           en: 'Maintains negative-inside membrane potential (Δψ) to pull positively charged MTS zip codes into mitochondria + ATP for mtHsp70.',
           es: 'Mantiene el potencial Δψ para atraer secuencias MTS positivas hacia la mitocondria y ATP para mtHsp70.',
@@ -716,7 +716,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Mitochondrial Δψ & matrix ATP recharged (+34 ATP, -8 Stress)!',
-          es: '¡Potencial Δψ y ATP de matriz recargados (+34 ATP, -8 Estrés)!',
+          es: '¡Potencial Δψ y ATP de matriz recargados (+34 ATP, -8 estrés)!',
         },
         why: {
           en: 'Limiting factor: Electrical potential (Δψ) electrophoretically drives MTS import.',
@@ -732,7 +732,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'folding-under-pressure',
       title: {
         en: 'Outer Supply Circle: ER Ca²⁺, Redox & Chaperones',
-        es: 'Círculo Exterior: Ca²⁺ del RE, Redox y Chaperonas',
+        es: 'Circuito exterior: Ca²⁺ del RE, redox y chaperonas',
       },
       demandSummary: {
         en: 'Heat shock overwhelms more than energy: ER chaperones need luminal Ca²⁺ (SERCA), disulfide isomerases require balanced GSH/GSSG redox chemistry, and BiP needs folding headroom.',
@@ -740,7 +740,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Ride the Outer Supply Circle to pump ER Ca²⁺, balance glutathione redox, recycle BiP, or replenish ATP.',
-        es: 'Recorre el Círculo Exterior para bombear Ca²⁺ al RE, equilibrar el glutatión, reciclar BiP o reponer ATP.',
+        es: 'Recorre el circuito exterior para bombear Ca²⁺ al RE, equilibrar el glutatión, reciclar BiP o reponer ATP.',
       },
     },
     stations: [
@@ -749,7 +749,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'membrane_lipids',
         limitingFactor: 'membrane',
         name: { en: 'SERCA ER Calcium (Ca²⁺) Pump', es: 'Bomba SERCA de Calcio (Ca²⁺) del RE' },
-        compartment: { en: 'Outer Circle · East ER Membrane', es: 'Círculo Exterior · Membrana RE' },
+        compartment: { en: 'Outer Circle · East ER Membrane', es: 'Circuito exterior · Membrana RE' },
         functionDesc: {
           en: 'Pumps Ca²⁺ back into the ER lumen—Calnexin, Calreticulin, and BiP all lose folding efficiency if ER calcium leaks out.',
           es: 'Bombea Ca²⁺ al lumen del RE: Calnexina, Calreticulina y BiP pierden eficacia si cae el calcio.',
@@ -764,7 +764,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'ER luminal Ca²⁺ restored (+28 Membrane, +14 Folding Cap.) for Calnexin & BiP!',
-          es: '¡Ca²⁺ luminal del RE restaurado (+28 Membrana, +14 Cap. Plegado) para Calnexina y BiP!',
+          es: '¡Ca²⁺ luminal del RE restaurado (+28 membrana, +14 plegamiento) para Calnexina y BiP!',
         },
         why: {
           en: 'Limiting factor: ER Ca²⁺ concentration—low luminal calcium directly triggers ER stress.',
@@ -776,7 +776,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'bip_chaperone',
         limitingFactor: 'redox_stress',
         name: { en: 'Glutathione (GSH / GSSG) ER Redox Buffer', es: 'Amortiguador Redox Glutatión (GSH/GSSG)' },
-        compartment: { en: 'Outer Circle · South-East Redox', es: 'Círculo Exterior · Redox RE' },
+        compartment: { en: 'Outer Circle · South-East Redox', es: 'Circuito exterior · Redox RE' },
         functionDesc: {
           en: 'Maintains the oxidizing GSH:GSSG ratio inside the ER so PDI can break tangled disulfide bridges and form native bonds.',
           es: 'Mantiene la relación GSH:GSSG en el RE para que la PDI corrija puentes disulfuro mal formados.',
@@ -791,7 +791,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'ER disulfide redox chemistry stabilized (-26 Stress, +18 Materials)!',
-          es: '¡Química redox de disulfuros estabilizada (-26 Estrés, +18 Materiales)!',
+          es: '¡Química redox de disulfuros estabilizada (-26 estrés, +18 materiales)!',
         },
         why: {
           en: 'Limiting factor: Redox balance—over-oxidized ER locks misfolded proteins into tangled clumps.',
@@ -803,7 +803,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'bip_chaperone',
         limitingFactor: 'folding',
         name: { en: 'BiP / Grp170 Chaperone Nucleotide Exchange', es: 'Intercambio de Nucleótidos BiP / Grp170' },
-        compartment: { en: 'Outer Circle · West Lumen', es: 'Círculo Exterior · Lumen RE' },
+        compartment: { en: 'Outer Circle · West Lumen', es: 'Circuito exterior · Lumen RE' },
         functionDesc: {
           en: 'Swaps spent ADP for fresh ATP on BiP chaperones so they release folded proteins and grab new unfolded chains.',
           es: 'Intercambia ADP gastado por ATP en BiP para liberar proteínas plegadas y atender nuevas cadenas.',
@@ -818,7 +818,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'BiP chaperone fleet cleared and ready (+34 Folding Cap., -10 Stress)!',
-          es: '¡Flota de chaperonas BiP despejada y lista (+34 Cap. Plegado, -10 Estrés)!',
+          es: '¡Flota de chaperonas BiP despejada y lista (+34 plegamiento, -10 estrés)!',
         },
         why: {
           en: 'Limiting factor: Free BiP chaperones—stuck ADP-BiP halts protein quality control.',
@@ -830,7 +830,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'ER–Mitochondria Contact (MAM) ATP Bridge', es: 'Puente ATP Mitocondria–RE (MAM)' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía MAM' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía MAM' },
         functionDesc: {
           en: 'Transfers fresh mitochondrial ATP directly across ER–mitochondria contact sites (MAMs) to power chaperones.',
           es: 'Transfiere ATP mitocondrial directamente por sitios de contacto RE–mitocondria (MAM).',
@@ -845,7 +845,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'MAM contact site flooded the ER with ATP (+34 ATP, +14 Materials)!',
-          es: '¡El sitio de contacto MAM inundó el RE de ATP (+34 ATP, +14 Materiales)!',
+          es: '¡El sitio de contacto MAM inundó el RE de ATP (+34 ATP, +14 materiales)!',
         },
         why: {
           en: 'Limiting factor: ER folding cycles require steady ATP imported via AXER/MAM bridges.',
@@ -861,7 +861,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'package-outside-world',
       title: {
         en: 'Outer Supply Circle: Glycan Sugars, Lipids & Tracks',
-        es: 'Círculo Exterior: Glicanos, Lípidos y Microtúbulos',
+        es: 'Circuito exterior: glicanos, lípidos y microtúbulos',
       },
       demandSummary: {
         en: 'Secretion demands nucleotide-sugars (UDP-GlcNAc) for Golgi glycosylation, Smooth ER lipids for budding vesicles, GTP-capped microtubule tracks, and Kinesin ATP.',
@@ -869,7 +869,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Swim around the Outer Supply Circle to replenish sugar-donors, vesicle lipids, microtubule stability, or Kinesin ATP.',
-        es: 'Recorre el Círculo Exterior para reponer donadores de azúcares, lípidos vesiculares, microtúbulos o ATP.',
+        es: 'Recorre el circuito exterior para reponer donadores de azúcares, lípidos vesiculares, microtúbulos o ATP.',
       },
     },
     stations: [
@@ -878,7 +878,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'golgi_glycosyl',
         limitingFactor: 'materials',
         name: { en: 'UDP-GlcNAc & Sialic Acid Glycan Importer', es: 'Importador de Glicanos UDP-GlcNAc' },
-        compartment: { en: 'Outer Circle · East Glycan Pool', es: 'Círculo Exterior · Glicanos' },
+        compartment: { en: 'Outer Circle · East Glycan Pool', es: 'Circuito exterior · Glicanos' },
         functionDesc: {
           en: 'Antiporters import activated nucleotide-sugars into Golgi cisternae so glycosyltransferases can decorate secreted proteins.',
           es: 'Importa azúcares-nucleótido activados a las cisternas del Golgi para glicosilar proteínas secretoras.',
@@ -892,7 +892,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Golgi nucleotide-sugar pool refilled (+36 Materials) for glycan maturation!',
-          es: '¡Reserva de azúcares-nucleótido del Golgi recargada (+36 Materiales) para glicosilación!',
+          es: '¡Reserva de azúcares-nucleótido del Golgi recargada (+36 materiales) para glicosilación!',
         },
         why: {
           en: 'Limiting factor: Activated sugar donors—Golgi enzymes cannot glycosylate without UDP-sugars.',
@@ -904,7 +904,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'membrane_lipids',
         limitingFactor: 'membrane',
         name: { en: 'Secretory Bilayer & Phospholipid Forge', es: 'Forja de Fosfolípidos Secretorios' },
-        compartment: { en: 'Outer Circle · South-East Lipids', es: 'Círculo Exterior · Lípidos' },
+        compartment: { en: 'Outer Circle · South-East Lipids', es: 'Circuito exterior · Lípidos' },
         functionDesc: {
           en: 'Replenishes sphingolipids and phospholipids lost from the trans-Golgi as secretory granules bud outward.',
           es: 'Repone esfingolípidos y fosfolípidos que salen del trans-Golgi en cada gránulo secretor.',
@@ -919,7 +919,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Secretory bilayer lipid reserves replenished (+30 Membrane, +10 Materials)!',
-          es: '¡Reservas lipídicas secretoras repuestas (+30 Membrana, +10 Materiales)!',
+          es: '¡Reservas lipídicas secretoras repuestas (+30 membrana, +10 materiales)!',
         },
         why: {
           en: 'Limiting factor: Membrane surface area—continuous exocytosis drains Golgi lipids.',
@@ -931,7 +931,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'secretory_vesicle',
         limitingFactor: 'folding',
         name: { en: 'Microtubule GTP-Tubulin Track Stabilizer', es: 'Estabilizador de Microtúbulos GTP-Tubulina' },
-        compartment: { en: 'Outer Circle · West Cytoskeleton', es: 'Círculo Exterior · Citoesqueleto' },
+        compartment: { en: 'Outer Circle · West Cytoskeleton', es: 'Circuito exterior · Citoesqueleto' },
         functionDesc: {
           en: 'Adds fresh GTP-tubulin dimers to plus-ends so cytoskeletal highways stay intact under heavy Kinesin traffic.',
           es: 'Añade dímeros de GTP-tubulina para mantener intactas las autopistas bajo el tráfico de Quinesina.',
@@ -946,7 +946,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Microtubule highways stabilized (+28 Folding Cap., -14 Stress)!',
-          es: '¡Autopistas de microtúbulos estabilizadas (+28 Cap. Plegado, -14 Estrés)!',
+          es: '¡Autopistas de microtúbulos estabilizadas (+28 plegamiento, -14 estrés)!',
         },
         why: {
           en: 'Limiting factor: Microtubule stability—without a GTP cap, tracks suffer catastrophe shrinkage.',
@@ -958,7 +958,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'GLUT → Kinesin Motor ATP Dock', es: 'Estación ATP para Motores Quinesina' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Supplies ATP to Kinesin motor heads (1 ATP per 8 nm step) and NSF complexes that untangle spent SNAREs.',
           es: 'Suministra ATP a la Quinesina (1 ATP por paso de 8 nm) y a NSF para reciclar SNAREs.',
@@ -988,7 +988,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'the-message-from-outside',
       title: {
         en: 'Outer Supply Circle: Lipid Rafts, GTP & Signal Reset',
-        es: 'Círculo Exterior: Balsas Lipídicas, GTP y Reinicio',
+        es: 'Circuito exterior: balsas lipídicas, GTP y reinicio',
       },
       demandSummary: {
         en: 'Signal transduction needs cholesterol-rich Lipid Rafts to cluster receptors, cytosolic GTP for Gαs/Ras switches, phosphatases to clear noise, and ATP for cAMP & MAPK.',
@@ -996,7 +996,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Loop along the Outer Supply Circle to organize lipid rafts, charge GTP, reset stress, or top up ATP.',
-        es: 'Recorre el Círculo Exterior para organizar balsas lipídicas, cargar GTP, bajar estrés o recargar ATP.',
+        es: 'Recorre el circuito exterior para organizar balsas lipídicas, cargar GTP, bajar estrés o recargar ATP.',
       },
     },
     stations: [
@@ -1005,7 +1005,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'lipid_raft',
         limitingFactor: 'membrane',
         name: { en: 'Cholesterol & Lipid Raft Platform Organizer', es: 'Organizador de Balsas Lipídicas y Colesterol' },
-        compartment: { en: 'Outer Circle · East Plasma Membrane', es: 'Círculo Exterior · Membrana' },
+        compartment: { en: 'Outer Circle · East Plasma Membrane', es: 'Circuito exterior · Membrana' },
         functionDesc: {
           en: 'Packs cholesterol and sphingolipids into ordered Lipid Rafts that bring GPCRs, G-proteins, and RTKs within nanometer reach.',
           es: 'Agrupa colesterol y esfingolípidos en Balsas Lipídicas que acercan GPCRs, proteínas G y RTKs.',
@@ -1020,7 +1020,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Lipid Raft signaling microdomains organized (+30 Membrane, +10 Folding Cap.)!',
-          es: '¡Microdominios de Balsas Lipídicas organizados (+30 Membrana, +10 Cap. Plegado)!',
+          es: '¡Microdominios de Balsas Lipídicas organizados (+30 membrana, +10 plegamiento)!',
         },
         why: {
           en: 'Limiting factor: Receptor proximity—dispersed receptors miss their downstream effectors.',
@@ -1032,7 +1032,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'gpcr_camp',
         limitingFactor: 'materials',
         name: { en: 'Cytosolic GTP Switch Pool (NDPK)', es: 'Reserva de GTP para Interruptores Gαs / Ras' },
-        compartment: { en: 'Outer Circle · South-East Nucleotides', es: 'Círculo Exterior · Nucleótidos' },
+        compartment: { en: 'Outer Circle · South-East Nucleotides', es: 'Circuito exterior · Nucleótidos' },
         functionDesc: {
           en: 'Nucleoside diphosphate kinase replenishes GTP—the mandatory molecular switch required by both Gαs and Ras.',
           es: 'Repone GTP, el interruptor molecular obligatorio tanto para la proteína Gαs como para Ras.',
@@ -1047,7 +1047,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Fresh GTP switch pool charged (+34 Materials, +6 ATP) for Gαs & Ras!',
-          es: '¡Reserva de GTP recargada (+34 Materiales, +6 ATP) para Gαs y Ras!',
+          es: '¡Reserva de GTP recargada (+34 materiales, +6 ATP) para Gαs y Ras!',
         },
         why: {
           en: 'Limiting factor: GTP availability—G-proteins cannot flip ON without fresh GTP.',
@@ -1059,7 +1059,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'mapk_cascade',
         limitingFactor: 'redox_stress',
         name: { en: 'Phosphatase (PP2A) & PDE Signal-Noise Reset', es: 'Reinicio de Ruido Fosfatasa PP2A y PDE' },
-        compartment: { en: 'Outer Circle · West Signal Balance', es: 'Círculo Exterior · Balance' },
+        compartment: { en: 'Outer Circle · West Signal Balance', es: 'Circuito exterior · Balance' },
         functionDesc: {
           en: 'Clears stale background phosphorylation and runaway cAMP so new extracellular messages stand out crisply.',
           es: 'Limpia fosforilaciones residuales y exceso de AMPc para que las señales nuevas destaquen.',
@@ -1074,7 +1074,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Signaling noise cleared and pathway sensitivity restored (-24 Stress, +18 Folding Cap.)!',
-          es: '¡Ruido de señalización limpiado y sensibilidad restaurada (-24 Estrés, +18 Cap. Plegado)!',
+          es: '¡Ruido de señalización limpiado y sensibilidad restaurada (-24 estrés, +18 plegamiento)!',
         },
         why: {
           en: 'Limiting factor: Signal-to-noise ratio—saturated circuits become deaf to new hormones.',
@@ -1086,7 +1086,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'GLUT → ATP Substrate for cAMP & Kinases', es: 'Sustrato ATP para AMPc y Quinasas' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Adenylyl Cyclase literally converts ATP into cAMP, and Raf/MEK/ERK each consume ATP phosphates.',
           es: 'La Adenilil Ciclasa convierte ATP en AMPc y Raf/MEK/ERK consumen fosfatos del ATP.',
@@ -1116,7 +1116,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'the-disappearing-receptor',
       title: {
         en: 'Outer Supply Circle: PIP₂ Lipids, Coat Reuse & pH',
-        es: 'Círculo Exterior: Lípidos PIP₂, Cubiertas y pH',
+        es: 'Circuito exterior: lípidos PIP₂, cubiertas y pH',
       },
       demandSummary: {
         en: 'Endocytosis relies on PIP₂ signaling lipids to recruit AP2/Clathrin, Hsc70 to recycle coat cages, mild endosomal acidity (pH 6.0) to release ligand, and Dynamin GTP.',
@@ -1124,7 +1124,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Swim the Outer Supply Circle to replenish PIP₂ lipids, recycle clathrin coats, tune endosomal pH, or recharge GTP/ATP.',
-        es: 'Recorre el Círculo Exterior para reponer lípidos PIP₂, reciclar clatrina, ajustar pH endosomal o recargar GTP/ATP.',
+        es: 'Recorre el circuito exterior para reponer lípidos PIP₂, reciclar clatrina, ajustar pH endosomal o recargar GTP/ATP.',
       },
     },
     stations: [
@@ -1133,7 +1133,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'membrane_lipids',
         limitingFactor: 'membrane',
         name: { en: 'PIP₂ Phosphoinositide Lipid Synthesizer', es: 'Sintetizador de Lípidos PIP₂' },
-        compartment: { en: 'Outer Circle · East Membrane', es: 'Círculo Exterior · Membrana' },
+        compartment: { en: 'Outer Circle · East Membrane', es: 'Circuito exterior · Membrana' },
         functionDesc: {
           en: 'Phosphorylates membrane inositol lipids into PI(4,5)P₂—the docking beacon that anchors AP2 adaptors and clathrin pits.',
           es: 'Fosforila lípidos de membrana en PI(4,5)P₂, la baliza que ancla adaptadores AP2 y clatrina.',
@@ -1148,7 +1148,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Membrane PI(4,5)P₂ docking patches refreshed (+30 Membrane, +12 Materials)!',
-          es: '¡Parches de anclaje PI(4,5)P₂ renovados (+30 Membrana, +12 Materiales)!',
+          es: '¡Parches de anclaje PI(4,5)P₂ renovados (+30 membrana, +12 materiales)!',
         },
         why: {
           en: 'Limiting factor: PIP₂ lipids—without PI(4,5)P₂, clathrin pits cannot nucleate.',
@@ -1160,7 +1160,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'clathrin_endosome',
         limitingFactor: 'folding',
         name: { en: 'Hsc70 / Auxilin Clathrin Coat Recycler', es: 'Reciclador de Clatrina Hsc70 / Auxilina' },
-        compartment: { en: 'Outer Circle · South-East Recycling', es: 'Círculo Exterior · Reciclaje' },
+        compartment: { en: 'Outer Circle · South-East Recycling', es: 'Circuito exterior · Reciclaje' },
         functionDesc: {
           en: 'Disassembles clathrin cages from pinched vesicles so free triskelions can immediately form new endocytic pits.',
           es: 'Desensambla jaulas de clatrina para reutilizar los trisqueliones en nuevas fosas endocíticas.',
@@ -1175,7 +1175,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Clathrin triskelion pool recycled (+30 Folding Cap., +18 Materials)!',
-          es: '¡Reserva de trisqueliones de clatrina reciclada (+30 Cap. Plegado, +18 Materiales)!',
+          es: '¡Reserva de trisqueliones de clatrina reciclada (+30 plegamiento, +18 materiales)!',
         },
         why: {
           en: 'Limiting factor: Free clathrin coats—uncoated vesicles are required before Rab5 fusion.',
@@ -1187,7 +1187,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'vatpase_lysosome',
         limitingFactor: 'redox_stress',
         name: { en: 'Endosomal pH 6.0 Gentle Acidification Buffer', es: 'Regulador de pH 6.0 Endosomal' },
-        compartment: { en: 'Outer Circle · West Endosome', es: 'Círculo Exterior · Endosoma' },
+        compartment: { en: 'Outer Circle · West Endosome', es: 'Circuito exterior · Endosoma' },
         functionDesc: {
           en: 'Maintains gentle pH ~6.0 inside early endosomes so ligands detach cleanly while receptors survive intact for recycling.',
           es: 'Mantiene pH ~6.0 en endosomas tempranos para liberar ligandos sin destruir los receptores.',
@@ -1202,7 +1202,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Endosomal pH 6.0 calibrated (-22 Stress, +16 Materials) for clean ligand release!',
-          es: '¡pH 6.0 endosomal calibrado (-22 Estrés, +16 Materiales) para liberar el ligando!',
+          es: '¡pH 6.0 endosomal calibrado (-22 estrés, +16 materiales) para liberar el ligando!',
         },
         why: {
           en: 'Limiting factor: Exact luminal pH distinguishes gentle receptor recycling from lysosomal destruction.',
@@ -1214,7 +1214,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'Dynamin GTP & Rab11 Energy Station', es: 'Estación GTP de Dinamina y Rab11' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Provides GTP hydrolysis power for Dynamin collar constriction and Rab11 vesicular return.',
           es: 'Aporta energía GTP para la constricción de Dinamina y el retorno vesicular Rab11.',
@@ -1244,7 +1244,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'take-out-the-garbage',
       title: {
         en: 'Outer Supply Circle: Free Ubiquitin, ROS & ATG9 Lipids',
-        es: 'Círculo Exterior: Ubiquitina, ROS y Lípidos ATG9',
+        es: 'Circuito exterior: ubiquitina, ROS y lípidos ATG9',
       },
       demandSummary: {
         en: 'Cleanup fails if you run out of free Ubiquitin tags (recycled by DUBs), antioxidant ROS scavengers, ATG9 double-membrane sheets for autophagosomes, or V-ATPase ATP.',
@@ -1252,7 +1252,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Circle the Outer Supply Ring to recycle ubiquitin monomers, neutralize mitochondrial ROS, gather ATG9 membrane sheets, or boost ATP.',
-        es: 'Recorre el Círculo Exterior para reciclar ubiquitina, neutralizar ROS, reunir membranas ATG9 o recargar ATP.',
+        es: 'Recorre el circuito exterior para reciclar ubiquitina, neutralizar ROS, reunir membranas ATG9 o recargar ATP.',
       },
     },
     stations: [
@@ -1261,7 +1261,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'ubiquitin_ligase',
         limitingFactor: 'materials',
         name: { en: 'DUB Free-Ubiquitin Monomer Recycler', es: 'Reciclador DUB de Ubiquitina Libre' },
-        compartment: { en: 'Outer Circle · East Proteasome', es: 'Círculo Exterior · Proteasoma' },
+        compartment: { en: 'Outer Circle · East Proteasome', es: 'Circuito exterior · Proteasoma' },
         functionDesc: {
           en: 'Deubiquitinating enzymes (DUBs) rescue ubiquitin monomers before substrates enter the 26S shredder so tagging never stalls.',
           es: 'Las enzimas DUB rescatan monómeros de ubiquitina antes del proteasoma 26S para no agotar las etiquetas.',
@@ -1276,7 +1276,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Free ubiquitin monomer pool replenished (+34 Materials, -10 Stress)!',
-          es: '¡Reserva de ubiquitina libre repuesta (+34 Materiales, -10 Estrés)!',
+          es: '¡Reserva de ubiquitina libre repuesta (+34 materiales, -10 estrés)!',
         },
         why: {
           en: 'Limiting factor: Free ubiquitin pool—shredding ubiquitin along with trash starves E3 ligases.',
@@ -1288,7 +1288,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'proteasome_26s',
         limitingFactor: 'redox_stress',
         name: { en: 'SOD / Catalase ROS Scavenger Station', es: 'Estación Antioxidante SOD / Catalasa' },
-        compartment: { en: 'Outer Circle · South-East Redox', es: 'Círculo Exterior · Antioxidantes' },
+        compartment: { en: 'Outer Circle · South-East Redox', es: 'Circuito exterior · Antioxidantes' },
         functionDesc: {
           en: 'Detoxifies superoxide and H₂O₂ leaking from damaged mitochondria so oxidative stress does not ruin healthy proteins.',
           es: 'Detoxifica superóxido y H₂O₂ fugados de mitocondrias dañadas para proteger proteínas sanas.',
@@ -1303,7 +1303,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Toxic ROS neutralized (-26 Stress, +16 Folding Cap.)!',
-          es: '¡ROS tóxicos neutralizados (-26 Estrés, +16 Cap. Plegado)!',
+          es: '¡ROS tóxicos neutralizados (-26 estrés, +16 plegamiento)!',
         },
         why: {
           en: 'Limiting factor: Oxidative ROS burden—unchecked free radicals accelerate protein misfolding.',
@@ -1315,7 +1315,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'autophagosome',
         limitingFactor: 'membrane',
         name: { en: 'ATG9 Autophagosome Lipid-Sheet Donor', es: 'Donador Lipídico ATG9 para Autofagosomas' },
-        compartment: { en: 'Outer Circle · West Autophagy', es: 'Círculo Exterior · Autofagia' },
+        compartment: { en: 'Outer Circle · West Autophagy', es: 'Circuito exterior · Autofagia' },
         functionDesc: {
           en: 'Shuttles specialized phospholipid vesicles to expand the crescent phagophore around damaged organelles.',
           es: 'Aporta vesículas fosfolipídicas para expandir el fagóforo alrededor de orgánulos dañados.',
@@ -1330,7 +1330,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'ATG9 double-membrane lipids supplied (+30 Membrane, +12 Folding Cap.)!',
-          es: '¡Lípidos ATG9 de doble membrana suministrados (+30 Membrana, +12 Cap. Plegado)!',
+          es: '¡Lípidos ATG9 de doble membrana suministrados (+30 membrana, +12 plegamiento)!',
         },
         why: {
           en: 'Limiting factor: Double-membrane lipid supply required to seal large autophagosomes.',
@@ -1342,7 +1342,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'Healthy Mitochondrion Cleanup ATP Hub', es: 'Estación ATP de Mitocondria Sana' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Supplies ATP needed to activate E1 ubiquitin, unfold substrates into the 26S barrel, and pump lysosomal H⁺ via V-ATPase.',
           es: 'Aporta ATP para activar ubiquitina E1, desplegar sustratos en el proteasoma 26S y acidificar lisosomas.',
@@ -1357,7 +1357,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Cleanup ATP surged (+34 ATP, +12 Folding Cap.) for proteasomes & V-ATPases!',
-          es: '¡ATP de limpieza recargado (+34 ATP, +12 Cap. Plegado) para proteasomas y V-ATPasas!',
+          es: '¡ATP de limpieza recargado (+34 ATP, +12 plegamiento) para proteasomas y V-ATPasas!',
         },
         why: {
           en: 'Limiting factor: Active cleanup costs ATP—both unfolding and lysosomal acidification burn energy.',
@@ -1373,7 +1373,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'energy-crisis',
       title: {
         en: 'Outer Supply Circle: Glucose, O₂, NAD⁺ & Phosphate',
-        es: 'Círculo Exterior: Glucosa, O₂, NAD⁺ y Fosfato',
+        es: 'Circuito exterior: glucosa, O₂, NAD⁺ y fosfato',
       },
       demandSummary: {
         en: 'Even mitochondria depend on 4 upstream inputs: plasma membrane GLUT glucose uptake, molecular O₂ electron acceptors, oxidized NAD⁺/FAD carriers, and inorganic phosphate (Pi).',
@@ -1381,7 +1381,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Loop the Outer Supply Circle to bring in glucose, oxygen, NAD⁺ coenzymes, and Pi/emergency ATP.',
-        es: 'Recorre el Círculo Exterior para traer glucosa, oxígeno, coenzimas NAD⁺ y fosfato Pi.',
+        es: 'Recorre el circuito exterior para traer glucosa, oxígeno, coenzimas NAD⁺ y fosfato Pi.',
       },
     },
     stations: [
@@ -1390,7 +1390,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'glut_transporter',
         limitingFactor: 'materials',
         name: { en: 'Membrane GLUT Glucose Intake Channel', es: 'Canal GLUT de Entrada de Glucosa' },
-        compartment: { en: 'Outer Circle · East Outer Membrane', es: 'Círculo Exterior · Membrana' },
+        compartment: { en: 'Outer Circle · East Outer Membrane', es: 'Circuito exterior · Membrana' },
         functionDesc: {
           en: 'Opens outer-membrane glucose uptake so cytosolic glycolysis can continuously deliver pyruvate fuel to mitochondria.',
           es: 'Abre la entrada de glucosa para que la glucólisis entregue piruvato continuo a la mitocondria.',
@@ -1405,7 +1405,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Glucose entered & glycolysis yielded pyruvate (+34 Materials, +12 ATP)!',
-          es: '¡Entró glucosa y la glucólisis generó piruvato (+34 Materiales, +12 ATP)!',
+          es: '¡Entró glucosa y la glucólisis generó piruvato (+34 materiales, +12 ATP)!',
         },
         why: {
           en: 'Limiting factor: Carbon fuel—mitochondria cannot spin without glucose-derived pyruvate.',
@@ -1417,7 +1417,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'etc_complexes',
         limitingFactor: 'redox_stress',
         name: { en: 'Molecular O₂ & Iron-Sulfur (Fe-S) Diffusion Hub', es: 'Difusión de Oxígeno O₂ y Clústeres Fe-S' },
-        compartment: { en: 'Outer Circle · South-East Cristae', es: 'Círculo Exterior · Crestas' },
+        compartment: { en: 'Outer Circle · South-East Cristae', es: 'Circuito exterior · Crestas' },
         functionDesc: {
           en: 'Delivers terminal O₂ electron acceptors to Complex IV and repairs Fe-S clusters so electrons never back up into ROS.',
           es: 'Entrega O₂ como aceptor final al Complejo IV y repara clústeres Fe-S para evitar fuga de ROS.',
@@ -1432,7 +1432,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'O₂ electron sink & Fe-S relays primed (-24 Stress, +18 Membrane)!',
-          es: '¡Aceptor O₂ y relevos Fe-S listos (-24 Estrés, +18 Membrana)!',
+          es: '¡Aceptor O₂ y relevos Fe-S listos (-24 estrés, +18 membrana)!',
         },
         why: {
           en: 'Limiting factor: Oxygen (O₂)—without the final electron sink, the entire ETC halts instantly.',
@@ -1444,7 +1444,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'pyruvate_carrier',
         limitingFactor: 'folding',
         name: { en: 'NAD⁺ / FAD Coenzyme & Cardiolipin Stabilizer', es: 'Coenzimas NAD⁺ / FAD y Cardiolipina' },
-        compartment: { en: 'Outer Circle · West Inner Membrane', es: 'Círculo Exterior · Membrana Interna' },
+        compartment: { en: 'Outer Circle · West Inner Membrane', es: 'Circuito exterior · Membrana Interna' },
         functionDesc: {
           en: 'Replenishes oxidized NAD⁺/FAD carriers and inner-membrane cardiolipin that locks ETC supercomplexes tight against proton leaks.',
           es: 'Repone portadores NAD⁺/FAD y cardiolipina que sella las crestas contra fugas de protones.',
@@ -1459,7 +1459,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Cardiolipin seal & NAD⁺ coenzymes restored (+28 Folding Cap., +22 Membrane)!',
-          es: '¡Sello de cardiolipina y coenzimas NAD⁺ restaurados (+28 Cap. Plegado, +22 Membrana)!',
+          es: '¡Sello de cardiolipina y coenzimas NAD⁺ restaurados (+28 plegamiento, +22 membrana)!',
         },
         why: {
           en: 'Limiting factor: Leaky inner membranes waste the proton gradient as heat instead of ATP.',
@@ -1471,7 +1471,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'Phosphate Carrier (PiC) & Glycolytic Reserve', es: 'Portador de Fosfato (PiC) y Reserva ATP' },
-        compartment: { en: 'Outer Circle · North-West Matrix', es: 'Círculo Exterior · Matriz' },
+        compartment: { en: 'Outer Circle · North-West Matrix', es: 'Circuito exterior · Matriz' },
         functionDesc: {
           en: 'Imports inorganic phosphate (Pi) alongside H⁺ into the matrix—ATP Synthase physically needs ADP + Pi to forge ATP.',
           es: 'Importa fosfato inorgánico (Pi) a la matriz: la ATP Sintasa necesita ADP + Pi para forjar ATP.',
@@ -1486,7 +1486,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Inorganic phosphate (Pi) & auxiliary ATP stocked (+30 ATP, +14 Materials)!',
-          es: '¡Fosfato inorgánico (Pi) y ATP auxiliar repuestos (+30 ATP, +14 Materiales)!',
+          es: '¡Fosfato inorgánico (Pi) y ATP auxiliar repuestos (+30 ATP, +14 materiales)!',
         },
         why: {
           en: 'Limiting factor: Inorganic phosphate (Pi)—without Pi, ADP cannot be phosphorylated into ATP.',
@@ -1502,7 +1502,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'the-broken-membrane',
       title: {
         en: 'Outer Supply Circle: Patch Lipids, G-Actin & Ca²⁺ Control',
-        es: 'Círculo Exterior: Lípidos, Actina-G y Control Ca²⁺',
+        es: 'Circuito exterior: lípidos, actina-G y control de Ca²⁺',
       },
       demandSummary: {
         en: 'Sealing a torn plasma membrane is limited by fresh Smooth ER phospholipids, G-actin monomers to re-anchor the cortex, Ca²⁺ stress buffering, and Vps4/ESCRT ATP.',
@@ -1510,7 +1510,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Swim around the Outer Supply Circle to forge patch lipids, stockpile G-actin, buffer Ca²⁺ stress, or recharge ATP.',
-        es: 'Recorre el Círculo Exterior para sintetizar fosfolípidos, reunir actina-G, amortiguar Ca²⁺ o recargar ATP.',
+        es: 'Recorre el circuito exterior para sintetizar fosfolípidos, reunir actina-G, amortiguar Ca²⁺ o recargar ATP.',
       },
     },
     stations: [
@@ -1519,7 +1519,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'membrane_lipids',
         limitingFactor: 'membrane',
         name: { en: 'Smooth ER Fatty-Acid & Phospholipid Forge', es: 'Forja de Fosfolípidos del RE Liso' },
-        compartment: { en: 'Outer Circle · East Smooth ER', es: 'Círculo Exterior · RE Liso' },
+        compartment: { en: 'Outer Circle · East Smooth ER', es: 'Circuito exterior · RE Liso' },
         functionDesc: {
           en: 'Assembles fresh phosphatidylcholine and cholesterol to rebuild torn plasma membrane area.',
           es: 'Ensambla fosfatidilcolina y colesterol frescos para reconstruir la membrana plasmática rota.',
@@ -1534,7 +1534,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Fresh patch phospholipids forged (+34 Membrane, +12 Materials)!',
-          es: '¡Fosfolípidos de parche sintetizados (+34 Membrana, +12 Materiales)!',
+          es: '¡Fosfolípidos de parche sintetizados (+34 membrana, +12 materiales)!',
         },
         why: {
           en: 'Limiting factor: Phospholipid supply—patching holes physically consumes replacement membrane.',
@@ -1546,7 +1546,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'escrt_repair',
         limitingFactor: 'materials',
         name: { en: 'G-Actin Monomer & Profilin Cortex Depot', es: 'Depósito de Actina-G y Profilina' },
-        compartment: { en: 'Outer Circle · South-East Cortex', es: 'Círculo Exterior · Corteza' },
+        compartment: { en: 'Outer Circle · South-East Cortex', es: 'Circuito exterior · Corteza' },
         functionDesc: {
           en: 'Loads ATP-bound G-actin monomers onto Profilin so cortical actin filaments can cinch and brace the healed membrane.',
           es: 'Carga monómeros de actina-G sobre Profilina para reforzar mecánicamente la membrana reparada.',
@@ -1561,7 +1561,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'G-Actin cortical building blocks stocked (+34 Materials, +12 Folding Cap.)!',
-          es: '¡Bloques corticales de Actina-G repuestos (+34 Materiales, +12 Cap. Plegado)!',
+          es: '¡Bloques corticales de Actina-G repuestos (+34 materiales, +12 plegamiento)!',
         },
         why: {
           en: 'Limiting factor: G-actin monomers—without cortical actin bracing, repaired patches re-tear.',
@@ -1573,7 +1573,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'escrt_repair',
         limitingFactor: 'redox_stress',
         name: { en: 'PMCA / Calmodulin Ca²⁺-Overload Buffer', es: 'Amortiguador de Sobrecarga Ca²⁺ (PMCA)' },
-        compartment: { en: 'Outer Circle · West Homeostasis', es: 'Círculo Exterior · Homeostasis' },
+        compartment: { en: 'Outer Circle · West Homeostasis', es: 'Circuito exterior · Homeostasis' },
         functionDesc: {
           en: 'Clears excess cytosolic Ca²⁺ after the initial wound alarm—too much Ca²⁺ triggers lethal cell death pathways.',
           es: 'Retira el exceso de Ca²⁺ citosólico tras la alarma inicial para evitar muerte celular tóxica.',
@@ -1588,7 +1588,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Excess cytosolic Ca²⁺ buffered safely (-26 Stress, +16 Folding Cap.)!',
-          es: '¡Exceso de Ca²⁺ amortiguado con seguridad (-26 Estrés, +16 Cap. Plegado)!',
+          es: '¡Exceso de Ca²⁺ amortiguado con seguridad (-26 estrés, +16 plegamiento)!',
         },
         why: {
           en: 'Limiting factor: Ca²⁺ homeostasis—brief Ca²⁺ signals repair, sustained Ca²⁺ kills the cell.',
@@ -1600,7 +1600,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'Vps4 / ESCRT-III ATP Dismantling Power', es: 'Potencia ATP para Vps4 / ESCRT-III' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Fuels Vps4 AAA-ATPase to constrict ESCRT-III spirals and shed scarred membrane rims.',
           es: 'Alimenta la ATPasa Vps4 para cerrar espirales ESCRT-III y recortar bordes dañados.',
@@ -1615,7 +1615,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Emergency repair ATP restored (+34 ATP, +10 Membrane)!',
-          es: '¡ATP de reparación de emergencia restaurado (+34 ATP, +10 Membrana)!',
+          es: '¡ATP de reparación de emergencia restaurado (+34 ATP, +10 membrana)!',
         },
         why: {
           en: 'Limiting factor: Vps4 burns ATP to constrict and recycle ESCRT-III repair rings.',
@@ -1631,7 +1631,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       missionId: 'should-we-divide',
       title: {
         en: 'Outer Supply Circle: dNTP Bricks, Antioxidants & Histones',
-        es: 'Círculo Exterior: Bloques dNTP, Antioxidantes e Histonas',
+        es: 'Circuito exterior: bloques dNTP, antioxidantes e histonas',
       },
       demandSummary: {
         en: 'DNA checkpoint repair is limited by balanced dNTP nucleotides (from Ribonucleotide Reductase), glutathione DNA-damage shields, ASF1/CAF-1 histone chaperones, and Ligase IV ATP.',
@@ -1639,7 +1639,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
       },
       energyNote: {
         en: 'Loop the Outer Supply Circle to synthesize dNTPs, shield DNA from ROS, mobilize histone chaperones, or boost repair ATP.',
-        es: 'Recorre el Círculo Exterior para sintetizar dNTP, proteger el ADN de ROS, movilizar histonas o recargar ATP.',
+        es: 'Recorre el circuito exterior para sintetizar dNTP, proteger el ADN de ROS, movilizar histonas o recargar ATP.',
       },
     },
     stations: [
@@ -1648,7 +1648,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'p53_checkpoint',
         limitingFactor: 'materials',
         name: { en: 'Ribonucleotide Reductase (dNTP Supply)', es: 'Ribonucleótido Reductasa (Bloques dNTP)' },
-        compartment: { en: 'Outer Circle · East DNA Bricks', es: 'Círculo Exterior · Bloques ADN' },
+        compartment: { en: 'Outer Circle · East DNA Bricks', es: 'Circuito exterior · Bloques ADN' },
         functionDesc: {
           en: 'Converts ribonucleotides into balanced dATP, dTTP, dGTP, and dCTP bricks so DNA polymerases can patch broken chromosomes accurately.',
           es: 'Convierte ribonucleótidos en bloques equilibrados dATP, dTTP, dGTP y dCTP para reparar cromosomas.',
@@ -1662,7 +1662,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Balanced dNTP DNA-repair bricks synthesized (+36 Materials)!',
-          es: '¡Bloques dNTP equilibrados para reparar ADN sintetizados (+36 Materiales)!',
+          es: '¡Bloques dNTP equilibrados para reparar ADN sintetizados (+36 materiales)!',
         },
         why: {
           en: 'Limiting factor: dNTP balance—imbalanced dNTP pools cause mutations during DNA repair.',
@@ -1674,7 +1674,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'chromatin_dna',
         limitingFactor: 'redox_stress',
         name: { en: 'Nuclear Glutathione Antioxidant DNA Shield', es: 'Escudo Antioxidante Nuclear de Glutatión' },
-        compartment: { en: 'Outer Circle · South-East Protection', es: 'Círculo Exterior · Protección' },
+        compartment: { en: 'Outer Circle · South-East Protection', es: 'Circuito exterior · Protección' },
         functionDesc: {
           en: 'Quenches nuclear hydroxyl radicals so exposed DNA ends do not suffer fresh double-strand breaks during checkpoint arrest.',
           es: 'Neutraliza radicales hidroxilo en el núcleo para evitar nuevas roturas mientras se repara el ADN.',
@@ -1689,7 +1689,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Nuclear oxidative stress cleared (-26 Stress, +16 Membrane)!',
-          es: '¡Estrés oxidativo nuclear despejado (-26 Estrés, +16 Membrana)!',
+          es: '¡Estrés oxidativo nuclear despejado (-26 estrés, +16 membrana)!',
         },
         why: {
           en: 'Limiting factor: Genome shielding—oxidative radicals keep snapping chromosomes faster than repair.',
@@ -1701,7 +1701,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'hat_remodeler',
         limitingFactor: 'folding',
         name: { en: 'ASF1 / CAF-1 Histone Chaperone Reserve', es: 'Chaperonas de Histonas ASF1 / CAF-1' },
-        compartment: { en: 'Outer Circle · West Chromatin', es: 'Círculo Exterior · Cromatina' },
+        compartment: { en: 'Outer Circle · West Chromatin', es: 'Circuito exterior · Cromatina' },
         functionDesc: {
           en: 'Re-deposits H3/H4 histones smoothly onto newly ligated DNA so chromosomes can condense cleanly for mitosis.',
           es: 'Reinstala histonas H3/H4 sobre el ADN reparado para condensar cromosomas antes de la mitosis.',
@@ -1716,7 +1716,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'Histone chromatin-repackaging capacity restored (+32 Folding Cap., +12 Membrane)!',
-          es: '¡Capacidad de reempaquetado de histonas restaurada (+32 Cap. Plegado, +12 Membrana)!',
+          es: '¡Capacidad de reempaquetado de histonas restaurada (+32 plegamiento, +12 membrana)!',
         },
         why: {
           en: 'Limiting factor: Naked repaired DNA must be re-wrapped on histones before spindle tension.',
@@ -1728,7 +1728,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         atlasId: 'atp_synthase',
         limitingFactor: 'atp',
         name: { en: 'DNA Ligase IV & Checkpoint Kinase ATP Hub', es: 'Centro ATP para Ligasa IV y Quinasas' },
-        compartment: { en: 'Outer Circle · North-West Energy', es: 'Círculo Exterior · Energía' },
+        compartment: { en: 'Outer Circle · North-West Energy', es: 'Circuito exterior · Energía' },
         functionDesc: {
           en: 'Supplies ATP for ATM/Chk2 phosphorylation cascades and the adenylation step of DNA Ligase IV.',
           es: 'Aporta ATP para las quinasas ATM/Chk2 y el sellado del ADN por la Ligasa IV.',
@@ -1743,7 +1743,7 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
         },
         successMessage: {
           en: 'DNA Ligase IV & checkpoint ATP recharged (+34 ATP, +10 Materials)!',
-          es: '¡ATP para Ligasa IV y punto de control recargado (+34 ATP, +10 Materiales)!',
+          es: '¡ATP para Ligasa IV y punto de control recargado (+34 ATP, +10 materiales)!',
         },
         why: {
           en: 'Limiting factor: Sealing broken DNA backbones requires ATP-dependent DNA Ligase IV.',
@@ -1789,7 +1789,7 @@ export function createMissionSideQuestEntities(
     targetingSignal: 'none',
     partners: {
       en: 'Outer Supply Circle · Limiting-Factor Homeostasis Loop',
-      es: 'Círculo Exterior de Suministro · Bucle de Homeostasis',
+      es: 'Circuito exterior de suministros · Bucle de equilibrio celular',
     },
     requiredTool: station.requiredTool,
     atpCost: 0,

@@ -13,31 +13,31 @@ export interface TerminologyModeMeta {
 export const TERMINOLOGY_MODES: Record<TerminologyMode, TerminologyModeMeta> = {
   simple: {
     id: 'simple',
-    label: { en: 'Simple Explorer', es: 'Explorador Simple' },
-    shortLabel: { en: 'Simple', es: 'Simple' },
+    label: { en: 'Simple Explorer', es: 'Lenguaje sencillo' },
+    shortLabel: { en: 'Simple', es: 'Sencillo' },
     description: {
       en: 'Everyday plain language with no technical jargon — ideal for anyone curious about how a cell works.',
-      es: 'Lenguaje cotidiano sin términos técnicos — ideal para cualquiera que quiera descubrir cómo funciona la célula.',
+      es: 'Lenguaje cotidiano y claro, sin tecnicismos: ideal para descubrir cómo funciona la célula sin conocimientos previos.',
     },
     accentColor: '#34d399',
   },
   process: {
     id: 'process',
-    label: { en: 'Process Flow', es: 'Flujo de Procesos' },
+    label: { en: 'Process Flow', es: 'Por procesos' },
     shortLabel: { en: 'Process', es: 'Procesos' },
     description: {
       en: 'Describes each cellular job and step clearly without heavy molecular or biochemical terminology.',
-      es: 'Describe cada proceso y etapa celular con claridad, sin tecnicismos moleculares pesados.',
+      es: 'Explica qué hace cada proceso y etapa paso a paso, sin jerga bioquímica densa.',
     },
     accentColor: '#38bdf8',
   },
   molecular: {
     id: 'molecular',
-    label: { en: 'Molecular Biology', es: 'Biología Molecular' },
+    label: { en: 'Molecular Biology', es: 'Biología molecular' },
     shortLabel: { en: 'Molecular', es: 'Molecular' },
     description: {
       en: 'Full molecular cell biology terminology, protein complexes, targeting signals, and biochemical pathways.',
-      es: 'Terminología completa de biología celular molecular, complejos proteicos, señales y vías bioquímicas.',
+      es: 'Terminología completa de biología celular y molecular, complejos proteicos, señales y rutas bioquímicas.',
     },
     accentColor: '#a78bfa',
   },
@@ -268,257 +268,256 @@ const EXACT_OVERRIDES_EN: Record<string, { simple: string; process: string }> = 
 };
 
 const EXACT_OVERRIDES_ES: Record<string, { simple: string; process: string }> = {
-  // Orgánulos (títulos cortos y completos)
-  'Núcleo': { simple: 'Centro de Control', process: 'Centro de Control Genético' },
-  'Núcleo y Poros Nucleares': { simple: 'Centro de Control y Puertas', process: 'Centro Genético y Compuertas' },
-  'RE Rugoso': { simple: 'Taller de Proteínas', process: 'Taller de Ensamblaje Proteico' },
-  'Retículo Endoplasmático Rugoso': { simple: 'Taller de Proteínas', process: 'Red de Ensamblaje Proteico' },
-  'RE Liso': { simple: 'Fábrica de Grasas', process: 'Red de Síntesis de Lípidos' },
-  'Retículo Endoplasmático Liso': { simple: 'Fábrica de Grasas', process: 'Red de Síntesis de Lípidos' },
-  'Aparato de Golgi': { simple: 'Centro de Envíos', process: 'Centro de Empaque y Clasificación' },
-  'Ribosomas': { simple: 'Constructores de Proteínas', process: 'Unidades de Ensamblaje' },
-  'Ribosomas Citosólicos': { simple: 'Constructores de Proteínas', process: 'Unidades de Ensamblaje' },
-  'Mitocondrias': { simple: 'Centrales Eléctricas', process: 'Generadores de Energía' },
-  'Mitocondria': { simple: 'Central Eléctrica', process: 'Generador de Energía' },
-  'Lisosomas': { simple: 'Centro de Reciclaje', process: 'Cámara de Reciclaje' },
-  'Proteasomas': { simple: 'Trituradoras', process: 'Unidades de Desmontaje' },
-  'Endosomas': { simple: 'Oficina Postal', process: 'Estaciones de Clasificación' },
-  'Endosomas y Vesículas de Transporte': { simple: 'Oficina Postal y Burbujas', process: 'Estaciones de Clasificación y Envíos' },
-  'Citoesqueleto': { simple: 'Autopistas Internas', process: 'Rutas de Transporte Interno' },
-  'Autopistas del Citoesqueleto': { simple: 'Autopistas Internas', process: 'Rutas de Transporte Interno' },
-  'Membrana Plasmática': { simple: 'Piel Exterior', process: 'Frontera Celular' },
-  'Membrana Plasmática y Receptores': { simple: 'Piel Exterior y Antenas', process: 'Frontera Celular y Receptores' },
+  // Orgánulos (títulos cortos y completos en estilo español natural)
+  'Núcleo': { simple: 'Centro de control', process: 'Centro de control genético' },
+  'Núcleo y poros nucleares': { simple: 'Centro de control y compuertas', process: 'Centro genético y compuertas' },
+  'RE rugoso': { simple: 'Taller de proteínas', process: 'Taller de ensamblaje proteico' },
+  'Retículo endoplasmático rugoso': { simple: 'Taller de proteínas', process: 'Red de ensamblaje proteico' },
+  'RE liso': { simple: 'Fábrica de lípidos', process: 'Red de síntesis de lípidos' },
+  'Retículo endoplasmático liso': { simple: 'Fábrica de lípidos', process: 'Red de síntesis de lípidos' },
+  'Aparato de Golgi': { simple: 'Centro de envíos', process: 'Centro de empaque y clasificación' },
+  'Ribosomas': { simple: 'Constructores de proteínas', process: 'Unidades de ensamblaje' },
+  'Ribosomas citosólicos': { simple: 'Constructores de proteínas', process: 'Unidades de ensamblaje' },
+  'Mitocondrias': { simple: 'Centrales de energía', process: 'Generadores de energía' },
+  'Mitocondria': { simple: 'Central de energía', process: 'Generador de energía' },
+  'Lisosomas': { simple: 'Centro de reciclaje', process: 'Cámaras de reciclaje' },
+  'Proteasomas': { simple: 'Trituradoras de proteínas', process: 'Unidades de desmontaje' },
+  'Endosomas': { simple: 'Estación de clasificación', process: 'Estaciones de clasificación' },
+  'Endosomas y vesículas de transporte': { simple: 'Estación postal y vesículas', process: 'Estaciones de clasificación y envíos' },
+  'Citoesqueleto': { simple: 'Red de vías internas', process: 'Rutas de transporte interno' },
+  'Autopistas del citoesqueleto': { simple: 'Autopistas internas', process: 'Rutas de transporte interno' },
+  'Membrana plasmática': { simple: 'Envoltura exterior', process: 'Frontera celular' },
+  'Membrana plasmática y receptores': { simple: 'Envoltura exterior y antenas', process: 'Frontera celular y receptores' },
 
-  // Descripciones de orgánulos (español 100 % natural, sin tecnicismos y con concordancia impecable)
-  'Rodeado por una doble envoltura nuclear perforada por Complejos de Poro Nuclear octagonales. Alberga la cromatina donde inician la accesibilidad génica, la transcripción y la maduración del ARN.': {
-    simple: 'Rodeado por una pared doble con puertas muy activas. Guarda el libro de recetas del ADN, donde se desbloquean y copian las instrucciones de la célula.',
-    process: 'Protegido por una doble frontera con compuertas reguladas. Resguarda el ADN donde comienzan el acceso a los genes, su copia y la edición del mensaje.',
+  // Descripciones de orgánulos (español 100 % natural, sin tecnicismos)
+  'Rodeado por una doble envoltura nuclear perforada por complejos de poro nuclear octagonales. Protege la cromatina donde comienzan la activación génica, la transcripción y la maduración del ARN.': {
+    simple: 'Rodeado por una doble pared llena de compuertas muy activas. Guarda el archivo de recetas del ADN, donde se abren y se copian las instrucciones de la célula.',
+    process: 'Protegido por una doble frontera con compuertas reguladas. Resguarda el ADN, donde comienzan el acceso a los genes, su copia y la edición del mensaje.',
   },
-  'Cisternas membranosas plegadas continuas con la envoltura nuclear, tapizadas de ribosomas. Las proteínas secretoras y de membrana entran por translocones Sec61 para plegarse con chaperonas.': {
-    simple: 'Un laberinto de pasillos plegados llenos de constructores de proteínas. Las proteínas nuevas entran aquí para que varios ayudantes les den su forma 3D correcta.',
+  'Cisternas membranosas plegadas conectadas a la envoltura nuclear y tapizadas de ribosomas. Las proteínas secretoras y de membrana entran por canales Sec61 para plegarse con ayuda de chaperonas.': {
+    simple: 'Un laberinto de pasillos plegados cubiertos de constructores de proteínas. Las proteínas nuevas entran aquí para que varias asistentes les den su forma 3D correcta.',
     process: 'Pasillos de membrana cubiertos de unidades de ensamblaje. Las proteínas recién fabricadas entran por canales de paso para plegarse con ayuda guiada.',
   },
-  'Membranas tubulares ramificadas sin ribosomas. Sintetiza fosfolípidos y esteroides, detoxifica compuestos lipofílicos y almacena iones Ca²⁺ intracelulares.': {
-    simple: 'Tubos lisos y ramificados sin constructores de proteínas. Fabrica parches nuevos para la piel exterior, limpia sustancias dañinas y guarda calcio de reserva.',
+  'Red de túbulos membranosos sin ribosomas. Fabrica fosfolípidos y esteroides, neutraliza compuestos lipofílicos y almacena iones Ca²⁺ en el interior celular.': {
+    simple: 'Una red de tubos lisos sin constructores de proteínas. Fabrica parches nuevos para la envoltura exterior, limpia sustancias dañinas y guarda calcio de reserva.',
     process: 'Canales tubulares que fabrican lípidos para la frontera celular, eliminan toxinas y almacenan señales rápidas de calcio.',
   },
-  'Máquinas ribonucleoproteicas formadas por subunidades mayor (60S) y menor (40S) que decodifican codones de ARNm en cadenas polipeptídicas antes del direccionamiento por SRP.': {
-    simple: 'Pequeños constructores de dos piezas que leen cintas de instrucciones y unen bloques uno por uno para armar proteínas nuevas.',
+  'Complejos ribonucleoproteicos formados por una subunidad mayor (60S) y una menor (40S) que leen los codones del ARNm para ensamblar cadenas polipeptídicas antes de su envío al RE.': {
+    simple: 'Pequeños constructores de dos piezas que leen cintas de instrucciones y unen bloques uno por uno para fabricar proteínas nuevas.',
     process: 'Unidades de ensamblaje de dos piezas que leen mensajes genéticos paso a paso y unen aminoácidos en cadenas proteicas.',
   },
-  'Pilas polarizadas de cisternas aplanadas (cis, medial, trans) que remodelan oligosacáridos N-ligados iniciados en el RE, añaden glicanos O-ligados y empaquetan proteínas en vesículas de transporte etiquetadas.': {
-    simple: 'Pilas de bandejas planas que ponen etiquetas de azúcar a las proteínas terminadas y las empacan en burbujas listas para su entrega.',
-    process: 'Cámaras de clasificación en capas que completan las etiquetas de superficie y empacan proteínas en paquetes listos para enviar.',
+  'Pilas ordenadas de cisternas aplanadas (cis, medial y trans) que remodelan los oligosacáridos N-ligados iniciados en el RE, añaden glicanos O-ligados y empaquetan las proteínas en vesículas con destino asignado.': {
+    simple: 'Pilas de bandejas planas que colocan etiquetas de azúcar a las proteínas terminadas y las empaquetan en burbujas listas para su entrega.',
+    process: 'Cámaras de clasificación en capas que completan las etiquetas de superficie y empaquetan proteínas en envíos con destino.',
   },
-  'Orgánulos bioenergéticos de doble membrana cuyas crestas internas plegadas albergan la cadena respiratoria y las ATP sintasas rotatorias que impulsan cada proceso celular.': {
-    simple: 'Centrales eléctricas de doble pared con pliegues internos donde unas turbinas giratorias producen el combustible que mantiene viva toda la célula.',
-    process: 'Generadores de energía de doble pared cuyos pliegues internos operan la cadena de energía y las turbinas que recargan la célula.',
+  'Orgánulos bioenergéticos de doble membrana cuyas crestas internas albergan la cadena respiratoria y las ATP sintasas rotatorias que suministran energía a toda la célula.': {
+    simple: 'Centrales de energía de doble pared con pliegues internos donde unas turbinas giratorias producen el combustible que mantiene viva toda la célula.',
+    process: 'Generadores de energía de doble pared cuyos pliegues internos operan la cadena energética y las turbinas que recargan la célula.',
   },
-  'Orgánulos ácidos rodeados de membrana (pH ~4,5–5,0) repletos de hidrolasas ácidas que desmontan orgánulos dañados por autofagia y digieren macromoléculas endocitadas en sustratos reutilizables.': {
-    simple: 'Burbujas ácidas seguras llenas de ayudantes de limpieza que desmontan piezas gastadas y convierten los restos en bloques nuevos para reutilizar.',
+  'Orgánulos ácidos rodeados de membrana (pH ~4,5–5,0) llenos de hidrolasas que desmontan orgánulos deteriorados por autofagia y reciclan macromoléculas en materiales reutilizables.': {
+    simple: 'Cámaras ácidas seguras llenas de ayudantes de limpieza que desmontan piezas gastadas y convierten los restos en materiales nuevos para reutilizar.',
     process: 'Cámaras ácidas de reciclaje que desmontan componentes dañados y transforman materiales entrantes en suministros reutilizables.',
   },
-  'Complejos proteásicos en forma de barril dependientes de ATP que reconocen cadenas de poli-ubiquitina en proteínas mal plegadas u obsoletas, degradándolas en péptidos cortos.': {
-    simple: 'Trituradoras en forma de barril impulsadas por combustible que detectan proteínas dañadas marcadas para reciclar y las cortan en piezas reutilizables.',
+  'Complejos proteásicos con forma de barril que, usando ATP, reconocen cadenas de poliubiquitina en proteínas dañadas u obsoletas y las fragmentan en péptidos cortos.': {
+    simple: 'Trituradoras con forma de barril impulsadas por combustible que detectan proteínas dañadas marcadas para reciclar y las cortan en piezas reutilizables.',
     process: 'Barriles de desmontaje impulsados por energía que reconocen etiquetas de desecho en proteínas dañadas y las descomponen en fragmentos útiles.',
   },
-  'Compartimentos de clasificación que reciben receptores internalizados de la membrana plasmática y los devuelven a la superficie o los envían hacia la degradación lisosomal.': {
-    simple: 'Salas de correo que reciben antenas usadas desde la piel exterior y deciden si las reparan para devolverlas o las envían al reciclaje.',
-    process: 'Estaciones de clasificación que reciben receptores recogidos de la frontera celular y los devuelven a la superficie o los envían a reciclaje.',
+  'Compartimentos de clasificación que reciben receptores retirados de la membrana plasmática y deciden si devolverlos a la superficie o enviarlos al lisosoma.': {
+    simple: 'Estaciones de clasificación que reciben antenas usadas desde la envoltura exterior y deciden si las reparan para devolverlas o las envían al reciclaje.',
+    process: 'Estaciones de clasificación que reciben receptores retirados de la frontera celular y los devuelven a la superficie o los envían a reciclaje.',
   },
-  'Los microtúbulos y filamentos de actina polarizados sirven de vías direccionales para quinesina, dineína y miosina, mientras los filamentos intermedios apolares aportan resistencia mecánica.': {
-    simple: 'Una red de autopistas y cables de soporte que le da firmeza a la célula y sirve de camino para los cargadores que llevan paquetes.',
+  'Los microtúbulos y filamentos de actina actúan como rieles direccionales para los motores quinesina, dineína y miosina, mientras que los filamentos intermedios aportan resistencia mecánica.': {
+    simple: 'Una red de autopistas y cables de soporte que da firmeza a la célula y sirve de camino para los transportadores que llevan paquetes.',
     process: 'Rutas direccionales por las que avanzan transportadores con carga, reforzadas por cables estructurales que sostienen la célula.',
   },
-  'La bicapa fosfolipídica semipermeable que separa el citosol del entorno extracelular. Los receptores transmembrana detectan ligandos externos y transmiten señales bioquímicas hacia el interior.': {
-    simple: 'La piel exterior flexible que envuelve y protege a la célula. Sus antenas captan mensajes del exterior y pasan avisos hacia adentro.',
+  'La bicapa fosfolipídica semipermeable que separa el interior celular del exterior. Sus receptores transmembrana detectan ligandos externos y transmiten la señal hacia dentro.': {
+    simple: 'La envoltura flexible que rodea y protege a la célula. Sus antenas captan mensajes del exterior y pasan avisos hacia el interior.',
     process: 'La frontera selectiva que separa el interior celular del exterior, equipada con receptores que detectan señales externas y las transmiten adentro.',
   },
 
   // Herramientas
-  'Escáner': { simple: 'Ver de Cerca', process: 'Inspector de Proceso' },
-  'Reclutar / Unir': { simple: 'Conectar', process: 'Ensamblar / Unir' },
-  'Catalizar / Modificar': { simple: 'Activar / Cambiar', process: 'Ejecutar Paso' },
-  'Plegar / Chaperona': { simple: 'Dar Forma', process: 'Guiar Plegado' },
-  'Transportar / Acoplar': { simple: 'Mover / Entregar', process: 'Transportar Carga' },
-  'Degradar / Reciclar': { simple: 'Limpiar y Reciclar', process: 'Desmontar y Reciclar' },
+  'Escáner': { simple: 'Ver de cerca', process: 'Inspector de proceso' },
+  'Reclutar / Unir': { simple: 'Conectar', process: 'Ensamblar / unir' },
+  'Catalizar / Modificar': { simple: 'Activar / cambiar', process: 'Ejecutar paso' },
+  'Plegar / Chaperona': { simple: 'Dar forma', process: 'Guiar plegado' },
+  'Transportar / Acoplar': { simple: 'Mover / entregar', process: 'Transportar carga' },
+  'Degradar / Reciclar': { simple: 'Limpiar y reciclar', process: 'Desmontar y reciclar' },
 
   // Roles de herramientas
   'Inspecciona identidad, estado y señales': {
     simple: 'Mira qué es cada pieza y qué necesita',
     process: 'Revisa el estado, función y ruta',
   },
-  'Ensambla complejos y une socios': {
+  'Ensambla complejos y acopla moléculas': {
     simple: 'Une piezas que trabajan juntas',
     process: 'Reúne las partes del proceso',
   },
-  'Remodela, empalma, glicosila, fosforila': {
+  'Remodela, empalma, glicosila o fosforila': {
     simple: 'Desbloquea, edita, etiqueta o enciende',
     process: 'Modifica, procesa y activa etapas',
   },
-  'Guía el plegamiento 3D proteico': {
+  'Guía el plegamiento correcto en 3D': {
     simple: 'Ayuda a doblar piezas en su forma 3D correcta',
-    process: 'Guía el doblado funcional en 3D',
+    process: 'Guía el plegado funcional en 3D',
   },
-  'Exportación nuclear, translocón y vesículas': {
-    simple: 'Lleva entregas por puertas y túneles',
+  'Mueve cargas por poros, canales y vesículas': {
+    simple: 'Lleva entregas por puertas, túneles y burbujas',
     process: 'Traslada cargas por compuertas y paquetes',
   },
-  'Elimina proteínas mal plegadas y reduce estrés': {
-    simple: 'Limpia piezas atascadas para mantener la calma',
+  'Elimina proteínas dañadas y alivia el estrés': {
+    simple: 'Limpia piezas atascadas para devolver la calma',
     process: 'Retira piezas dañadas y restaura el equilibrio',
   },
 
   // Reservas y métricas del HUD
-  'ATP': { simple: 'Combustible', process: 'Energía Celular' },
-  'Energía ATP': { simple: 'Combustible', process: 'Energía Celular' },
-  'Materiales': { simple: 'Piezas', process: 'Suministros' },
-  'Sustratos': { simple: 'Piezas Base', process: 'Suministros Base' },
-  'Cap. Plegado': { simple: 'Ayuda Forma', process: 'Cap. Doblado' },
-  'Membrana': { simple: 'Piel Ext.', process: 'Frontera' },
-  'Lípidos Membrana': { simple: 'Parches Piel', process: 'Lípidos Frontera' },
-  'Señalización': { simple: 'Mensajes', process: 'Flujo Señal' },
+  'ATP': { simple: 'Combustible', process: 'Energía celular' },
+  'Energía ATP': { simple: 'Combustible', process: 'Energía celular' },
+  'Materiales': { simple: 'Bloques', process: 'Suministros' },
+  'Sustratos': { simple: 'Bloques base', process: 'Suministros base' },
+  'Plegado': { simple: 'Plegado', process: 'Plegado' },
+  'Membrana': { simple: 'Envoltura', process: 'Frontera' },
+  'Lípidos de membrana': { simple: 'Parches de envoltura', process: 'Lípidos de frontera' },
+  'Señalización': { simple: 'Mensajes', process: 'Flujo de señal' },
   'Estrés RE': { simple: 'Atasco', process: 'Sobrecarga' },
-  'Redox y Estrés': { simple: 'Calma', process: 'Equilibrio' },
+  'Redox y estrés': { simple: 'Calma', process: 'Equilibrio' },
 
   // Textos clave de la interfaz
-  'Atlas Molecular': { simple: 'Guía de la Célula', process: 'Directorio de Procesos' },
-  'Escáner Molecular': { simple: 'Visor Cercano', process: 'Inspector de Proceso' },
-  'Inventario Molecular': { simple: 'Objetos Reunidos', process: 'Fichas de Proceso' },
-  'Inventario y Tesoro Conceptual': { simple: 'Objetos e Ideas Clave', process: 'Fichas y Principios' },
-  'Tesoro Conceptual': { simple: 'Ideas Clave', process: 'Principios de Proceso' },
-  'Entrar al Laberinto Molecular': { simple: 'Comenzar Aventura', process: 'Entrar a la Ruta' },
-  'Mecanismo Biológico': { simple: 'Cómo Funciona', process: 'Lógica del Proceso' },
-  'Precisión Mecanística': { simple: 'Precisión', process: 'Precisión del Proceso' },
-  'Moléculas Catalogadas': { simple: 'Piezas Descubiertas', process: 'Unidades Registradas' },
-  'Señal de Destino': { simple: 'Etiqueta de Envío', process: 'Etiqueta de Ruta' },
-  'Socios de Interacción': { simple: 'Ayudantes', process: 'Componentes Asociados' },
-  'Función Biológica': { simple: 'Su Trabajo', process: 'Rol en el Proceso' },
-  'Tu Proteína Guía': { simple: 'Tu Guía Celular', process: 'Tu Guía de Proceso' },
-  'Iniciar División Celular (Mitosis)': { simple: 'Iniciar División Celular', process: 'Iniciar División Celular' },
-  'Guiar al Orgánulo': { simple: 'Guiar a la Sala Celular', process: 'Guiar al Compartimento' },
-  'Navegar al Orgánulo': { simple: 'Nadar a la Sala Celular', process: 'Navegar al Compartimento' },
-  'Arrastra para girar el mapa celular 3D · Haz clic en un orgánulo para inspeccionar o guiar': {
-    simple: 'Arrastra para girar el mapa celular 3D · Haz clic en una sala celular para inspeccionar o fijar una guía',
-    process: 'Arrastra para girar el mapa celular 3D · Haz clic en un compartimento para inspeccionar o guiar',
+  'Atlas molecular': { simple: 'Guía de la célula', process: 'Directorio de procesos' },
+  'Escáner molecular': { simple: 'Visor cercano', process: 'Inspector de proceso' },
+  'Colección molecular': { simple: 'Objetos reunidos', process: 'Fichas de proceso' },
+  'Colección y conceptos': { simple: 'Objetos e ideas clave', process: 'Fichas y principios' },
+  'Conceptos clave': { simple: 'Ideas clave', process: 'Principios de proceso' },
+  'Iniciar misión': { simple: 'Comenzar aventura', process: 'Iniciar proceso' },
+  'Mecanismo biológico': { simple: 'Cómo funciona', process: 'Lógica del proceso' },
+  'Mecanismo molecular': { simple: 'Cómo funciona', process: 'Lógica del proceso' },
+  'Precisión biológica': { simple: 'Precisión', process: 'Precisión del proceso' },
+  'Moléculas descubiertas': { simple: 'Piezas descubiertas', process: 'Unidades registradas' },
+  'Señal de destino': { simple: 'Etiqueta de envío', process: 'Etiqueta de ruta' },
+  'Interactúa con': { simple: 'Trabaja con', process: 'Componentes asociados' },
+  'Función biológica': { simple: 'Su trabajo', process: 'Rol en el proceso' },
+  'Tu proteína guía': { simple: 'Tu guía celular', process: 'Tu guía de proceso' },
+  'Iniciar división celular (mitosis)': { simple: 'Iniciar división celular', process: 'Iniciar división celular' },
+  'Arrastra para girar el mapa 3D · Haz clic en un orgánulo para verlo o marcar la ruta': {
+    simple: 'Arrastra para girar el mapa 3D · Haz clic en una zona de la célula para verla o marcar la ruta',
+    process: 'Arrastra para girar el mapa 3D · Haz clic en un compartimento para verlo o marcar la ruta',
   },
-  'Explora los orgánulos en primera persona. Acércate al Núcleo o abre el Mapa [M] para entrar en "Del Gen a la Señal".': {
-    simple: 'Explora las salas celulares en primera persona. Acércate al Centro de Control o abre el Mapa [M] para entrar en "Del Gen a la Señal".',
-    process: 'Explora los compartimentos celulares en primera persona. Acércate al Centro de Control Genético o abre el Mapa [M] para entrar en "Del Gen a la Señal".',
+  'Explora los orgánulos en primera persona. Acércate al núcleo o abre el mapa [M] para iniciar «Del gen a la señal».': {
+    simple: 'Explora las zonas de la célula en primera persona. Acércate al centro de control o abre el mapa [M] para iniciar «Del gen a la señal».',
+    process: 'Explora los compartimentos celulares en primera persona. Acércate al centro de control genético o abre el mapa [M] para iniciar «Del gen a la señal».',
   },
-  'Acércate al Núcleo adelante (o abre el Mapa [M]) y pulsa [E] para iniciar "Del Gen a la Señal".': {
-    simple: 'Acércate al Centro de Control que está adelante (o abre el Mapa [M]) y pulsa [E] para iniciar "Del Gen a la Señal".',
-    process: 'Acércate al Centro de Control Genético adelante (o abre el Mapa [M]) y pulsa [E] para iniciar "Del Gen a la Señal".',
+  'Acércate al núcleo que tienes delante (o abre el mapa [M]) y pulsa [E] para empezar «Del gen a la señal».': {
+    simple: 'Acércate al centro de control que tienes delante (o abre el mapa [M]) y pulsa [E] para empezar «Del gen a la señal».',
+    process: 'Acércate al centro de control genético que tienes delante (o abre el mapa [M]) y pulsa [E] para empezar «Del gen a la señal».',
   },
-  'Campaña integrada de 13 etapas: Cromatina → Transcripción → Exportación ARNm → Traducción SRP/RE → Plegamiento → Golgi → Secreción → Cascada de Señalización → Retroalimentación Transcripcional': {
-    simple: 'Viaje de 13 pasos: Desbloquear el ADN → Copiar y editar el mensaje → Armar y doblar el sensor → Empacarlo en el Centro de Envíos → Llevarlo a la piel exterior → Enviar la señal de vuelta',
-    process: 'Campaña de 13 etapas: Apertura del ADN → Copia del mensaje → Exportación → Ensamblaje → Plegado → Empaque → Secreción → Relevo de señal',
+  'Campaña completa de 13 etapas: cromatina → transcripción → exportación del ARNm → traducción en el RE → plegamiento → Golgi → secreción → cascada de señalización → respuesta transcripcional': {
+    simple: 'Recorrido de 13 pasos: abrir el ADN → copiar y editar el mensaje → fabricar y doblar el sensor → empaquetarlo en el centro de envíos → instalarlo en la envoltura exterior → enviar la señal de vuelta',
+    process: 'Campaña de 13 etapas: apertura del ADN → copia del mensaje → salida del núcleo → ensamblaje → plegado → empaque → secreción → relevo de señal',
   },
-  'Pulsa [E] o el botón inferior para inspeccionar este orgánulo y abrir su portal de misión.': {
-    simple: 'Pulsa [E] o el botón inferior para inspeccionar esta sala celular y abrir su misión.',
-    process: 'Pulsa [E] o el botón inferior para inspeccionar este compartimento y abrir su portal de misión.',
+  'Pulsa [E] o el botón de abajo para inspeccionar este orgánulo y ver sus misiones.': {
+    simple: 'Pulsa [E] o el botón de abajo para ver esta zona de la célula y sus misiones.',
+    process: 'Pulsa [E] o el botón de abajo para ver este compartimento y sus misiones.',
   },
-  'Ampliando a Escala Molecular (×100.000)...': {
+  'Acercándonos a escala molecular (×100.000)...': {
     simple: 'Acercándonos al interior profundo de la célula...',
     process: 'Acercándonos al proceso activo...',
   },
-  'Regresando a Escala Celular...': {
+  'Volviendo a escala celular...': {
     simple: 'Volviendo a la vista general de la célula...',
-    process: 'Regresando a la vista general de la célula...',
+    process: 'Volviendo a la vista general de la célula...',
   },
-  'Trazaste el dogma central y la vía secretora completos en espacio 3D vivo: la remodelación de la cromatina desbloqueó un gen receptor silencioso, la transcripción y el procesamiento del ARN crearon un ARNm exportable, la SRP reconoció su péptido señal del RE para acoplar la traducción al RE rugoso, las chaperonas plegaron la proteína transmembrana, el Golgi la glicosiló y clasificó en vesículas secretoras, y su inserción en la membrana plasmática permitió detectar un ligando extracelular, activando una cascada de quinasas que regresó al núcleo para regular nuevos genes.': {
-    simple: 'Recorriste todo el viaje dentro de la célula viva en 3D: desbloqueaste un gen guardado, copiaste y editaste sus instrucciones, llevaste la receta al Taller de Proteínas, ayudaste a doblar el nuevo sensor, le pusiste etiquetas de envío en el Centro de Envíos y lo colocaste en la piel exterior para captar un mensaje externo y avisar de vuelta al Centro de Control.',
-    process: 'Completaste todo el flujo del gen a la señal en 3D: abriste un gen inactivo, copiaste y editaste su mensaje genético, guiaste el ensamblaje en el taller, plegaste y etiquetaste el sensor en el centro de empaque, y lo instalaste en la frontera celular para enviar una señal externa de vuelta al Centro de Control.',
+  'Recorriste en 3D todo el dogma central y la vía secretora: al remodelar la cromatina activaste un gen receptor silencioso; la transcripción y la maduración del ARN generaron un ARNm listo para salir del núcleo; la SRP reconoció su péptido señal para acoplar la traducción al RE rugoso; las chaperonas plegaron la proteína transmembrana; el aparato de Golgi la glicosiló y la empaquetó en vesículas secretoras; y al insertarse en la membrana plasmática permitió detectar un ligando externo, desencadenando una cascada de quinasas que regresó al núcleo para regular nuevos genes.': {
+    simple: 'Completaste todo el recorrido dentro de la célula viva en 3D: abriste un gen guardado, copiaste y editaste sus instrucciones, llevaste la receta al taller de proteínas, ayudaste a plegar el nuevo sensor, le pusiste etiquetas en el centro de envíos y lo instalaste en la envoltura exterior para captar un mensaje externo y avisar de vuelta al centro de control.',
+    process: 'Completaste todo el flujo del gen a la señal en 3D: abriste un gen inactivo, copiaste y editaste su mensaje genético, guiaste el ensamblaje en el taller, plegaste y etiquetaste el sensor en el centro de empaque, y lo instalaste en la frontera celular para enviar una señal externa de vuelta al centro de control.',
   },
 
-  // Proteínas guía de bienvenida (evita nombres duplicados o con género cruzado)
-  'ARN Polimerasa II': { simple: 'Copiador de Genes', process: 'Complejo Copiador de Genes' },
-  'Lectora de Planos del ADN': { simple: 'Lector de Planos del ADN', process: 'Lector de Planos del ADN' },
-  'HAT (Acetiltransferasa de Histonas)': { simple: 'Desempaquetador del ADN', process: 'Enzima de Apertura Genética' },
-  'Desempacadora de la Biblioteca del ADN': { simple: 'Desempaquetador de la Biblioteca del ADN', process: 'Apertura de la Biblioteca del ADN' },
-  'Chaperona BiP': { simple: 'Ayudante BiP', process: 'Guía de Plegado BiP' },
-  'Aminoacil-ARNt Sintetasa': { simple: 'Clasificadora de Piezas', process: 'Cargadora de Aminoácidos' },
-  'Ubiquitina': { simple: 'Etiqueta de Reciclaje', process: 'Etiqueta de Desecho' },
-  'ATP Sintasa': { simple: 'Turbina de Energía', process: 'Turbina de Energía Celular' },
-  '¡Bienvenido! Soy la ARN Polimerasa II: mi trabajo es leer recetas guardadas en el ADN celular y copiarlas en instrucciones activas.': {
-    simple: '¡Bienvenido! Soy el Copiador de Genes: mi trabajo es leer recetas guardadas en el ADN celular y copiarlas en instrucciones activas.',
-    process: '¡Bienvenido! Soy el Complejo Copiador de Genes: mi trabajo es leer instrucciones guardadas en el ADN y copiarlas para activar el proceso.',
+  // Proteínas guía de bienvenida (concordancia natural sin calcos)
+  'ARN polimerasa II': { simple: 'Copiadora de genes', process: 'Complejo copiador de genes' },
+  'Lectora del código del ADN': { simple: 'Lectora de recetas del ADN', process: 'Lectora del código del ADN' },
+  'HAT (acetiltransferasa de histonas)': { simple: 'Desempaquetadora del ADN', process: 'Enzima de apertura genética' },
+  'Encargada de abrir el ADN': { simple: 'Encargada de abrir el ADN', process: 'Encargada de abrir el ADN' },
+  'Chaperona BiP': { simple: 'Asistente BiP', process: 'Guía de plegado BiP' },
+  'Aminoacil-ARNt sintetasa': { simple: 'Clasificadora de bloques', process: 'Cargadora de aminoácidos' },
+  'Ubiquitina': { simple: 'Etiqueta de reciclaje', process: 'Etiqueta de desecho' },
+  'ATP sintasa': { simple: 'Turbina de energía', process: 'Turbina de energía celular' },
+  '¡Hola! Soy la ARN polimerasa II. Mi trabajo es leer las recetas guardadas en el ADN y copiarlas en instrucciones listas para usarse.': {
+    simple: '¡Hola! Soy la copiadora de genes. Mi trabajo es leer las recetas guardadas en el ADN y copiarlas en instrucciones listas para usarse.',
+    process: '¡Hola! Soy el complejo copiador de genes. Mi trabajo es leer las instrucciones guardadas en el ADN y copiarlas para activar el proceso.',
   },
-  '¡Hola! Soy HAT, una de las desempacadoras del ADN. Aflojo los carretes apretados del ADN para que los genes ocultos puedan leerse.': {
-    simple: '¡Hola! Soy el Desempaquetador del ADN. Aflojo los carretes apretados del ADN para que los genes ocultos puedan leerse.',
+  '¡Hola! Soy HAT, una de las encargadas de abrir el ADN. Aflojo los carretes donde el ADN está guardado a presión para que los genes ocultos puedan leerse.': {
+    simple: '¡Hola! Soy la desempaquetadora del ADN. Aflojo los carretes donde el ADN está guardado a presión para que los genes ocultos puedan leerse.',
     process: '¡Hola! Soy la enzima de apertura genética. Aflojo el empaquetado del ADN para que los genes inactivos puedan copiarse.',
   },
-  '¡Bienvenido al taller! Soy una ARNt Sintetasa: me aseguro de que cada aminoácido se acople al portador exacto antes de comenzar el ensamblaje.': {
-    simple: '¡Bienvenido al taller! Soy la Clasificadora de Piezas: me aseguro de que cada pieza de proteína se una al portador correcto antes de empezar a construir.',
-    process: '¡Bienvenido al taller! Soy la Cargadora de Aminoácidos: aseguro que cada aminoácido se una a su portador exacto antes de iniciar el ensamblaje.',
+  '¡Bienvenido al taller! Soy una aminoacil-ARNt sintetasa: me encargo de emparejar cada aminoácido con el transportador correcto antes de iniciar el montaje.': {
+    simple: '¡Bienvenido al taller! Soy la clasificadora de bloques: me encargo de emparejar cada bloque de proteína con su transportador correcto antes de empezar el montaje.',
+    process: '¡Bienvenido al taller! Soy la cargadora de aminoácidos: me aseguro de que cada aminoácido se una al transportador exacto antes de iniciar el montaje.',
   },
-  '¡Uff, menos mal que llegaste! Soy BiP, una chaperona del taller de proteínas: evito que las proteínas nuevas se enreden formando nudos pegajosos.': {
-    simple: '¡Uff, menos mal que llegaste! Soy BiP, una ayudante del Taller de Proteínas: evito que las proteínas nuevas se enreden formando nudos pegajosos.',
-    process: '¡Uff, qué bueno que llegaste! Soy BiP, guía de plegado del taller: evito que las proteínas recién hechas se enreden o se atasquen.',
+  '¡Menos mal que llegaste! Soy BiP, una asistente del taller de proteínas: evito que las proteínas recién hechas se enreden formando grumos pegajosos.': {
+    simple: '¡Menos mal que llegaste! Soy BiP, una asistente del taller de proteínas: evito que las proteínas nuevas se enreden formando grumos pegajosos.',
+    process: '¡Menos mal que llegaste! Soy BiP, guía de plegado del taller: evito que las proteínas recién hechas se enreden o se atasquen.',
   },
-  '¡Rápido, entra! Soy la ATP Sintasa, una turbina molecular giratoria que recarga las baterías de ATP de toda la célula.': {
-    simple: '¡Rápido, entra! Soy la Turbina de Energía, una pequeña turbina giratoria que recarga el combustible de toda la célula.',
-    process: '¡Rápido, entra! Soy la Turbina de Energía, una turbina giratoria que recarga las reservas de energía de toda la célula.',
+  '¡Rápido, entra! Soy la ATP sintasa, una turbina molecular giratoria que recarga las baterías de ATP de toda la célula.': {
+    simple: '¡Rápido, entra! Soy la turbina de energía, una turbina giratoria que recarga el combustible de toda la célula.',
+    process: '¡Rápido, entra! Soy la turbina de energía, una turbina giratoria que recarga las reservas de energía de toda la célula.',
   },
-  '¡Bienvenido al equipo de limpieza! Soy Ubiquitina: una pequeña proteína etiqueta que se pega a proteínas rotas para marcarlas para reciclaje.': {
-    simple: '¡Bienvenido al equipo de limpieza! Soy la Etiqueta de Reciclaje: una pequeña pieza que se pega a las proteínas rotas para marcarlas y reciclarlas.',
+  '¡Bienvenido al equipo de limpieza! Soy Ubiquitina: una pequeña proteína que se adhiere a las piezas estropeadas para marcarlas y enviarlas a reciclaje.': {
+    simple: '¡Bienvenido al equipo de limpieza! Soy la etiqueta de reciclaje: una pequeña pieza que se pega a las proteínas estropeadas para marcarlas y enviarlas a reciclaje.',
     process: '¡Bienvenido al equipo de limpieza! Soy Ubiquitina, la etiqueta de desecho que marca las proteínas dañadas para enviarlas al reciclaje.',
   },
 
-  // Reliquias e Ideas Clave del Tesoro (títulos naturales sin colisiones)
-  'Llave Acetil-Histona': { simple: 'Llave de Desbloqueo del ADN', process: 'Llave de Apertura Genética' },
-  'Jaula Chaperona': { simple: 'Jaula de Ayudantes de Forma', process: 'Jaula de Plegado Proteico' },
-  'Plegamiento por Chaperonas y Respuesta UPR': { simple: 'Ayudantes de Forma y Alarma de Sobrecarga', process: 'Plegado Guiado y Respuesta al Estrés' },
-  'Baliza de Fusión SNARE': { simple: 'Baliza de Entrega Celular', process: 'Baliza de Fusión de Envíos' },
-  'Gemación por Cubiertas y Secreción Mediada por SNARE': { simple: 'Empaque y Envío al Exterior', process: 'Empaquetado y Secreción Celular' },
-  'Jaula Triskelion de Clatrina': { simple: 'Canasta de Entrada Celular', process: 'Cubierta de Captura Celular' },
-  'Blasón Proteasoma K48-Ubiquitina': { simple: 'Blasón de Reciclaje Celular', process: 'Blasón de Control de Calidad' },
-  'Sistema Ubiquitina-Proteasoma y Autofagia Selectiva': { simple: 'Reciclaje de Proteínas y Limpieza Interna', process: 'Sistema de Desmontaje y Reciclaje Selectivo' },
-  'Corona Rotatoria ATP F₀F₁': { simple: 'Corona de la Turbina de Energía', process: 'Corona Rotatoria de Energía' },
-  'Acoplamiento Quimiosmótico y Fosforilación Oxidativa': { simple: 'Producción de Energía en la Central Eléctrica', process: 'Generación de Energía con Oxígeno' },
-  'Reparación Membranosa por Calcio y Homeostasis': { simple: 'Reparación de la Piel Exterior y Equilibrio', process: 'Reparación de la Frontera Celular y Equilibrio' },
-  'Círculo Exterior: Homeostasis de Reservas': { simple: 'Círculo Exterior: Equilibrio de Reservas', process: 'Círculo Exterior: Equilibrio de Reservas' },
+  // Reliquias e ideas clave de la colección
+  'Llave acetil-histona': { simple: 'Llave de apertura del ADN', process: 'Llave de apertura genética' },
+  'Cámara chaperona BiP': { simple: 'Cámara de plegado BiP', process: 'Cámara de plegado proteico' },
+  'Plegamiento asistido por chaperonas y respuesta UPR': { simple: 'Asistentes de plegado y alarma de sobrecarga', process: 'Plegado guiado y respuesta al estrés' },
+  'Baliza de fusión SNARE': { simple: 'Baliza de entrega celular', process: 'Baliza de fusión de envíos' },
+  'Formación de vesículas y secreción mediada por SNARE': { simple: 'Empaque y envío al exterior', process: 'Empaquetado y secreción celular' },
+  'Jaula de clatrina': { simple: 'Canasta de entrada celular', process: 'Cubierta de captura celular' },
+  'Emblema del proteasoma ubiquitina-K48': { simple: 'Emblema de reciclaje celular', process: 'Emblema de control de calidad' },
+  'Sistema ubiquitina-proteasoma y autofagia selectiva': { simple: 'Reciclaje de proteínas y limpieza interna', process: 'Sistema de desmontaje y reciclaje selectivo' },
+  'Corona rotatoria de ATP F₀F₁': { simple: 'Corona de la turbina de energía', process: 'Corona rotatoria de energía' },
+  'Acoplamiento quimiosmótico y fosforilación oxidativa': { simple: 'Producción de energía en la central celular', process: 'Generación de energía con oxígeno' },
+  'Reparación de la membrana activada por calcio': { simple: 'Reparación de la envoltura activada por calcio', process: 'Reparación de la frontera celular por calcio' },
+  'Circuito exterior: equilibrio de reservas': { simple: 'Circuito exterior: equilibrio de reservas', process: 'Circuito exterior: equilibrio de reservas' },
 
-  // 5 fases de la División Celular (ES)
-  'Profase — Empaquetando el ADN y Armando el Huso': {
-    simple: 'Paso 1 — Empaquetando el ADN y Preparando las Cuerdas',
-    process: 'Fase 1 — Empaquetando el ADN y Armando las Rutas de Separación',
+  // 5 fases de la división celular (ES)
+  'Profase — Compactación del ADN y formación del huso': {
+    simple: 'Paso 1 — Empaquetar el ADN y preparar las cuerdas',
+    process: 'Fase 1 — Compactación del ADN y armado de las rutas de reparto',
   },
-  'Cada cromosoma se condensa en cromátidas hermanas mientras dos centrosomas migran a polos opuestos y tejen el huso mitótico.': {
+  'Cada cromosoma se compacta en cromátidas hermanas mientras dos centrosomas se desplazan a polos opuestos y tienden el huso mitótico.': {
     simple: 'Cada paquete de ADN se enrolla en dos copias gemelas mientras dos anclas se mueven a lados opuestos y tienden finas cuerdas guía.',
     process: 'Cada copia de ADN se compacta en pares gemelos mientras dos polos opuestos extienden las vías que dirigirán el reparto.',
   },
-  'Metafase — Alineación Perfecta en el Centro': {
-    simple: 'Paso 2 — Alineando Todas las Copias en el Centro',
-    process: 'Fase 2 — Alineando Todas las Copias en la Línea Central',
+  'Metafase — Alineación precisa en el centro': {
+    simple: 'Paso 2 — Alinear todas las copias en el centro',
+    process: 'Fase 2 — Alineación de todas las copias en la línea central',
   },
-  'Las fibras de microtúbulos del huso se sujetan a cada par de cromosomas y los alinean exactamente en el plano ecuatorial.': {
-    simple: 'Las cuerdas guía sujetan cada par de copias de ADN y las forman en una fila perfecta justo en el centro antes de dividir.',
+  'Las fibras del huso se sujetan a cada par de cromosomas y los alinean con precisión en el plano ecuatorial antes de separarlos.': {
+    simple: 'Las cuerdas guía sujetan cada par de copias de ADN y las forman en una fila perfecta justo en el centro antes de dividirlas.',
     process: 'Las vías de separación sujetan cada par de copias genéticas y las alinean con precisión en el centro de la célula.',
   },
-  'Anafase — Separando las Copias Hermanas': {
-    simple: 'Paso 3 — Separando las Dos Copias Gemelas',
-    process: 'Fase 3 — Llevando Copias Idénticas a Cada Extremo',
+  'Anafase — Separación de las copias hermanas': {
+    simple: 'Paso 3 — Separar las copias gemelas',
+    process: 'Fase 3 — Reparto de copias idénticas hacia cada extremo',
   },
-  '¡El punto de control aprueba el paso! Las fibras del huso se acortan y arrastran juegos idénticos de cromosomas hacia polos opuestos.': {
-    simple: '¡Todo listo! Las cuerdas se acortan y jalan dos juegos idénticos de ADN hacia los extremos opuestos de la célula que se alarga.',
-    process: '¡Control superado! Las vías se acortan y arrastran juegos idénticos de información genética hacia ambos extremos.',
+  '¡Se supera el punto de control! Las fibras del huso se acortan y llevan juegos idénticos de cromosomas hacia cada extremo de la célula.': {
+    simple: '¡Todo listo! Las cuerdas se acortan y llevan dos juegos idénticos de ADN hacia los extremos opuestos de la célula.',
+    process: '¡Control superado! Las vías se acortan y llevan juegos idénticos de información genética hacia ambos extremos.',
   },
-  'Telofase y Citocinesis — Dividiéndose en Dos Células': {
-    simple: 'Paso 4 — Dividiéndose Limpiamente en Dos Células',
-    process: 'Fase 4 — Reconstruyendo Centros de Control y Separando la Célula',
+  'Telofase y citocinesis — División en dos células': {
+    simple: 'Paso 4 — Separación en dos células',
+    process: 'Fase 4 — Reconstrucción nuclear y separación en dos células',
   },
-  'Dos nuevas envolturas nucleares rodean el ADN separado mientras un anillo contráctil de actomiosina estrangula la membrana plasmática por el centro.': {
-    simple: 'Dos nuevas paredes del Centro de Control envuelven cada juego de ADN mientras un cinturón dorado aprieta la piel exterior justo por la mitad.',
+  'Dos nuevas envolturas nucleares rodean el ADN ya separado mientras un anillo contráctil de actomiosina estrecha la membrana plasmática por la mitad.': {
+    simple: 'Dos nuevas paredes del centro de control envuelven cada juego de ADN mientras un cinturón dorado estrecha la envoltura exterior justo por la mitad.',
     process: 'Dos nuevas fronteras nucleares rodean cada copia del ADN mientras un anillo contráctil cierra la frontera exterior por la mitad.',
   },
-  '¡Nacen Dos Células Hijas Vivas!': {
-    simple: '¡Nacen Dos Células Vivas!',
-    process: '¡Nacen Dos Células Hijas Vivas!',
+  '¡Nacen dos nuevas células hijas!': {
+    simple: '¡Nacen dos células vivas!',
+    process: '¡Nacen dos nuevas células hijas!',
   },
-  'Las 13 vías celulares y artefactos trabajaron en armonía: una célula dominada se ha dividido con éxito en dos células hijas completas y llenas de vida.': {
-    simple: 'Los 13 trabajos y objetos de la célula funcionaron en armonía: ¡tu célula se ha dividido en dos células sanas, completas y llenas de vida!',
-    process: 'Los 13 procesos y fichas trabajaron en equilibrio: una célula completa se ha dividido con éxito en dos células hijas llenas de vida.',
+  'Los 13 procesos celulares y sus artefactos trabajaron en perfecta armonía: la célula ha completado su ciclo y se ha dividido con éxito en dos células hijas sanas y completas.': {
+    simple: 'Los 13 procesos y objetos de la célula trabajaron en armonía: ¡tu célula ha completado su ciclo y se ha dividido en dos células sanas y completas!',
+    process: 'Los 13 procesos y fichas trabajaron en equilibrio: la célula ha completado su ciclo y se ha dividido en dos células hijas sanas y completas.',
   },
 };
 
@@ -726,88 +725,88 @@ const PROCESS_EN_RULES: ReplacementRule[] = [
  */
 const SIMPLE_ES_RULES: ReplacementRule[] = [
   // Referencias de herramientas dentro de objetivos, pistas y avisos de guía en vivo
-  [/\bPlegar\s*\/\s*Chaperona(\s*\[4\])?/gi, 'Dar Forma$1'],
+  [/\bPlegar\s*\/\s*Chaperona(\s*\[4\])?/gi, 'Dar forma$1'],
   [/\bReclutar\s*\/\s*Unir(\s*\[2\])?/gi, 'Conectar$1'],
-  [/\bCatalizar\s*\/\s*Modificar(\s*\[3\])?/gi, 'Activar / Cambiar$1'],
-  [/\bCatalizar\s*\[3\]/gi, 'Activar / Cambiar [3]'],
-  [/\bTransportar\s*\/\s*Acoplar(\s*\[5\])?/gi, 'Mover / Entregar$1'],
-  [/\bTransportar\s*\[5\]/gi, 'Mover / Entregar [5]'],
-  [/\bDegradar\s*\/\s*Reciclar(\s*\[6\])?/gi, 'Limpiar y Reciclar$1'],
-  [/\bEjecutar\s+Acción\s+Molecular\b/gi, 'Ejecutar Acción'],
+  [/\bCatalizar\s*\/\s*Modificar(\s*\[3\])?/gi, 'Activar / cambiar$1'],
+  [/\bCatalizar\s*\[3\]/gi, 'Activar / cambiar [3]'],
+  [/\bTransportar\s*\/\s*Acoplar(\s*\[5\])?/gi, 'Mover / entregar$1'],
+  [/\bTransportar\s*\[5\]/gi, 'Mover / entregar [5]'],
+  [/\bDegradar\s*\/\s*Reciclar(\s*\[6\])?/gi, 'Limpiar y reciclar$1'],
+  [/\bEjecutar\s+Acción\s+Molecular\b/gi, 'Usar herramienta'],
 
   // Frases compuestas largas primero para evitar colisiones sintácticas
-  [/\bHAT\s*\(Acetiltransferasa de Histonas\)/gi, 'desempaquetador del ADN'],
-  [/\blas\s+HAT\b/gi, 'los desempaquetadores del ADN'],
-  [/\bHATs\b/gi, 'desempaquetadores del ADN'],
+  [/\bHAT\s*\(Acetiltransferasa de Histonas\)/gi, 'desempaquetadora del ADN'],
+  [/\blas\s+HAT\b/gi, 'las desempaquetadoras del ADN'],
+  [/\bHATs\b/gi, 'desempaquetadoras del ADN'],
   [/\babrir\s+la\s+eucromatina\b/gi, 'abrir el ADN'],
-  [/\bsus\s+ARNt\b/gi, 'sus portadores de bloques'],
-  [/\bAminoacil-ARNt\s+Sintetasa\b/gi, 'clasificadora de bloques'],
-  [/\bMet-ARNt[ᵢi]?\b/gi, 'portador inicial de bloques'],
-  [/\bARNts\b/gi, 'portadores de bloques'],
-  [/\bChaperonas\s+BiP\b/gi, 'ayudantes de forma'],
-  [/\bChaperona\s+BiP\b|\bBiP\s+chaperona\b/gi, 'ayudante de forma'],
-  [/\bchaperonas\s+Hsp70\b/gi, 'ayudantes de forma'],
-  [/\bdesplegasas\s+Hsp70\b/gi, 'ayudantes de desenredo'],
-  [/\bal\s+desprenderse\s+BiP\b/gi, 'al desprenderse el ayudante de forma'],
-  [/\by\s+BiP\s+requiere\b/gi, 'y el ayudante de forma requiere'],
-  [/\bBiP\s*\/\s*Calnexina\b/gi, 'los ayudantes de forma y Calnexina'],
-  [/\bEstación\s+Mitocondrial\s+de\s+ATP\b/gi, 'Central Eléctrica de Combustible'],
+  [/\bsus\s+ARNt\b/gi, 'sus transportadores de bloques'],
+  [/\bAminoacil-ARNt\s+sintetasa\b/gi, 'clasificadora de bloques'],
+  [/\bMet-ARNt[ᵢi]?\b/gi, 'transportador inicial de bloques'],
+  [/\bARNts\b/gi, 'transportadores de bloques'],
+  [/\bchaperonas\s+BiP\b/gi, 'asistentes de plegado'],
+  [/\bchaperona\s+BiP\b|\bBiP\s+chaperona\b/gi, 'asistente de plegado'],
+  [/\bchaperonas\s+Hsp70\b/gi, 'asistentes de plegado'],
+  [/\bdesplegasas\s+Hsp70\b/gi, 'asistentes de desenredo'],
+  [/\bal\s+desprenderse\s+BiP\b/gi, 'al desprenderse la asistente de plegado'],
+  [/\by\s+BiP\s+requiere\b/gi, 'y la asistente de plegado requiere'],
+  [/\bBiP\s*\/\s*Calnexina\b/gi, 'las asistentes de plegado y Calnexina'],
+  [/\bEstación\s+Mitocondrial\s+de\s+ATP\b/gi, 'central de combustible'],
   [/\bATP\s+sintasas\b/gi, 'turbinas de energía'],
-  [/\bATP\s+Sintasa\b/gi, 'turbina de energía'],
+  [/\bATP\s+sintasa\b/gi, 'turbina de energía'],
   [/\benergía\s+GTP\s*\/\s*ATP\b|\bGTP\s*\/\s*ATP\b/gi, 'combustible celular'],
   [/\benergía\s+ATP\b/gi, 'combustible'],
   [/\bATP⁴⁻/gi, 'combustible'],
   [/\boxígeno\s+molecular\b/gi, 'oxígeno'],
-  [/\bARN\s+Polimerasa\s+II\b|\bARN\s+Pol\s+II\b|\bPol\s+II\b/gi, 'Copiador de Genes'],
-  [/\bComplejos\s+de\s+Poro\s+Nuclear\b/gi, 'portales del centro de control'],
-  [/\bComplejo\s+de\s+Poro\s+Nuclear\b/gi, 'portal del centro de control'],
-  [/\bporos\s+nucleares\b/gi, 'portales del centro de control'],
-  [/\bporo\s+nuclear\b|\bNPC\b/gi, 'portal del centro de control'],
+  [/\bARN\s+polimerasa\s+II\b|\bARN\s+Pol\s+II\b|\bPol\s+II\b/gi, 'copiadora de genes'],
+  [/\bcomplejos\s+de\s+poro\s+nuclear\b/gi, 'compuertas del centro de control'],
+  [/\bcomplejo\s+de\s+poro\s+nuclear\b/gi, 'compuerta del centro de control'],
+  [/\bporos\s+nucleares\b/gi, 'compuertas del centro de control'],
+  [/\bporo\s+nuclear\b|\bNPC\b/gi, 'compuerta del centro de control'],
   [/\benvolturas\s+nucleares\b/gi, 'paredes del centro de control'],
   [/\benvoltura\s+nuclear\b/gi, 'pared del centro de control'],
   [/\btranslocones\s+Sec61\b|\btranslocones\b/gi, 'túneles del taller'],
   [/\btranslocón\s+Sec61\b|\bSec61\b|\btranslocón\b/gi, 'túnel del taller'],
-  [/\bRetículo\s+Endoplasmático\s+Rugoso\b|\bRE\s+Rugoso\b/gi, 'Taller de Proteínas'],
-  [/\bRetículo\s+Endoplasmático\s+Liso\b|\bRE\s+Liso\b/gi, 'Fábrica de Suministros'],
-  [/\bdel\s+RE\b/g, 'del Taller de Proteínas'],
-  [/\ben\s+el\s+RE\b/g, 'en el Taller de Proteínas'],
-  [/\bal\s+RE\b/g, 'al Taller de Proteínas'],
-  [/\bdesde\s+el\s+RE\b/g, 'desde el Taller de Proteínas'],
-  [/\bRE,\s+Golgi\b/g, 'Taller de Proteínas, Centro de Envíos'],
-  [/\bseñal\s+RE\b/g, 'señal del Taller'],
-  [/\bARNt\s+cargados\b/gi, 'portadores cargados'],
-  [/\bExportación\s+ARNm\b/gi, 'salida del mensaje'],
-  [/\bTraducción\s+SRP\s*\/\s*RE\b/gi, 'armado en el Taller de Proteínas'],
+  [/\bretículo\s+endoplasmático\s+rugoso\b|\bRE\s+rugoso\b/gi, 'taller de proteínas'],
+  [/\bretículo\s+endoplasmático\s+liso\b|\bRE\s+liso\b/gi, 'fábrica de lípidos'],
+  [/\bdel\s+RE\b/g, 'del taller de proteínas'],
+  [/\ben\s+el\s+RE\b/g, 'en el taller de proteínas'],
+  [/\bal\s+RE\b/g, 'al taller de proteínas'],
+  [/\bdesde\s+el\s+RE\b/g, 'desde el taller de proteínas'],
+  [/\bRE,\s+Golgi\b/g, 'taller de proteínas, centro de envíos'],
+  [/\bseñal\s+RE\b/g, 'señal del taller'],
+  [/\bARNt\s+cargados\b/gi, 'transportadores cargados'],
+  [/\bexportación\s+(?:del\s+)?ARNm\b/gi, 'salida del mensaje'],
+  [/\btraducción\s+SRP\s*\/\s*RE\b/gi, 'montaje en el taller de proteínas'],
   [/\bcubiertas\s+COPII\b/gi, 'envolturas de salida'],
-  [/\blípidos\s+COPII\b/gi, 'lípidos para burbujas de envío'],
+  [/\blípidos\s+COPII\b/gi, 'lípidos para vesículas de envío'],
   [/\bvesículas\s+retrógradas\s+COPI\b/gi, 'burbujas de regreso'],
-  [/\bRetorno\s+COPI\b/gi, 'Viaje de Regreso'],
+  [/\bretorno\s+COPI\b/gi, 'viaje de regreso'],
   [/\bvía\s+COPI\b/gi, 'en viaje de regreso'],
-  [/\bcis-Golgi\b/gi, 'la entrada del Centro de Envíos'],
-  [/\bGlicanos\s+Golgi\b/gi, 'Etiquetas del Centro de Envíos'],
-  [/\bAparato\s+de\s+Golgi\b|\bGolgi\b/gi, 'Centro de Envíos'],
+  [/\bcis-Golgi\b/gi, 'la entrada del centro de envíos'],
+  [/\bglicanos\s+(?:del\s+)?Golgi\b/gi, 'etiquetas del centro de envíos'],
+  [/\baparato\s+de\s+Golgi\b|\bGolgi\b/gi, 'centro de envíos'],
   [/\bvesículas\s+de\s+parche\b/gi, 'burbujas de parche'],
   [/\bvesículas\s+de\s+transporte\b/gi, 'burbujas de transporte'],
   [/\bvesículas\s+secretoras\b/gi, 'burbujas de envío'],
   [/\bvesículas\s+lipídicas\b/gi, 'burbujas de lípidos'],
-  [/\bFosa\s+Recubierta\s+de\s+Clatrina\b/gi, 'bolsillo de entrada'],
+  [/\bfosa\s+recubierta\s+de\s+clatrina\b/gi, 'bolsillo de entrada'],
   [/\btrisqueliones\s+de\s+clatrina\b/gi, 'piezas de la canasta de entrada'],
   [/\bsoltar\s+ligando\b/gi, 'soltar el mensaje externo'],
-  [/\bUbiquitina\s+y\s+degrada\b/gi, 'Marca para reciclar y desarma'],
-  [/\bEtiquetar\s+con\s+Poli-?Ubiquitina\b/gi, 'Marcar con Etiqueta de Reciclaje'],
+  [/\bubiquitina\s+y\s+degrada\b/gi, 'marca para reciclar y desarma'],
+  [/\betiquetar\s+con\s+poli-?ubiquitina\b/gi, 'marcar con etiqueta de reciclaje'],
   [/\bcadenas\s+de\s+poli-?ubiquitina\b/gi, 'cadenas de etiquetas de reciclaje'],
-  [/\bK48-?Ubiquitina\b|\bpoli-?ubiquitina\s+K48\b/gi, 'etiqueta de reciclaje'],
-  [/\bSistema\s+Ubiquitina-Proteasoma\b/gi, 'Sistema de Etiquetado y Trituración'],
-  [/\bFosforilación\s+Oxidativa\b/gi, 'Producción de Energía con Oxígeno'],
+  [/\betiqueta\s+de\s+(?:poli-?)?ubiquitina(?:\s+K48)?\b/gi, 'etiqueta de reciclaje'],
+  [/\bubiquitina\s+K48\b|\bK48-?ubiquitina\b|\bpoli-?ubiquitina\s+K48\b/gi, 'etiqueta de reciclaje'],
+  [/\bsistema\s+ubiquitina-proteasoma\b/gi, 'sistema de etiquetado y trituración'],
+  [/\bfosforilación\s+oxidativa\b/gi, 'producción de energía con oxígeno'],
   [/\bbloques\s+dNTPs?\b|\bnucleótidos\s+dNTPs?\b/gi, 'bloques de código'],
   [/\bazúcares-nucleótido\b/gi, 'azúcares especiales'],
-  [/\bBono\s+de\s+Homeostasis\b/gi, 'Bono de Equilibrio'],
-  [/\bacetiltransferasas?\s+de\s+histonas\b|\bHAT\b/gi, 'desempaquetador del ADN'],
+  [/\bbono\s+de\s+homeostasis\b/gi, 'bonificación de equilibrio'],
+  [/\bacetiltransferasas?\s+de\s+histonas\b|\bHAT\b/gi, 'desempaquetadora del ADN'],
   [/\bcromatina\s+activa\b/gi, 'ADN abierto y activo'],
   [/\bcromatina\s+silenciada\b/gi, 'ADN apagado'],
   [/\bcromatina\s+cerrada\b/gi, 'ADN cerrado'],
-  [/\bheterocromatina\s+compacta\b/gi, 'ADN cerrado y compacto'],
-  [/\bheterocromatina\s+condensada\b/gi, 'ADN cerrado y compacto'],
+  [/\bheterocromatina\s+(?:compacta|compactada|condensada)\b/gi, 'ADN cerrado y compacto'],
   [/\bheterocromatina\b/gi, 'ADN cerrado'],
   [/\beucromatina\s+abierta\b/gi, 'ADN abierto'],
   [/\beucromatina\s+permisiva\b/gi, 'ADN abierto y accesible'],
@@ -826,7 +825,7 @@ const SIMPLE_ES_RULES: ReplacementRule[] = [
   [/\bacetila\b/gi, 'desbloquea'],
   [/\bpre-ARNm\b/gi, 'borrador del mensaje'],
   [/\bARNm\b/gi, 'mensaje copiado'],
-  [/\bARNt\b/gi, 'portador de bloques'],
+  [/\bARNt\b/gi, 'transportador de bloques'],
   [/\bespliceosoma\b|\bspliceosoma\b/gi, 'editor de mensajes'],
   [/\bintrones\b/gi, 'rellenos sobrantes'],
   [/\bintrón\b/gi, 'relleno sobrante'],
@@ -845,8 +844,8 @@ const SIMPLE_ES_RULES: ReplacementRule[] = [
   [/\bSRP\b/gi, 'lector de dirección'],
   [/\bpéptidos\s+señal\b/gi, 'códigos de envío'],
   [/\bpéptido\s+señal\b/gi, 'código de envío'],
-  [/\bchaperonas\b/gi, 'ayudantes de forma'],
-  [/\bchaperona\b|\bBiP\b|\bHsp70\b/gi, 'ayudante de forma'],
+  [/\bchaperonas\b/gi, 'asistentes de plegado'],
+  [/\bchaperona\b|\bBiP\b|\bHsp70\b/gi, 'asistente de plegado'],
   [/\bglicosiló\b/gi, 'etiquetó con azúcares'],
   [/\bglicosiladas\b/gi, 'con etiqueta de azúcar'],
   [/\bglicosilados\b/gi, 'con etiqueta de azúcar'],
@@ -858,10 +857,10 @@ const SIMPLE_ES_RULES: ReplacementRule[] = [
   [/\bSNARE\b/gi, 'cierre de entrega'],
   [/\bvesículas\b/gi, 'burbujas de envío'],
   [/\bvesícula\b/gi, 'burbuja de envío'],
-  [/\bmembrana\s+plasmática\b/gi, 'piel exterior'],
-  [/\bfosfolípidos\b/gi, 'lípidos de la piel celular'],
-  [/\bfosfolípido\b/gi, 'lípido de la piel celular'],
-  [/\bbicapa\s+lipídica\b|\bbicapa\s+fosfolipídica\b/gi, 'capa doble de la piel celular'],
+  [/\bmembrana\s+plasmática\b/gi, 'envoltura exterior'],
+  [/\bfosfolípidos\b/gi, 'lípidos de la envoltura'],
+  [/\bfosfolípido\b/gi, 'lípido de la envoltura'],
+  [/\bbicapa\s+lipídica\b|\bbicapa\s+fosfolipídica\b/gi, 'capa doble de la envoltura'],
   [/\bbalsas\s+lipídicas\b/gi, 'plataformas de acople'],
   [/\bbalsa\s+lipídica\b/gi, 'plataforma de acople'],
   [/\bligandos\s+externos\b|\bligandos\s+extracelulares\b|\bligandos\b/gi, 'mensajes externos'],
@@ -877,8 +876,8 @@ const SIMPLE_ES_RULES: ReplacementRule[] = [
   [/\bfosforila\b/gi, 'activa'],
   [/\bfosforilación\b/gi, 'activación por interruptor'],
   [/\bclatrina\b/gi, 'canasta de entrada'],
-  [/\bendosomas\b/gi, 'centros postales'],
-  [/\bendosoma\b/gi, 'centro postal'],
+  [/\bendosomas\b/gi, 'estaciones postales'],
+  [/\bendosoma\b/gi, 'estación postal'],
   [/\bV-ATPasa\b/gi, 'bomba ácida'],
   [/\blisosomas\b/gi, 'centros de reciclaje'],
   [/\blisosoma\b|\bautolisosoma\b/gi, 'centro de reciclaje'],
@@ -892,8 +891,8 @@ const SIMPLE_ES_RULES: ReplacementRule[] = [
   [/\bglucólisis\b/gi, 'descomposición de azúcar'],
   [/\bpiruvato\b/gi, 'paquete de combustible'],
   [/\bATP\b/gi, 'combustible'],
-  [/\bmitocondrias\b/gi, 'centrales eléctricas'],
-  [/\bmitocondria\b/gi, 'central eléctrica'],
+  [/\bmitocondrias\b/gi, 'centrales de energía'],
+  [/\bmitocondria\b/gi, 'central de energía'],
   [/\bmitocondriales\b/gi, 'de energía'],
   [/\bmitocondrial\b/gi, 'de energía'],
   [/\bcitocinesis\b/gi, 'división en dos células'],
@@ -901,17 +900,29 @@ const SIMPLE_ES_RULES: ReplacementRule[] = [
   [/\bcélula\s+eucariota\s+viva\b/gi, 'célula viva'],
   [/\beucariota\b/gi, 'viva'],
   [/\bcitosol\b|\bcitoplasma\b/gi, 'fluido celular'],
-  // Feminine-noun + "molecular" pairs before generic masculine fallback
-  [/\b(acción|maquinaria|turbina|escala|vía|señal|puerta|red|capa|etiqueta|pieza|cinta|bomba|cadena)\s+molecular\b/gi, '$1 diminuta'],
-  [/\b(acciones|vías|señales|piezas|puertas|redes|etiquetas|máquinas|cadenas)\s+moleculares\b/gi, '$1 diminutas'],
-  [/\bmoleculares\b/gi, 'diminutos'],
-  [/\bmolecular\b/gi, 'diminuto'],
-  [/\borgánulos\s+completos\b/gi, 'salas celulares completas'],
-  [/\borgánulos\s+dañados\b/gi, 'salas celulares dañadas'],
-  [/\borgánulos\s+ácidos\b/gi, 'salas celulares ácidas'],
-  [/\borgánulos\b/gi, 'salas celulares'],
-  [/\borgánulo\b/gi, 'sala celular'],
-  [/\bhomeostasis\b/gi, 'equilibrio sano'],
+
+  // Frases con "molecular" en español natural (evitando "diminuto/diminuta")
+  [/\bacción\s+molecular\b/gi, 'acción'],
+  [/\bacciones\s+moleculares\b/gi, 'acciones'],
+  [/\bescala\s+molecular\b/gi, 'escala microscópica'],
+  [/\batlas\s+molecular\b/gi, 'guía de la célula'],
+  [/\bescáner\s+molecular\b/gi, 'visor cercano'],
+  [/\bcolección\s+molecular\b/gi, 'colección de objetos'],
+  [/\bcomplejos\s+moleculares\b/gi, 'equipos activos'],
+  [/\bcomplejo\s+molecular\b/gi, 'equipo activo'],
+  [/\b(maquinaria|turbina|vía|señal|puerta|red|capa|etiqueta|pieza|cinta|bomba|cadena|ruta|herramienta|interacción)\s+molecular\b/gi, '$1 interna'],
+  [/\b(vías|señales|piezas|puertas|redes|etiquetas|máquinas|cadenas|rutas|herramientas|interacciones)\s+moleculares\b/gi, '$1 internas'],
+  [/\bmoleculares\b/gi, 'internos'],
+  [/\bmolecular\b/gi, 'interno'],
+
+  // Orgánulos → zonas celulares (más natural que "sala celular")
+  [/\borgánulos\s+completos\b/gi, 'zonas celulares completas'],
+  [/\borgánulos\s+dañados\b/gi, 'zonas celulares dañadas'],
+  [/\borgánulos\s+deteriorados\b/gi, 'zonas celulares deterioradas'],
+  [/\borgánulos\s+ácidos\b/gi, 'zonas celulares ácidas'],
+  [/\borgánulos\b/gi, 'zonas de la célula'],
+  [/\borgánulo\b/gi, 'zona de la célula'],
+  [/\bhomeostasis\b/gi, 'equilibrio'],
 ];
 
 const PROCESS_ES_RULES: ReplacementRule[] = [
@@ -919,16 +930,16 @@ const PROCESS_ES_RULES: ReplacementRule[] = [
   [/\bHAT\b/gi, 'enzima de apertura genética'],
   [/\bheterocromatina\b/gi, 'región genética cerrada'],
   [/\beucromatina\b/gi, 'región genética abierta'],
-  [/\bARN\s+Polimerasa\s+II\b|\bPol\s+II\b/gi, 'complejo copiador de genes'],
+  [/\bARN\s+polimerasa\s+II\b|\bPol\s+II\b/gi, 'complejo copiador de genes'],
   [/\bpre-ARNm\b/gi, 'copia genética sin editar'],
   [/\bARNm\b/gi, 'mensaje genético'],
-  [/\bARNt\b/gi, 'portador de aminoácidos'],
+  [/\bARNt\b/gi, 'transportador de aminoácidos'],
   [/\bespliceosoma\b|\bspliceosoma\b/gi, 'complejo editor de mensajes'],
   [/\bNPC\b/gi, 'compuerta nuclear'],
   [/\bSRP\b/gi, 'lector de ruta'],
   [/\btranslocones\s+Sec61\b|\btranslocones\b/gi, 'canales de entrada de membrana'],
   [/\bSec61\b|\btranslocón\b/gi, 'canal de entrada de membrana'],
-  [/\bChaperona\s+BiP\b/gi, 'guía de plegado BiP'],
+  [/\bchaperona\s+BiP\b/gi, 'guía de plegado BiP'],
   [/\bBiP\b|\bHsp70\b/gi, 'guía de plegado'],
   [/\bglicosilación\b/gi, 'etiquetado de superficie'],
   [/\bCOPII\b|\bCOPI\b/gi, 'cubierta de envío'],
@@ -1021,7 +1032,7 @@ function fixSpanishGrammar(input: string): string {
   out = out.replace(/(?<!\p{L})([\p{L}0-9'’ -]{3,40})\s*\(\s*\1\s*\)/giu, '$1');
 
   // 2. Collapse duplicated adjacent phrases (including hyphenated pairs like "Etiqueta de reciclaje-Etiqueta de reciclaje")
-  out = out.replace(/(?<!\p{L})([\p{L}]+(?:\s+[\p{L}]+){0,2})[\s-]+\1(?!\p{L})/giu, '$1');
+  out = out.replace(/(?<!\p{L})([\p{L}]+(?:\s+[\p{L}]+){0,3})[\s-]+\1(?!\p{L})/giu, '$1');
 
   // 3. Fix Spanish conjunction "e" -> "y" when the following word no longer starts with /i/ (i-, í-, hi-, hí-)
   out = out.replace(/(?<!\p{L})(e)(\s+)(?!(?:i|í|hi|hí)\p{L})([\p{L}])/giu, (m, conj, sp, next) =>
@@ -1030,9 +1041,9 @@ function fixSpanishGrammar(input: string): string {
 
   // 4. Masculine replaced head nouns that might follow feminine articles ("la", "de la", "a la", "una")
   const mascSingular =
-    '(?:ADN|combustible|taller|centro|borrador|copiador|constructor|armado|lector|editor|fluido|desempaquetador|carrete|paquete|cierre|equilibrio|mensaje|portal|túnel|código|sensor|globo|triturador|canal|bloque|relleno|tramo|bolsillo|portador|desbloqueo|etiquetado)';
+    '(?:ADN|combustible|taller|centro|borrador|constructor|montaje|lector|editor|fluido|carrete|paquete|cierre|equilibrio|mensaje|portal|túnel|código|sensor|globo|triturador|canal|bloque|relleno|tramo|bolsillo|transportador|portador|desbloqueo|etiquetado|equipo)';
   const mascPlural =
-    '(?:carretes|constructores|centros|paquetes|cierres|lípidos|generadores|mensajes|portales|túneles|códigos|sensores|globos|trituradores|bloques|rellenos|tramos|bolsillos|portadores|desempaquetadores)';
+    '(?:carretes|constructores|centros|paquetes|cierres|lípidos|generadores|mensajes|portales|túneles|códigos|sensores|globos|trituradores|bloques|rellenos|tramos|bolsillos|transportadores|portadores|equipos)';
 
   out = out.replace(
     new RegExp(`(?<!\\p{L})(de la)\\s+(${mascSingular})(?!\\p{L})`, 'giu'),
@@ -1065,9 +1076,9 @@ function fixSpanishGrammar(input: string): string {
 
   // 5. Feminine replaced head nouns that might follow masculine articles ("el", "al", "del", "un", "los", "este")
   const femSingular =
-    '(?:cinta|puerta|piel|sala|etiqueta|burbuja|señal|trituradora|oficina|estación|pared|antena|bomba|cadena|pieza|letra|parte|central|capa|turbina|envoltura|plataforma|canasta|fábrica|limpieza|división|copia|fabricación|activación|descomposición|compuerta|cubierta|enzima|región|bobina|clasificadora)';
+    '(?:cinta|puerta|piel|zona|etiqueta|burbuja|señal|trituradora|oficina|estación|pared|antena|bomba|cadena|pieza|letra|parte|central|capa|turbina|envoltura|plataforma|canasta|fábrica|limpieza|división|copia|copiadora|desempaquetadora|fabricación|activación|descomposición|compuerta|cubierta|enzima|región|bobina|clasificadora)';
   const femPlural =
-    '(?:cintas|puertas|salas|etiquetas|burbujas|señales|trituradoras|oficinas|estaciones|paredes|antenas|bombas|cadenas|piezas|letras|partes|centrales|capas|turbinas|envolturas|plataformas|canastas|compuertas|cubiertas|bobinas)';
+    '(?:cintas|puertas|zonas|etiquetas|burbujas|señales|trituradoras|oficinas|estaciones|paredes|antenas|bombas|cadenas|piezas|letras|partes|centrales|capas|turbinas|envolturas|plataformas|canastas|compuertas|cubiertas|bobinas|copiadoras|desempaquetadoras)';
 
   out = out.replace(
     new RegExp(`(?<!\\p{L})(del)\\s+(${femSingular})(?!\\p{L})`, 'giu'),
@@ -1108,17 +1119,20 @@ function fixSpanishGrammar(input: string): string {
 
   // 6. Fix common residual adjective gender mismatches & tautologies after noun replacement
   out = out.replace(/(?<!\p{L})abrir\s+el\s+ADN\s+abierto(?!\p{L})/giu, 'abrir el ADN');
-  out = out.replace(/(?<!\p{L})Copiador\s+de\s+Genes\s+liberada(?!\p{L})/giu, 'Copiador de Genes liberado');
   out = out.replace(/(?<!\p{L})ADN\s+abierto\s+abierta(?!\p{L})/giu, 'ADN abierto');
   out = out.replace(/(?<!\p{L})ADN\s+abierto\s+permisiva(?!\p{L})/giu, 'ADN abierto y accesible');
   out = out.replace(/(?<!\p{L})ADN\s+abierto\s+expuesta(?!\p{L})/giu, 'ADN abierto y expuesto');
-  out = out.replace(/(?<!\p{L})ADN\s+cerrado\s+(?:compacta|condensada)(?!\p{L})/giu, 'ADN cerrado y compacto');
+  out = out.replace(/(?<!\p{L})ADN\s+cerrado\s+(?:compacta|compactada|condensada)(?!\p{L})/giu, 'ADN cerrado y compacto');
   out = out.replace(/(?<!\p{L})señales\s+externas\s+externos(?!\p{L})/giu, 'señales externas');
   out = out.replace(/(?<!\p{L})señal\s+externa\s+externo(?!\p{L})/giu, 'señal externa');
-  out = out.replace(/(?<!\p{L})salas\s+celulares\s+completos(?!\p{L})/giu, 'salas celulares completas');
-  out = out.replace(/(?<!\p{L})salas\s+celulares\s+dañados(?!\p{L})/giu, 'salas celulares dañadas');
-  out = out.replace(/(?<!\p{L})salas\s+celulares\s+ácidos(?!\p{L})/giu, 'salas celulares ácidas');
-  out = out.replace(/(?<!\p{L})salas\s+celulares\s+bioenergéticos(?!\p{L})/giu, 'salas celulares de energía');
+  out = out.replace(/(?<!\p{L})zonas\s+de\s+la\s+célula\s+completos(?!\p{L})/giu, 'zonas celulares completas');
+  out = out.replace(/(?<!\p{L})zonas\s+de\s+la\s+célula\s+dañados(?!\p{L})/giu, 'zonas celulares dañadas');
+  out = out.replace(/(?<!\p{L})zonas\s+de\s+la\s+célula\s+ácidos(?!\p{L})/giu, 'zonas celulares ácidas');
+  out = out.replace(/(?<!\p{L})zonas\s+de\s+la\s+célula\s+bioenergéticos(?!\p{L})/giu, 'zonas de energía');
+  out = out.replace(/(?<!\p{L})una\s+zona\s+de\s+la\s+célula\s+equivocado(?!\p{L})/giu, 'una zona celular equivocada');
+  out = out.replace(/(?<!\p{L})la\s+zona\s+de\s+la\s+célula\s+equivocado(?!\p{L})/giu, 'la zona celular equivocada');
+  out = out.replace(/(?<!\p{L})zona\s+de\s+la\s+célula\s+completo(?!\p{L})/giu, 'zona celular completa');
+  out = out.replace(/(?<!\p{L})zona\s+de\s+la\s+célula\s+dañado(?!\p{L})/giu, 'zona celular dañada');
 
   // 7. Clean double spaces if any
   return out.replace(/\s{2,}/g, ' ').trim();

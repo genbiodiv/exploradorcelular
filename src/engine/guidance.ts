@@ -75,11 +75,11 @@ export function computeRelativeBearing(
     if (angleRad > 0) {
       direction = 'ahead_right';
       arrow = '↗';
-      label = { en: 'Ahead right', es: 'Adelante derecha' };
+      label = { en: 'Ahead right', es: 'Delante a la derecha' };
     } else {
       direction = 'ahead_left';
       arrow = '↖';
-      label = { en: 'Ahead left', es: 'Adelante izquierda' };
+      label = { en: 'Ahead left', es: 'Delante a la izquierda' };
     }
   } else if (absDeg <= 130) {
     if (angleRad > 0) {
@@ -129,28 +129,28 @@ export function computeMissionStepGuidance(
   if (!hasEnoughAtp) {
     primaryCallout = {
       en: `Low ATP (${Math.round(cellular.atp)}/${targetEntity.atpCost}). Recharge at a golden ATP Synthase with Catalyze [3].`,
-      es: `ATP bajo (${Math.round(cellular.atp)}/${targetEntity.atpCost}). Recarga en una ATP Sintasa dorada con Catalizar [3].`,
+      es: `ATP bajo (${Math.round(cellular.atp)}/${targetEntity.atpCost}). Recarga en una ATP sintasa dorada con Catalizar [3].`,
     };
   } else if (!bearing.inInteractRange) {
     const dist = Math.round(bearing.distance);
     primaryCallout = {
       en: `Move ${bearing.label.en.toLowerCase()} (${dist}m) toward the golden beacon, or press [R] to face it.`,
-      es: `Avanza (${bearing.label.es.toLowerCase()}, ${dist}m) hacia el faro dorado, o pulsa [R] para orientarte.`,
+      es: `Avanza (${bearing.label.es.toLowerCase()}, ${dist} m) hacia el faro dorado, o pulsa [R] para orientarte.`,
     };
   } else if (!toolEquipped) {
     primaryCallout = {
       en: `Press [${toolMeta.keyHint}] to equip ${toolMeta.name.en}, then aim & press [E] or Click.`,
-      es: `Pulsa [${toolMeta.keyHint}] para equipar ${toolMeta.name.es}, luego apunta y pulsa [E] o Clic.`,
+      es: `Pulsa [${toolMeta.keyHint}] para elegir ${toolMeta.name.es}, luego apunta y pulsa [E] o haz clic.`,
     };
   } else if (!isAimingAtTarget) {
     primaryCallout = {
       en: `Aim the center crosshair at ${targetEntity.name.en} (${bearing.arrow} ${bearing.label.en}) and press [E] or Click.`,
-      es: `Apunta la mira central a ${targetEntity.name.es} (${bearing.arrow} ${bearing.label.es}) y pulsa [E] o Clic.`,
+      es: `Apunta la mira central hacia ${targetEntity.name.es} (${bearing.arrow} ${bearing.label.es}) y pulsa [E] o haz clic.`,
     };
   } else {
     primaryCallout = {
       en: `Target locked with ${toolMeta.name.en} — press [E] or Click now to advance!`,
-      es: `Objetivo fijado con ${toolMeta.name.es}: ¡pulsa [E] o Clic ahora para avanzar!`,
+      es: `Objetivo fijado con ${toolMeta.name.es}: ¡pulsa [E] o haz clic ahora para avanzar!`,
     };
   }
 
@@ -185,10 +185,10 @@ export function evaluateReticleCue(
   if (selectedTool === 'scanner') {
     return {
       status: 'scanner',
-      badge: { en: 'Scanner Equipped', es: 'Escáner Equipado' },
+      badge: { en: 'Scanner Equipped', es: 'Escáner equipado' },
       detail: {
         en: `[E / Click] Inspect biological data · Needs ${reqTool.name.en} [${reqTool.keyHint}] to act`,
-        es: `[E / Clic] Inspeccionar datos · Requiere ${reqTool.name.es} [${reqTool.keyHint}] para actuar`,
+        es: `[E / Clic] Ver ficha · Necesita ${reqTool.name.es} [${reqTool.keyHint}] para actuar`,
       },
       accentColor: '#5cd6c8',
     };
@@ -212,11 +212,11 @@ export function evaluateReticleCue(
         status: 'utility',
         badge: {
           en: entity.visualKind === 'atp_node' ? 'Ready · +28 ATP' : 'Ready · Clear ER Stress',
-          es: entity.visualKind === 'atp_node' ? 'Listo · +28 ATP' : 'Listo · Aliviar Estrés RE',
+          es: entity.visualKind === 'atp_node' ? 'Listo · +28 ATP' : 'Listo · Aliviar estrés del RE',
         },
         detail: {
           en: `[E / Click] Execute with ${reqTool.name.en} · [RMB] Scan`,
-          es: `[E / Clic] Ejecutar con ${reqTool.name.es} · [Clic Der.] Escanear`,
+          es: `[E / Clic] Usar ${reqTool.name.es} · [Clic der.] Ver detalles`,
         },
         accentColor: '#34d399',
       };
@@ -234,7 +234,7 @@ export function evaluateReticleCue(
             : `Press [${reqTool.keyHint}] to degrade misfolded protein`,
         es:
           entity.visualKind === 'atp_node'
-            ? `Pulsa [${reqTool.keyHint}] para activar la ATP Sintasa (+28 ATP)`
+            ? `Pulsa [${reqTool.keyHint}] para activar la ATP sintasa (+28 ATP)`
             : `Pulsa [${reqTool.keyHint}] para degradar la proteína mal plegada`,
       },
       accentColor: '#fbbf24',
@@ -244,14 +244,14 @@ export function evaluateReticleCue(
   if (entity.completed) {
     return {
       status: 'completed',
-      badge: { en: 'Stage Completed', es: 'Etapa Completada' },
+      badge: { en: 'Stage Completed', es: 'Etapa completada' },
       detail: {
         en: activeTargetName
           ? `Next: Follow the golden beacon to ${activeTargetName.en}`
           : 'Follow the golden beacon to the next pathway stage.',
         es: activeTargetName
-          ? `Siguiente: Sigue el faro dorado hacia ${activeTargetName.es}`
-          : 'Sigue el faro dorado a la siguiente etapa.',
+          ? `Siguiente paso: sigue el faro dorado hacia ${activeTargetName.es}`
+          : 'Sigue el faro dorado hasta la siguiente etapa.',
       },
       accentColor: '#34d399',
     };
@@ -262,15 +262,15 @@ export function evaluateReticleCue(
       status: 'locked',
       badge: {
         en: `Locked · Complete Stage ${currentStageIndex + 1} First`,
-        es: `Bloqueado · Completa la Etapa ${currentStageIndex + 1} Primero`,
+        es: `Bloqueado · Completa primero la etapa ${currentStageIndex + 1}`,
       },
       detail: {
         en: activeTargetName
           ? `Upstream step required: ${activeTargetName.en} (press [R] to face it)`
           : 'Complete the earlier biological step in the pathway first.',
         es: activeTargetName
-          ? `Paso previo requerido: ${activeTargetName.es} (pulsa [R] para verlo)`
-          : 'Completa primero el paso biológico anterior.',
+          ? `Paso previo necesario: ${activeTargetName.es} (pulsa [R] para verlo)`
+          : 'Completa primero el paso anterior del proceso.',
       },
       accentColor: '#f87171',
     };
@@ -281,11 +281,11 @@ export function evaluateReticleCue(
       status: 'low_atp',
       badge: {
         en: `Needs ${entity.atpCost} ATP (Have ${Math.round(cellular.atp)})`,
-        es: `Requiere ${entity.atpCost} ATP (Tienes ${Math.round(cellular.atp)})`,
+        es: `Necesita ${entity.atpCost} ATP (tienes ${Math.round(cellular.atp)})`,
       },
       detail: {
         en: 'Use Catalyze [3] on a golden ATP Synthase station to recharge.',
-        es: 'Usa Catalizar [3] en una estación dorada de ATP Sintasa para recargar.',
+        es: 'Usa Catalizar [3] en una estación dorada de ATP sintasa para recargar.',
       },
       accentColor: '#f87171',
     };
@@ -300,7 +300,7 @@ export function evaluateReticleCue(
       },
       detail: {
         en: `Press [${reqTool.keyHint}] to switch tools, then [E] or Click · [RMB] Scan`,
-        es: `Pulsa [${reqTool.keyHint}] para cambiar herramienta, luego [E] o Clic · [Clic Der.] Escanear`,
+        es: `Pulsa [${reqTool.keyHint}] para cambiar de herramienta y luego [E] o clic · [Clic der.] Ver detalles`,
       },
       accentColor: '#fbbf24',
     };
@@ -314,7 +314,7 @@ export function evaluateReticleCue(
     },
     detail: {
       en: '[E / Click] Execute Molecular Action · [RMB] Deep Scan',
-      es: '[E / Clic] Ejecutar Acción Molecular · [Clic Der.] Escaneo Profundo',
+      es: '[E / Clic] Ejecutar acción molecular · [Clic der.] Ver detalles',
     },
     accentColor: '#34d399',
   };

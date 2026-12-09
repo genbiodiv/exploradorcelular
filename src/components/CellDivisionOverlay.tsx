@@ -73,7 +73,7 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
                   <span>
                     {lang === 'en'
                       ? `Cell Division · Phase ${info.stepNumber} / 5`
-                      : `División Celular · Fase ${info.stepNumber} / 5`}
+                      : `División celular · Fase ${info.stepNumber} / 5`}
                   </span>
                   <span className="text-[#5cd6c8]">{pct}%</span>
                 </div>
@@ -136,7 +136,7 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-[11px] font-mono-num uppercase tracking-wider text-[#34d399]">
-                {lang === 'en' ? 'Full Cell Cycle Mastered' : 'Ciclo Celular Completo'}
+                {lang === 'en' ? 'Full Cell Cycle Mastered' : 'Ciclo celular completado'}
               </div>
               <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white mt-0.5">
                 {t(UI_STRINGS.cellDivisionCompleteTitle, lang)}
@@ -147,21 +147,21 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
                 <strong className="text-[#34d399]">
                   {completedMissionCount}/{PLAYABLE_MISSION_LIST.length}
                 </strong>{' '}
-                {lang === 'en' ? 'Missions' : 'Misiones'}
+                {lang === 'en' ? 'Missions' : 'misiones'}
               </span>
               <span className="text-[#5cd6c8]/40">·</span>
               <span>
                 <strong className="text-[#fbbf24]">
                   {collectedRelicCount}/{MISSION_REWARDS.length}
                 </strong>{' '}
-                {lang === 'en' ? 'Artifacts' : 'Artefactos'}
+                {lang === 'en' ? 'Artifacts' : 'artefactos'}
               </span>
               <span className="text-[#5cd6c8]/40">·</span>
               <span>
                 <strong className="text-[#38bdf8]">
                   {unlockedConceptCount}/{MISSION_REWARDS.length}
                 </strong>{' '}
-                {lang === 'en' ? 'Concepts' : 'Conceptos'}
+                {lang === 'en' ? 'Concepts' : 'conceptos'}
               </span>
             </div>
           </div>

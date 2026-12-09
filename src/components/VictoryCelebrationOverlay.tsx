@@ -54,10 +54,10 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
             {isOrbit
               ? lang === 'en'
                 ? 'Molecular Relic Acquired!'
-                : '¡Reliquia Molecular Obtenida!'
+                : '¡Nueva reliquia obtenida!'
               : lang === 'en'
                 ? 'Pathway Complete · 3D Recap'
-                : 'Vía Completada · Recapitulación 3D'}
+                : 'Proceso completado · Repaso 3D'}
           </span>
         </div>
 
@@ -72,7 +72,7 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
           <div className="w-full rounded-xl bg-[#061722]/90 border border-[#5cd6c8]/32 px-4 py-3 shadow-2xl">
             <div className="flex items-center justify-between gap-2 text-[11px] text-[#7ddcd1] font-medium mb-1.5">
               <span>
-                {lang === 'en' ? 'Recapitulating Mechanism' : 'Recapitulando Mecanismo'} ·{' '}
+                {lang === 'en' ? 'Recapitulating Mechanism' : 'Repasando el proceso'} ·{' '}
                 <span className="font-mono-num text-[#fbbf24]">
                   {state.activeRecapStageIndex + 1} / {stages.length}
                 </span>
@@ -132,7 +132,7 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-wider text-[#fbbf24] font-semibold">
-                  {lang === 'en' ? '+ Added to Inventory' : '+ Añadido al Inventario'}
+                  {lang === 'en' ? '+ Added to Inventory' : '+ Añadido a tu colección'}
                 </div>
                 <div className="font-display text-base font-bold text-white truncate">
                   {t(reward.relic.name, lang)}
@@ -147,7 +147,7 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
               <BookMarked className="w-4 h-4 text-[#5cd6c8] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-wider text-[#7ddcd1] font-semibold">
-                  {lang === 'en' ? '+ Added to Concept Trove' : '+ Añadido al Tesoro Conceptual'}
+                  {lang === 'en' ? '+ Added to Concept Trove' : '+ Añadido a conceptos clave'}
                 </div>
                 <div className="font-display text-sm font-bold text-white leading-snug">
                   {t(reward.concept.title, lang)}
@@ -169,10 +169,10 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
               {isOrbit
                 ? lang === 'en'
                   ? 'Continue to Mission Summary'
-                  : 'Continuar al Resumen'
+                  : 'Ver resumen de la misión'
                 : lang === 'en'
                   ? 'Skip Recap → Summary'
-                  : 'Saltar Recap → Resumen'}
+                  : 'Saltar repaso → Resumen'}
             </span>
           </button>
         </div>

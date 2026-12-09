@@ -1,8 +1,8 @@
 import type { LocalizedText, MissionBiome, VisualAestheticMode } from '../types/game';
 
 export const VISUAL_AESTHETIC_ORDER: VisualAestheticMode[] = [
-  'scientific',
   'ink_paper',
+  'scientific',
   'cosmic_space',
 ];
 
@@ -20,15 +20,15 @@ export const VISUAL_AESTHETICS: Record<VisualAestheticMode, AestheticMetadata> =
     id: 'scientific',
     label: {
       en: 'Scientific Models',
-      es: 'Modelos Científicos',
+      es: 'Modelos científicos',
     },
     shortLabel: {
       en: 'Scientific',
-      es: 'Científica',
+      es: 'Científico',
     },
     description: {
       en: 'Bioluminescent cellular models with realistic organic depth and translucent membranes.',
-      es: 'Modelos celulares bioluminiscentes con profundidad orgánica y membranas translúcidas.',
+      es: 'Modelos celulares bioluminiscentes con volumen orgánico y membranas translúcidas.',
     },
     swatchColors: ['#07141d', '#2db5a3', '#8b7cf6'],
     accentColor: '#2db5a3',
@@ -36,16 +36,16 @@ export const VISUAL_AESTHETICS: Record<VisualAestheticMode, AestheticMetadata> =
   ink_paper: {
     id: 'ink_paper',
     label: {
-      en: 'Ink on Paper',
-      es: 'Papel y Tinta',
+      en: 'Ink on Paper (Default)',
+      es: 'Papel y tinta (predeterminado)',
     },
     shortLabel: {
       en: 'Ink & Paper',
-      es: 'Papel y Tinta',
+      es: 'Papel y tinta',
     },
     description: {
-      en: 'Alternating black-and-white hand-drawn paper illustration with black lines of varying thickness.',
-      es: 'Blanco y negro alternando, como dibujado en papel con líneas negras de distinto grosor.',
+      en: 'Alternating black-and-white hand-drawn paper illustration with varying ink lines. Structures awaken into vibrant multicolor as you complete missions or inspect them.',
+      es: 'Ilustración en blanco y negro sobre papel, con trazos de distinto grosor. Al completar misiones o explorar estructuras, estas cobran vida a todo color.',
     },
     swatchColors: ['#f6f3ea', '#9c988e', '#111113'],
     accentColor: '#111113',
@@ -54,7 +54,7 @@ export const VISUAL_AESTHETICS: Record<VisualAestheticMode, AestheticMetadata> =
     id: 'cosmic_space',
     label: {
       en: 'Cosmic Space',
-      es: 'Espacial Brillante',
+      es: 'Espacial luminoso',
     },
     shortLabel: {
       en: 'Cosmic',
@@ -62,7 +62,7 @@ export const VISUAL_AESTHETICS: Record<VisualAestheticMode, AestheticMetadata> =
     },
     description: {
       en: 'Vibrant neon-nebula colors, starfields, and glowing celestial organelles in deep space.',
-      es: 'Colores brillantes espaciales, campos de estrellas y orgánulos luminosos de nebulosa.',
+      es: 'Colores vibrantes de estilo espacial, fondos estrellados y orgánulos luminosos.',
     },
     swatchColors: ['#07031c', '#00f0ff', '#ff3df0'],
     accentColor: '#d946ef',
@@ -320,3 +320,62 @@ export function transformRgbToCosmic(
     emissiveIntensity: 0.56,
   };
 }
+
+/**
+ * Pure multicolored hand-painted illustration palette for awakened structures in Ink-on-Paper mode.
+ * Preserves vibrant distinct hues across adjacent sub-parts of an organelle or structure
+ * (like luminous watercolor/gouache painted inside crisp black ink outlines on archival paper).
+ */
+export function computeMulticoloredInkRgb(
+  r: number,
+  g: number,
+  b: number,
+  meshOrderIndex: number
+): [number, number, number] {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) * 0.5;
+  let h = 0;
+  let s = 0;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        break;
+      case g:
+        h = ((b - r) / d + 2) / 6;
+        break;
+      default:
+        h = ((r - g) / d + 4) / 6;
+        break;
+    }
+  } else {
+    // Neutral parts receive harmonic vibrant rainbow accents across sub-meshes
+    h = ((Math.abs(meshOrderIndex) * 0.19) % 1);
+    s = 0.78;
+  }
+
+  // Spread adjacent sub-parts across rich multicolored analogous/triadic accents so every awakened structure looks genuinely multicolored!
+  const harmonicOffsets = [0, 0.14, -0.12, 0.28, -0.22, 0.42];
+  const hueOffset = harmonicOffsets[Math.abs(meshOrderIndex) % harmonicOffsets.length];
+  const multiH = ((h + hueOffset) % 1 + 1) % 1;
+  const multiS = Math.max(0.76, Math.min(0.98, s * 1.35 + 0.28));
+  const multiL = Math.max(0.42, Math.min(0.62, l * 0.48 + 0.28));
+
+  const q = multiL < 0.5 ? multiL * (1 + multiS) : multiL + multiS - multiL * multiS;
+  const p = 2 * multiL - q;
+  const hue2rgb = (tVal: number) => {
+    let t = tVal;
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  return [hue2rgb(multiH + 1 / 3), hue2rgb(multiH), hue2rgb(multiH - 1 / 3)];
+}
+

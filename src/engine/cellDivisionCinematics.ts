@@ -21,11 +21,11 @@ export const CELL_DIVISION_PHASES: Record<CellDivisionPhase, CellDivisionPhaseIn
     stepNumber: 1,
     title: {
       en: 'Prophase — Packing DNA & Building the Spindle',
-      es: 'Profase — Empaquetando el ADN y Armando el Huso',
+      es: 'Profase — Compactación del ADN y formación del huso',
     },
     caption: {
       en: 'Every chromosome condenses into paired sister chromatids as two centrosomes move to opposite poles and weave the mitotic spindle.',
-      es: 'Cada cromosoma se condensa en cromátidas hermanas mientras dos centrosomas migran a polos opuestos y tejen el huso mitótico.',
+      es: 'Cada cromosoma se compacta en cromátidas hermanas mientras dos centrosomas se desplazan a polos opuestos y tienden el huso mitótico.',
     },
     accentColor: '#a78bfa',
   },
@@ -34,11 +34,11 @@ export const CELL_DIVISION_PHASES: Record<CellDivisionPhase, CellDivisionPhaseIn
     stepNumber: 2,
     title: {
       en: 'Metaphase — Perfect Alignment at the Center',
-      es: 'Metafase — Alineación Perfecta en el Centro',
+      es: 'Metafase — Alineación precisa en el centro',
     },
     caption: {
       en: 'Microtubule spindle fibers lock onto every chromosome pair and align them neatly along the metaphase plate before the split.',
-      es: 'Las fibras de microtúbulos del huso se sujetan a cada par de cromosomas y los alinean exactamente en el plano ecuatorial.',
+      es: 'Las fibras del huso se sujetan a cada par de cromosomas y los alinean con precisión en el plano ecuatorial antes de separarlos.',
     },
     accentColor: '#38bdf8',
   },
@@ -47,11 +47,11 @@ export const CELL_DIVISION_PHASES: Record<CellDivisionPhase, CellDivisionPhaseIn
     stepNumber: 3,
     title: {
       en: 'Anaphase — Pulling Sister Copies Apart',
-      es: 'Anafase — Separando las Copias Hermanas',
+      es: 'Anafase — Separación de las copias hermanas',
     },
     caption: {
       en: 'The checkpoint clears! Spindle fibers shorten and pull identical chromosome sets smoothly toward opposite ends of the lengthening cell.',
-      es: '¡El punto de control aprueba el paso! Las fibras del huso se acortan y arrastran juegos idénticos de cromosomas hacia polos opuestos.',
+      es: '¡Se supera el punto de control! Las fibras del huso se acortan y llevan juegos idénticos de cromosomas hacia cada extremo de la célula.',
     },
     accentColor: '#34d399',
   },
@@ -60,11 +60,11 @@ export const CELL_DIVISION_PHASES: Record<CellDivisionPhase, CellDivisionPhaseIn
     stepNumber: 4,
     title: {
       en: 'Telophase & Cytokinesis — Pinching Into Two Cells',
-      es: 'Telofase y Citocinesis — Dividiéndose en Dos Células',
+      es: 'Telofase y citocinesis — División en dos células',
     },
     caption: {
       en: 'Two new nuclear envelopes form around the separated DNA while an actomyosin contractile ring pinches the plasma membrane right down the middle.',
-      es: 'Dos nuevas envolturas nucleares rodean el ADN separado mientras un anillo contráctil de actomiosina estrangula la membrana plasmática por el centro.',
+      es: 'Dos nuevas envolturas nucleares rodean el ADN ya separado mientras un anillo contráctil de actomiosina estrecha la membrana plasmática por la mitad.',
     },
     accentColor: '#fbbf24',
   },
@@ -73,11 +73,11 @@ export const CELL_DIVISION_PHASES: Record<CellDivisionPhase, CellDivisionPhaseIn
     stepNumber: 5,
     title: {
       en: 'Two Living Daughter Cells Born!',
-      es: '¡Nacen Dos Células Hijas Vivas!',
+      es: '¡Nacen dos nuevas células hijas!',
     },
     caption: {
       en: 'All 13 cellular pathways and artifacts converged in harmony: one mastered cell has successfully divided into two thriving, genetically complete daughter cells.',
-      es: 'Las 13 vías celulares y artefactos trabajaron en armonía: una célula dominada se ha dividido con éxito en dos células hijas completas y llenas de vida.',
+      es: 'Los 13 procesos celulares y sus artefactos trabajaron en perfecta armonía: la célula ha completado su ciclo y se ha dividido con éxito en dos células hijas sanas y completas.',
     },
     accentColor: '#5cd6c8',
   },

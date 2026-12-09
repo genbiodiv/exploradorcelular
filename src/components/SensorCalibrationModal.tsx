@@ -76,14 +76,17 @@ export const SensorCalibrationModal: React.FC<SensorCalibrationModalProps> = ({
               />
             </svg>
             <div className="mt-2 font-mono-num text-xs text-[#8dc7d2]">
-              Yaw {yawDeg}° · Pitch {pitchDeg}° ·{' '}
+              {lang === 'en'
+                ? `Yaw ${yawDeg}° · Pitch ${pitchDeg}°`
+                : `Giro ${yawDeg}° · Inclinación ${pitchDeg}°`}{' '}
+              ·{' '}
               {calibration.calibrated
                 ? lang === 'en'
                   ? 'Neutral Pose Set'
-                  : 'Posición Neutra Calibrada'
+                  : 'Posición neutra calibrada'
                 : lang === 'en'
                   ? 'Default Neutral'
-                  : 'Neutra por Defecto'}
+                  : 'Posición neutra por defecto'}
             </div>
           </div>
 
@@ -129,7 +132,7 @@ export const SensorCalibrationModal: React.FC<SensorCalibrationModalProps> = ({
           <div className="space-y-3 text-xs">
             <label className="flex items-center justify-between gap-3">
               <span>
-                {lang === 'en' ? 'Sensor Sensitivity' : 'Sensibilidad del Sensor'}{' '}
+                {lang === 'en' ? 'Sensor Sensitivity' : 'Sensibilidad del sensor'}{' '}
                 <span className="font-mono-num text-[#7ddcd1]">
                   {settings.sensorSensitivity.toFixed(1)}×
                 </span>
@@ -146,7 +149,7 @@ export const SensorCalibrationModal: React.FC<SensorCalibrationModalProps> = ({
             </label>
             <label className="flex items-center justify-between gap-3">
               <span>
-                {lang === 'en' ? 'Motion Smoothing' : 'Suavizado de Movimiento'}{' '}
+                {lang === 'en' ? 'Motion Smoothing' : 'Suavizado del movimiento'}{' '}
                 <span className="font-mono-num text-[#7ddcd1]">
                   {Math.round(settings.sensorSmoothing * 100)}%
                 </span>

@@ -357,6 +357,7 @@ export interface SaveData {
   discoveredAtlasIds: string[];
   collectedRelicIds: string[];
   unlockedConceptIds: string[];
+  inspectedStructures: string[];
   geneToSignalCheckpoint: number; // highest reached stage index (0-12)
   missionCheckpoints: Record<string, number>; // missionId -> highest reached stage index
   totalInteractions: number;
@@ -365,7 +366,7 @@ export interface SaveData {
 }
 
 export interface InspectedTarget {
-  kind: 'organelle' | 'molecule';
+  kind: 'organelle' | 'molecule' | 'structure';
   id: string;
   name: LocalizedText;
   compartment: LocalizedText;
@@ -378,4 +379,6 @@ export interface InspectedTarget {
   accentColor: string;
   portalOrganelleId?: OrganelleId;
   entityRef?: MoleculeEntity;
+  isNonMissionStructure?: boolean;
+  colorAwakened?: boolean;
 }
