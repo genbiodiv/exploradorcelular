@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Sliders, Globe, Compass, RotateCcw, Play, Sparkles, BookOpen } from 'lucide-react';
-import type { Language, TerminologyMode } from '../types/game';
+import { Sliders, Globe, Compass, RotateCcw, Play, Sparkles, BookOpen, Palette } from 'lucide-react';
+import type { Language, TerminologyMode, VisualAestheticMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { TERMINOLOGY_MODES, TERMINOLOGY_MODE_ORDER } from '../i18n/terminology';
+import { VISUAL_AESTHETICS, VISUAL_AESTHETIC_ORDER } from '../three/aestheticConfig';
 import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { MISSION_REWARDS } from '../data/rewardsTrove';
 
 interface TitleScreenProps {
   lang: Language;
   terminologyMode: TerminologyMode;
+  visualAesthetic: VisualAestheticMode;
   hasProgress: boolean;
   completedCount: number;
   collectedRelicCount: number;
@@ -17,6 +19,7 @@ interface TitleScreenProps {
   onStartOver: () => void;
   onWatchCellDivision: () => void;
   onChangeTerminologyMode: (mode: TerminologyMode) => void;
+  onChangeVisualAesthetic: (mode: VisualAestheticMode) => void;
   onOpenSettings: () => void;
   onOpenCalibration: () => void;
   onToggleLanguage: () => void;
@@ -40,6 +43,7 @@ const MODE_INTRO_BLURB: Record<TerminologyMode, { en: string; es: string }> = {
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   lang,
   terminologyMode,
+  visualAesthetic,
   hasProgress,
   completedCount,
   collectedRelicCount,
@@ -48,26 +52,47 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartOver,
   onWatchCellDivision,
   onChangeTerminologyMode,
+  onChangeVisualAesthetic,
   onOpenSettings,
   onOpenCalibration,
   onToggleLanguage,
 }) => {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const activeModeMeta = TERMINOLOGY_MODES[terminologyMode];
+  const activeAestheticMeta = VISUAL_AESTHETICS[visualAesthetic];
+  const isInk = visualAesthetic === 'ink_paper';
+  const isCosmic = visualAesthetic === 'cosmic_space';
+
+  const scrimBg = isInk
+    ? 'linear-gradient(90deg, rgba(246,243,234,0.95) 0%, rgba(246,243,234,0.74) 48%, rgba(246,243,234,0.08) 100%)'
+    : isCosmic
+      ? 'linear-gradient(90deg, rgba(6,2,24,0.92) 0%, rgba(12,4,40,0.64) 48%, rgba(6,2,24,0.10) 100%)'
+      : 'linear-gradient(90deg, rgba(5,16,24,0.90) 0%, rgba(5,16,24,0.62) 48%, rgba(5,16,24,0.10) 100%)';
+
+  const utilityBtnClass = isInk
+    ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#111113] bg-[#fbf9f3] border border-[#111113] rounded-lg hover:bg-[#111113] hover:text-[#fbf9f3] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[2px_2px_0_#111113]'
+    : isCosmic
+      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f3e8ff] bg-[#100630]/90 border border-[#d946ef]/40 rounded-lg hover:bg-[#1e0c4d] transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+      : 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#d8f1f5] bg-[#0b202e]/90 border border-[#5cd6c8]/25 rounded-lg hover:bg-[#133245] transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+
+  const selectorCardClass = isInk
+    ? 'rounded-xl bg-[#fbf9f3]/96 border-2 border-[#111113] p-3 max-w-lg space-y-2 shadow-[3px_3px_0_#111113]'
+    : isCosmic
+      ? 'rounded-xl bg-[#0c0528]/92 border border-[#38f2ff]/32 p-3 max-w-lg space-y-2'
+      : 'rounded-xl bg-[#071a27]/90 border border-[#5cd6c8]/26 p-3 max-w-lg space-y-2';
 
   return (
     <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-8 md:p-12 pointer-events-none overflow-y-auto"
-      style={{
-        background:
-          'linear-gradient(90deg, rgba(5,16,24,0.90) 0%, rgba(5,16,24,0.62) 48%, rgba(5,16,24,0.10) 100%)',
-      }}
+      className="fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-7 md:p-10 pointer-events-none overflow-y-auto"
+      style={{ background: scrimBg }}
     >
       {/* Top bar: progress readout & compact utility controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
         <div
           data-testid="title-progress-readout"
-          className="text-xs font-mono-num tracking-wider text-[#8dc7d2] hud-text-shadow"
+          className={`text-xs font-mono-num tracking-wider hud-text-shadow ${
+            isInk ? 'text-[#111113] font-semibold' : isCosmic ? 'text-[#67e8f9]' : 'text-[#8dc7d2]'
+          }`}
         >
           {hasProgress
             ? lang === 'en'
@@ -79,21 +104,25 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#d8f1f5] bg-[#0b202e]/90 border border-[#5cd6c8]/25 rounded-lg hover:bg-[#133245] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Sliders className="w-3.5 h-3.5 text-[#5cd6c8]" />
+          <button type="button" onClick={onOpenSettings} className={utilityBtnClass}>
+            <Sliders
+              className={`w-3.5 h-3.5 ${
+                isInk ? 'text-current' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'
+              }`}
+            />
             <span>{t(UI_STRINGS.settings, lang)}</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenCalibration}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#d8f1f5] bg-[#0b202e]/90 border border-[#5cd6c8]/25 rounded-lg hover:bg-[#133245] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className={`hidden sm:inline-flex ${utilityBtnClass}`}
           >
-            <Compass className="w-3.5 h-3.5 text-[#f5b942]" />
+            <Compass
+              className={`w-3.5 h-3.5 ${
+                isInk ? 'text-current' : isCosmic ? 'text-[#fde047]' : 'text-[#f5b942]'
+              }`}
+            />
             <span>{t(UI_STRINGS.sensorCalibration, lang)}</span>
           </button>
 
@@ -101,22 +130,26 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             type="button"
             onClick={onToggleLanguage}
             aria-label={lang === 'en' ? 'Switch language to Spanish' : 'Cambiar idioma a Inglés'}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#d8f1f5] bg-[#0b202e]/90 border border-[#5cd6c8]/25 rounded-lg hover:bg-[#133245] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className={utilityBtnClass}
           >
-            <Globe className="w-3.5 h-3.5 text-[#5cd6c8]" />
+            <Globe
+              className={`w-3.5 h-3.5 ${
+                isInk ? 'text-current' : isCosmic ? 'text-[#f472ff]' : 'text-[#5cd6c8]'
+              }`}
+            />
             <span>{lang === 'en' ? 'EN / ES' : 'ES / EN'}</span>
           </button>
         </div>
       </div>
 
-      {/* Left-third negative-space Title Lockup, Language Mode Selector & Save Actions */}
-      <div className="max-w-xl pointer-events-auto my-auto py-4">
+      {/* Left-third negative-space Title Lockup, Aesthetic & Language Selectors, & Save Actions */}
+      <div className="max-w-xl pointer-events-auto my-auto py-3">
         {/* Bespoke inline SVG biological cell & helix title emblem */}
-        <div className="mb-4 flex items-center gap-4">
+        <div className="mb-3.5 flex items-center gap-4">
           <svg
             viewBox="0 0 72 72"
-            width="60"
-            height="60"
+            width="58"
+            height="58"
             aria-hidden="true"
             className="shrink-0"
           >
@@ -124,40 +157,65 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               cx="36"
               cy="36"
               r="32"
-              fill="rgba(16, 44, 62, 0.72)"
-              stroke="#5cd6c8"
-              strokeWidth="2.2"
+              fill={
+                isInk
+                  ? '#fbf9f3'
+                  : isCosmic
+                    ? 'rgba(26, 8, 66, 0.85)'
+                    : 'rgba(16, 44, 62, 0.72)'
+              }
+              stroke={isInk ? '#111113' : isCosmic ? '#38f2ff' : '#5cd6c8'}
+              strokeWidth={isInk ? '3.0' : '2.2'}
               strokeDasharray="6 3"
             />
             <circle
               cx="36"
               cy="36"
               r="24"
-              fill="rgba(75, 54, 153, 0.35)"
-              stroke="#8b7cf6"
-              strokeWidth="1.8"
+              fill={
+                isInk
+                  ? '#111113'
+                  : isCosmic
+                    ? 'rgba(217, 70, 239, 0.34)'
+                    : 'rgba(75, 54, 153, 0.35)'
+              }
+              stroke={isInk ? '#111113' : isCosmic ? '#f472ff' : '#8b7cf6'}
+              strokeWidth={isInk ? '1.4' : '1.8'}
             />
             <path
               d="M22 36 C28 24, 44 48, 50 36"
               fill="none"
-              stroke="#f5b942"
-              strokeWidth="2.6"
+              stroke={isInk ? '#fbf9f3' : isCosmic ? '#fde047' : '#f5b942'}
+              strokeWidth="2.8"
               strokeLinecap="round"
             />
             <path
               d="M22 36 C28 48, 44 24, 50 36"
               fill="none"
-              stroke="#5cd6c8"
-              strokeWidth="2.6"
+              stroke={isInk ? '#d6d2c6' : isCosmic ? '#38f2ff' : '#5cd6c8'}
+              strokeWidth="2.2"
               strokeLinecap="round"
             />
-            <circle cx="36" cy="36" r="4.5" fill="#fbbf24" />
+            <circle
+              cx="36"
+              cy="36"
+              r="4.5"
+              fill={isInk ? '#fbf9f3' : isCosmic ? '#fde047' : '#fbbf24'}
+            />
           </svg>
           <div>
-            <h1 className="font-display text-5xl md:text-6xl font-extrabold tracking-tight text-[#f0fafb] leading-none hud-text-shadow">
+            <h1
+              className={`font-display text-5xl md:text-6xl font-extrabold tracking-tight leading-none hud-text-shadow ${
+                isInk ? 'text-[#111113]' : 'text-[#f0fafb]'
+              }`}
+            >
               {t(UI_STRINGS.title, lang)}
             </h1>
-            <p className="font-display text-xl md:text-2xl font-medium text-[#7ddcd1] tracking-wide mt-1 hud-text-shadow">
+            <p
+              className={`font-display text-xl md:text-2xl font-medium tracking-wide mt-1 hud-text-shadow ${
+                isInk ? 'text-[#2c2c30]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#7ddcd1]'
+              }`}
+            >
               {t(UI_STRINGS.subtitle, lang)}
             </p>
           </div>
@@ -165,24 +223,114 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
         <p
           data-testid="title-mode-blurb"
-          className="text-sm md:text-[15px] text-[#cde6ec] leading-relaxed mb-5 max-w-lg hud-text-shadow"
+          className={`text-sm md:text-[15px] leading-relaxed mb-4 max-w-lg hud-text-shadow ${
+            isInk ? 'text-[#222226] font-medium' : isCosmic ? 'text-[#e9d5ff]' : 'text-[#cde6ec]'
+          }`}
         >
           {MODE_INTRO_BLURB[terminologyMode][lang]}
         </p>
 
+        {/* 3-Option Visual Aesthetic Selector (Scientific / Ink on Paper / Cosmic Space) */}
+        <div
+          data-testid="visual-aesthetic-selector"
+          className={`mb-3.5 ${selectorCardClass}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div
+              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                isInk ? 'text-[#111113]' : isCosmic ? 'text-[#f472ff]' : 'text-[#8dc7d2]'
+              }`}
+            >
+              <Palette
+                className={`w-3.5 h-3.5 ${
+                  isInk ? 'text-[#111113]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'
+                }`}
+              />
+              <span>{t(UI_STRINGS.visualStyleLabel, lang)}</span>
+            </div>
+            <span
+              className="text-[11px] font-semibold"
+              style={{
+                color: isInk ? '#111113' : isCosmic ? '#38f2ff' : activeAestheticMeta.accentColor,
+              }}
+            >
+              {activeAestheticMeta.label[lang]}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {VISUAL_AESTHETIC_ORDER.map((aestheticId) => {
+              const meta = VISUAL_AESTHETICS[aestheticId];
+              const active = visualAesthetic === aestheticId;
+              return (
+                <button
+                  key={aestheticId}
+                  type="button"
+                  data-testid={`aesthetic-btn-${aestheticId}`}
+                  aria-pressed={active}
+                  onClick={() => onChangeVisualAesthetic(aestheticId)}
+                  className={`px-2 py-2 rounded-lg text-xs font-display font-bold transition-colors cursor-pointer flex flex-col items-center gap-1.5 text-center ${
+                    isInk
+                      ? active
+                        ? 'bg-[#111113] text-[#fbf9f3] border-2 border-[#111113]'
+                        : 'bg-[#f4f0e4] text-[#111113] border border-[#111113] hover:bg-[#e7e2d3]'
+                      : isCosmic
+                        ? active
+                          ? 'bg-[#2a0e68] text-white border-2 border-[#38f2ff] shadow-md'
+                          : 'bg-[#130838] text-[#d8b4fe] border border-[#d946ef]/30 hover:border-[#38f2ff]/60 hover:text-white'
+                        : active
+                          ? 'bg-[#133b4d] text-white border-2 border-[#5cd6c8] shadow-md'
+                          : 'bg-[#0b2333] text-[#c7e2e8] border border-[#5cd6c8]/20 hover:border-[#5cd6c8]/45 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-1" aria-hidden="true">
+                    {meta.swatchColors.map((hex, i) => (
+                      <span
+                        key={i}
+                        className="w-2.5 h-2.5 rounded-full border"
+                        style={{
+                          backgroundColor: hex,
+                          borderColor: active && isInk ? '#fbf9f3' : isInk ? '#111113' : 'rgba(255,255,255,0.45)',
+                        }}
+                      />
+                    ))}
+                  </span>
+                  <span className="leading-tight">{meta.shortLabel[lang]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p
+            className={`text-xs leading-snug ${
+              isInk ? 'text-[#35353a]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9cfd8]'
+            }`}
+          >
+            {activeAestheticMeta.description[lang]}
+          </p>
+        </div>
+
         {/* 3-Mode Language Depth Selector */}
         <div
           data-testid="terminology-mode-selector"
-          className="mb-6 rounded-xl bg-[#071a27]/90 border border-[#5cd6c8]/26 p-3.5 max-w-lg space-y-2.5"
+          className={`mb-5 ${selectorCardClass}`}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8dc7d2]">
-              <BookOpen className="w-3.5 h-3.5 text-[#5cd6c8]" />
+            <div
+              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                isInk ? 'text-[#111113]' : isCosmic ? 'text-[#67e8f9]' : 'text-[#8dc7d2]'
+              }`}
+            >
+              <BookOpen
+                className={`w-3.5 h-3.5 ${
+                  isInk ? 'text-[#111113]' : isCosmic ? 'text-[#f472ff]' : 'text-[#5cd6c8]'
+                }`}
+              />
               <span>{t(UI_STRINGS.languageStyleLabel, lang)}</span>
             </div>
             <span
-              className="text-[11px] font-medium"
-              style={{ color: activeModeMeta.accentColor }}
+              className="text-[11px] font-semibold"
+              style={{ color: isInk ? '#111113' : activeModeMeta.accentColor }}
             >
               {activeModeMeta.label[lang]}
             </span>
@@ -199,13 +347,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   data-testid={`mode-btn-${modeId}`}
                   aria-pressed={active}
                   onClick={() => onChangeTerminologyMode(modeId)}
-                  className={`px-2.5 py-2 rounded-lg text-xs font-display font-bold transition-colors cursor-pointer border text-center ${
-                    active
-                      ? 'text-[#04171d] shadow-md'
-                      : 'bg-[#0b2333] text-[#c7e2e8] border-[#5cd6c8]/20 hover:border-[#5cd6c8]/45 hover:text-white'
+                  className={`px-2.5 py-2 rounded-lg text-xs font-display font-bold transition-colors cursor-pointer text-center ${
+                    isInk
+                      ? active
+                        ? 'bg-[#111113] text-[#fbf9f3] border-2 border-[#111113]'
+                        : 'bg-[#f4f0e4] text-[#111113] border border-[#111113] hover:bg-[#e7e2d3]'
+                      : active
+                        ? 'text-[#04171d] border shadow-md'
+                        : isCosmic
+                          ? 'bg-[#130838] text-[#e9d5ff] border border-[#d946ef]/30 hover:border-[#38f2ff]/60 hover:text-white'
+                          : 'bg-[#0b2333] text-[#c7e2e8] border border-[#5cd6c8]/20 hover:border-[#5cd6c8]/45 hover:text-white'
                   }`}
                   style={
-                    active
+                    active && !isInk
                       ? {
                           backgroundColor: meta.accentColor,
                           borderColor: meta.accentColor,
@@ -219,7 +373,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             })}
           </div>
 
-          <p className="text-xs text-[#a9cfd8] leading-snug">
+          <p
+            className={`text-xs leading-snug ${
+              isInk ? 'text-[#35353a]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9cfd8]'
+            }`}
+          >
             {activeModeMeta.description[lang]}
           </p>
         </div>
@@ -232,7 +390,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               data-start="true"
               data-testid="title-primary-cta"
               onClick={onStart}
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-display font-bold text-base tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+              className={`inline-flex items-center gap-2 px-7 py-3.5 rounded-lg font-display font-bold text-base tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                isInk
+                  ? 'bg-[#111113] hover:bg-[#2a2a2f] text-[#fbf9f3] border-2 border-[#111113] shadow-[4px_4px_0_#757268]'
+                  : isCosmic
+                    ? 'bg-[#d946ef] hover:bg-[#e879f9] text-[#08021c] border border-[#38f2ff]/70 shadow-lg'
+                    : 'bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] shadow-lg'
+              }`}
             >
               <Play className="w-4 h-4 fill-current" />
               <span>
@@ -245,9 +409,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 type="button"
                 data-testid="title-start-over-btn"
                 onClick={() => setConfirmingReset(true)}
-                className="inline-flex items-center gap-2 px-4 py-3.5 rounded-lg bg-[#0d2433]/92 hover:bg-[#19384c] text-[#f4d7c8] border border-[#f59e0b]/35 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className={`inline-flex items-center gap-2 px-4 py-3.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isInk
+                    ? 'bg-[#fbf9f3] hover:bg-[#ebe6d9] text-[#111113] border-2 border-[#111113] shadow-[3px_3px_0_#111113]'
+                    : isCosmic
+                      ? 'bg-[#17093e]/92 hover:bg-[#261062] text-[#fde047] border border-[#fde047]/45'
+                      : 'bg-[#0d2433]/92 hover:bg-[#19384c] text-[#f4d7c8] border border-[#f59e0b]/35'
+                }`}
               >
-                <RotateCcw className="w-4 h-4 text-[#fbbf24]" />
+                <RotateCcw className={`w-4 h-4 ${isInk ? 'text-[#111113]' : 'text-[#fbbf24]'}`} />
                 <span>{t(UI_STRINGS.startOver, lang)}</span>
               </button>
             )}
@@ -257,9 +427,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 type="button"
                 data-testid="title-watch-division-btn"
                 onClick={onWatchCellDivision}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-lg bg-[#6d28d9] hover:bg-[#7c3aed] text-white border border-[#c4b5fd]/50 font-display font-bold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+                className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-lg font-display font-bold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+                  isInk
+                    ? 'bg-[#fbf9f3] hover:bg-[#111113] text-[#111113] hover:text-[#fbf9f3] border-2 border-[#111113]'
+                    : 'bg-[#6d28d9] hover:bg-[#7c3aed] text-white border border-[#c4b5fd]/50'
+                }`}
               >
-                <Sparkles className="w-4 h-4 text-[#fde047]" />
+                <Sparkles className={`w-4 h-4 ${isInk ? 'text-current' : 'text-[#fde047]'}`} />
                 <span>{t(UI_STRINGS.watchCellDivision, lang)}</span>
               </button>
             )}
@@ -267,9 +441,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         ) : (
           <div
             data-testid="title-reset-confirm"
-            className="rounded-xl bg-[#1b1218]/95 border border-[#f87171]/45 p-4 max-w-md space-y-3"
+            className={`rounded-xl p-4 max-w-md space-y-3 ${
+              isInk
+                ? 'bg-[#fbf9f3] border-2 border-[#111113] shadow-[4px_4px_0_#111113]'
+                : 'bg-[#1b1218]/95 border border-[#f87171]/45'
+            }`}
           >
-            <p className="text-xs sm:text-sm text-[#fde2e2] leading-snug">
+            <p className={`text-xs sm:text-sm leading-snug ${isInk ? 'text-[#111113] font-medium' : 'text-[#fde2e2]'}`}>
               {t(UI_STRINGS.confirmStartOver, lang)}
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -289,7 +467,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 type="button"
                 data-testid="title-cancel-start-over-btn"
                 onClick={() => setConfirmingReset(false)}
-                className="px-4 py-2 rounded-lg bg-[#0e2635] hover:bg-[#16394e] border border-[#5cd6c8]/25 text-xs sm:text-sm font-medium text-[#d8f1f5] cursor-pointer"
+                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium cursor-pointer ${
+                  isInk
+                    ? 'bg-[#f4f0e4] hover:bg-[#e5dfd0] border border-[#111113] text-[#111113]'
+                    : 'bg-[#0e2635] hover:bg-[#16394e] border border-[#5cd6c8]/25 text-[#d8f1f5]'
+                }`}
               >
                 {t(UI_STRINGS.cancel, lang)}
               </button>
@@ -299,7 +481,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       {/* Bottom single flat borderless control hint */}
-      <div className="text-xs text-[#9ac4ce] hud-text-shadow tracking-wide">
+      <div
+        className={`text-xs hud-text-shadow tracking-wide ${
+          isInk ? 'text-[#1d1d21] font-medium' : isCosmic ? 'text-[#c4b5fd]' : 'text-[#9ac4ce]'
+        }`}
+      >
         <span className="hidden md:inline">{t(UI_STRINGS.controlsHintDesktop, lang)}</span>
         <span className="md:hidden">{t(UI_STRINGS.controlsHintMobile, lang)}</span>
       </div>

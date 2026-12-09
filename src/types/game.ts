@@ -2,6 +2,8 @@ export type Language = 'en' | 'es';
 
 export type TerminologyMode = 'simple' | 'process' | 'molecular';
 
+export type VisualAestheticMode = 'scientific' | 'ink_paper' | 'cosmic_space';
+
 export type GameScreenState =
   | 'title'
   | 'playing'
@@ -337,6 +339,7 @@ export interface GameSettings {
   reducedMotion: boolean;
   language: Language;
   terminologyMode: TerminologyMode;
+  visualAesthetic: VisualAestheticMode;
   showMinimap: boolean;
   showOrganelleLabels: boolean;
   showNavAssist: boolean;

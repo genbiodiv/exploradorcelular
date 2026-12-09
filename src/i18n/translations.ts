@@ -38,6 +38,14 @@ export const UI_STRINGS = {
     en: 'Explanation Style',
     es: 'Nivel de Lenguaje',
   },
+  visualStyleLabel: {
+    en: 'Visual Aesthetic',
+    es: 'Estética Visual',
+  },
+  cycleVisualStyle: {
+    en: 'Switch Visual Style',
+    es: 'Cambiar Estética Visual',
+  },
   watchCellDivision: {
     en: 'Watch Cell Division',
     es: 'Ver División Celular',

@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   reducedMotion: false,
   language: 'en',
   terminologyMode: 'molecular',
+  visualAesthetic: 'scientific',
   showMinimap: true,
   showOrganelleLabels: true,
   showNavAssist: true,

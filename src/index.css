@@ -26,6 +26,20 @@ body,
   touch-action: none;
 }
 
+html[data-aesthetic="ink_paper"],
+html[data-aesthetic="ink_paper"] body,
+html[data-aesthetic="ink_paper"] #root {
+  background-color: #f6f3ea;
+  color: #111113;
+}
+
+html[data-aesthetic="cosmic_space"],
+html[data-aesthetic="cosmic_space"] body,
+html[data-aesthetic="cosmic_space"] #root {
+  background-color: #040214;
+  color: #f3e8ff;
+}
+
 .font-display {
   font-family: var(--font-display);
 }
@@ -37,6 +51,14 @@ body,
 
 .hud-text-shadow {
   text-shadow: 0 1px 4px rgba(3, 10, 16, 0.88);
+}
+
+html[data-aesthetic="ink_paper"] .hud-text-shadow {
+  text-shadow: 0 1px 0 rgba(246, 243, 234, 0.94), 0 0 8px rgba(246, 243, 234, 0.88);
+}
+
+html[data-aesthetic="cosmic_space"] .hud-text-shadow {
+  text-shadow: 0 1px 6px rgba(10, 2, 34, 0.92), 0 0 12px rgba(56, 242, 255, 0.22);
 }
 
 /* Sharp independent UI text scaling without blurring 3D canvas */
@@ -60,6 +82,22 @@ body,
 
 .bio-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(92, 214, 200, 0.55);
+}
+
+html[data-aesthetic="ink_paper"] .bio-scroll::-webkit-scrollbar-track {
+  background: rgba(232, 227, 214, 0.8);
+}
+
+html[data-aesthetic="ink_paper"] .bio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(20, 20, 24, 0.65);
+}
+
+html[data-aesthetic="cosmic_space"] .bio-scroll::-webkit-scrollbar-track {
+  background: rgba(12, 6, 36, 0.75);
+}
+
+html[data-aesthetic="cosmic_space"] .bio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(217, 70, 239, 0.52);
 }
 
 /* Compositor-only optical magnification transition animations */

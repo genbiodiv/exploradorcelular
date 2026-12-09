@@ -1,0 +1,849 @@
+import * as THREE from 'three';
+import type { VisualAestheticMode } from '../types/game';
+import {
+  computeInkStyleForMesh,
+  transformRgbToCosmic,
+  type InkLineWeightTier,
+} from './aestheticConfig';
+
+/**
+ * Generates procedural 2D canvas textures and shared materials for the three visual aesthetics:
+ * 1) scientific (original PBR materials restored intact)
+ * 2) ink_paper (alternating B&W drawn on paper with varying-thickness black ink lines & crosshatching)
+ * 3) cosmic_space (vibrant luminous cosmic/nebula colors + deep-space starfield backdrop)
+ */
+export class SceneAestheticStyler {
+  private readonly inkHatchTexture: THREE.CanvasTexture;
+  private readonly paperFloorTexture: THREE.CanvasTexture;
+  private readonly cosmicFloorTexture: THREE.CanvasTexture;
+  private readonly cosmicSkyTexture: THREE.CanvasTexture;
+  private readonly inkToonGradient: THREE.DataTexture;
+
+  // Shared varying-thickness calligraphic inverted-hull outline materials (3 distinct nib weights)
+  private readonly inkOutlineMaterials: Record<InkLineWeightTier, THREE.ShaderMaterial>;
+  private readonly inkEdgeBlackMat: THREE.LineBasicMaterial;
+  private readonly inkEdgeWhiteMat: THREE.LineBasicMaterial;
+  private readonly inkLineDarkMat: THREE.LineBasicMaterial;
+  private readonly cosmicLineCyanMat: THREE.LineBasicMaterial;
+  private readonly cosmicLineMagentaMat: THREE.LineBasicMaterial;
+
+  private readonly createdMaterials = new Set<THREE.Material>();
+  private readonly createdGeometries = new Set<THREE.BufferGeometry>();
+  private meshCounter = 0;
+
+  public readonly cosmicBackdropGroup: THREE.Group;
+  private cosmicStarPoints: THREE.Points | null = null;
+
+  constructor(maxAnisotropy: number) {
+    const aniso = Math.min(8, Math.max(1, maxAnisotropy));
+
+    this.inkHatchTexture = this.createInkHatchTexture(aniso);
+    this.paperFloorTexture = this.createPaperFloorTexture(aniso);
+    this.cosmicFloorTexture = this.createCosmicFloorTexture(aniso);
+    this.cosmicSkyTexture = this.createCosmicSkyTexture(aniso);
+
+    // 3-band crisp cel/ink gradient for graphic novel B&W shading
+    const gradData = new Uint8Array([92, 92, 92, 255, 202, 202, 202, 255, 255, 255, 255, 255]);
+    this.inkToonGradient = new THREE.DataTexture(gradData, 3, 1, THREE.RGBAFormat);
+    this.inkToonGradient.minFilter = THREE.NearestFilter;
+    this.inkToonGradient.magFilter = THREE.NearestFilter;
+    this.inkToonGradient.needsUpdate = true;
+
+    this.inkOutlineMaterials = {
+      fine: this.createInkOutlineShader(0.022),
+      medium: this.createInkOutlineShader(0.052),
+      bold: this.createInkOutlineShader(0.095),
+    };
+
+    this.inkEdgeBlackMat = new THREE.LineBasicMaterial({
+      color: 0x0b0b0d,
+      transparent: true,
+      opacity: 0.82,
+    });
+    this.inkEdgeWhiteMat = new THREE.LineBasicMaterial({
+      color: 0xf7f4ec,
+      transparent: true,
+      opacity: 0.72,
+    });
+    this.inkLineDarkMat = new THREE.LineBasicMaterial({
+      color: 0x141418,
+      transparent: true,
+      opacity: 0.62,
+    });
+    this.cosmicLineCyanMat = new THREE.LineBasicMaterial({
+      color: 0x38f2ff,
+      transparent: true,
+      opacity: 0.74,
+    });
+    this.cosmicLineMagentaMat = new THREE.LineBasicMaterial({
+      color: 0xf472ff,
+      transparent: true,
+      opacity: 0.68,
+    });
+
+    this.cosmicBackdropGroup = this.buildCosmicBackdrop();
+    this.cosmicBackdropGroup.visible = false;
+  }
+
+  /**
+   * Calligraphic inverted-hull ink silhouette shader: extrudes vertices along normals
+   * with distance-calibrated nib scaling so fine, medium, and bold black ink lines
+   * remain crisply distinct at both close-up molecular and wide lobby distances.
+   */
+  private createInkOutlineShader(thickness: number): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uThickness: { value: thickness },
+        uInkColor: { value: new THREE.Color(0x0b0b0d) },
+        uFogColor: { value: new THREE.Color(0xf6f3ea) },
+        uFogDensity: { value: 0.0052 },
+      },
+      vertexShader: `
+        uniform float uThickness;
+        varying float vFogDepth;
+        void main() {
+          vec4 mvCenter = modelViewMatrix * vec4(position, 1.0);
+          float dist = length(mvCenter.xyz);
+          // Smooth calligraphic pen weight scaling with camera distance
+          float distScale = clamp(dist * 0.032, 0.55, 2.55);
+          vec3 nrm = length(normal) > 0.0001 ? normalize(normal) : vec3(0.0, 1.0, 0.0);
+          vec3 displaced = position + nrm * (uThickness * distScale);
+          vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
+          vFogDepth = -mvPos.z;
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uInkColor;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying float vFogDepth;
+        void main() {
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+          vec3 col = mix(uInkColor, uFogColor, clamp(fogFactor, 0.0, 0.92));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+    });
+  }
+
+  private createInkHatchTexture(aniso: number): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#f5f2e8';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle paper grain
+    let seed = 9187;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(20,20,24,0.06)' : 'rgba(255,255,255,0.22)';
+      ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
+    }
+
+    // Alternating fine & medium diagonal ink hatching strokes
+    for (let offset = -256; offset < 512; offset += 11) {
+      ctx.strokeStyle = offset % 22 === 0 ? 'rgba(14,14,18,0.68)' : 'rgba(14,14,18,0.34)';
+      ctx.lineWidth = offset % 33 === 0 ? 2.2 : 1.05;
+      ctx.beginPath();
+      ctx.moveTo(offset, 0);
+      ctx.lineTo(offset + 256, 256);
+      ctx.stroke();
+    }
+
+    // Delicate counter-crosshatch in alternating bands
+    ctx.strokeStyle = 'rgba(14,14,18,0.22)';
+    ctx.lineWidth = 0.9;
+    for (let offset = -256; offset < 512; offset += 24) {
+      ctx.beginPath();
+      ctx.moveTo(offset + 256, 0);
+      ctx.lineTo(offset, 256);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    tex.anisotropy = aniso;
+    return tex;
+  }
+
+  private createPaperFloorTexture(aniso: number): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#f6f3ea';
+    ctx.fillRect(0, 0, 512, 512);
+
+    let seed = 3371;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    // Archival watercolor paper fiber stippling
+    for (let i = 0; i < 1100; i++) {
+      const x = rand() * 512;
+      const y = rand() * 512;
+      const r = 0.6 + rand() * 1.4;
+      ctx.fillStyle = rand() > 0.35 ? 'rgba(24,22,20,0.065)' : 'rgba(180,174,158,0.14)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Hand-inked topographic & cellular contour loops of varying pen thickness
+    for (let i = 0; i < 28; i++) {
+      const x1 = rand() * 512;
+      const y1 = rand() * 512;
+      const angle = rand() * Math.PI * 2;
+      const len = 70 + rand() * 145;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(15,15,18,0.44)' : 'rgba(15,15,18,0.22)';
+      ctx.lineWidth = i % 4 === 0 ? 2.8 : i % 2 === 0 ? 1.5 : 0.85;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(
+        x1 + Math.cos(angle + 0.55) * len * 0.55,
+        y1 + Math.sin(angle + 0.55) * len * 0.55,
+        x1 + Math.cos(angle) * len,
+        y1 + Math.sin(angle) * len
+      );
+      ctx.stroke();
+    }
+
+    // Delicate ink stipple rings (like textbook cellular cross-sections)
+    for (let i = 0; i < 22; i++) {
+      const cx = rand() * 512;
+      const cy = rand() * 512;
+      const rad = 10 + rand() * 26;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(14,14,18,0.34)' : 'rgba(14,14,18,0.20)';
+      ctx.lineWidth = i % 3 === 0 ? 2.1 : 0.95;
+      ctx.setLineDash(i % 2 === 0 ? [5, 4] : []);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(7, 7);
+    tex.anisotropy = aniso;
+    return tex;
+  }
+
+  private createCosmicFloorTexture(aniso: number): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#07031c';
+    ctx.fillRect(0, 0, 512, 512);
+
+    let seed = 7719;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    // Luminous nebula pools
+    const nebulaColors = [
+      'rgba(192, 38, 211, 0.24)',
+      'rgba(0, 240, 255, 0.20)',
+      'rgba(99, 102, 241, 0.22)',
+      'rgba(251, 191, 36, 0.14)',
+    ];
+    for (let i = 0; i < 18; i++) {
+      const cx = rand() * 512;
+      const cy = rand() * 512;
+      const r = 45 + rand() * 110;
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+      grad.addColorStop(0, nebulaColors[i % nebulaColors.length]);
+      grad.addColorStop(1, 'rgba(7,3,28,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Glowing constellation grid lines
+    ctx.strokeStyle = 'rgba(56, 242, 255, 0.24)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 28; i++) {
+      const x1 = rand() * 512;
+      const y1 = rand() * 512;
+      const angle = rand() * Math.PI * 2;
+      const len = 75 + rand() * 140;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + Math.cos(angle) * len, y1 + Math.sin(angle) * len);
+      ctx.stroke();
+    }
+
+    // Pinpoint cosmic floor stars
+    const starCols = ['#ffffff', '#38f2ff', '#f472ff', '#fde047'];
+    for (let i = 0; i < 220; i++) {
+      const x = rand() * 512;
+      const y = rand() * 512;
+      const r = 0.7 + rand() * 1.8;
+      ctx.fillStyle = starCols[i % starCols.length];
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
+    tex.anisotropy = aniso;
+    return tex;
+  }
+
+  private createCosmicSkyTexture(aniso: number): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
+    bgGrad.addColorStop(0, '#040114');
+    bgGrad.addColorStop(0.45, '#120432');
+    bgGrad.addColorStop(0.75, '#070826');
+    bgGrad.addColorStop(1, '#030110');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    let seed = 10429;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    // Sweeping cosmic nebula ribbons (magenta, electric cyan, solar gold, ultraviolet)
+    const clouds = [
+      'rgba(232, 60, 245, 0.34)',
+      'rgba(0, 232, 255, 0.28)',
+      'rgba(139, 92, 246, 0.34)',
+      'rgba(255, 196, 46, 0.20)',
+      'rgba(16, 255, 178, 0.20)',
+    ];
+    for (let i = 0; i < 28; i++) {
+      const cx = rand() * 512;
+      const cy = 24 + rand() * 195;
+      const rx = 45 + rand() * 110;
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+      grad.addColorStop(0, clouds[i % clouds.length]);
+      grad.addColorStop(1, 'rgba(4,1,20,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rx, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp multi-colored star field
+    const starPalette = ['#ffffff', '#99f6ff', '#f5b3ff', '#fef08a', '#c4b5fd'];
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * 512;
+      const y = rand() * 256;
+      const r = rand() > 0.9 ? 1.7 : 0.7 + rand() * 0.8;
+      ctx.fillStyle = starPalette[i % starPalette.length];
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = aniso;
+    return tex;
+  }
+
+  private buildCosmicBackdrop(): THREE.Group {
+    const group = new THREE.Group();
+    group.name = 'cosmic_backdrop';
+
+    const skyGeo = new THREE.SphereGeometry(210, 32, 20);
+    const skyMat = new THREE.MeshBasicMaterial({
+      map: this.cosmicSkyTexture,
+      side: THREE.BackSide,
+      fog: false,
+      depthWrite: false,
+    });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    skyDome.renderOrder = -20;
+    skyDome.userData.__aestheticSkip = true;
+    group.add(skyDome);
+    this.createdGeometries.add(skyGeo);
+    this.createdMaterials.add(skyMat);
+
+    // 3D Parallax Starfield orbiting around the cell cosmos
+    const starCount = 920;
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
+    const palette = [
+      new THREE.Color(0xffffff),
+      new THREE.Color(0x38f2ff),
+      new THREE.Color(0xf472ff),
+      new THREE.Color(0xfde047),
+      new THREE.Color(0xa78bfa),
+      new THREE.Color(0x34ffa8),
+    ];
+    let seed = 88421;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < starCount; i++) {
+      const r = 92 + rand() * 98;
+      const theta = rand() * Math.PI * 2;
+      const phi = Math.acos(2 * rand() - 1);
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = Math.max(-18, r * Math.cos(phi));
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      const col = palette[i % palette.length];
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const starMat = new THREE.PointsMaterial({
+      size: 1.55,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      fog: false,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    stars.userData.__aestheticSkip = true;
+    group.add(stars);
+    this.cosmicStarPoints = stars;
+    this.createdGeometries.add(starGeo);
+    this.createdMaterials.add(starMat);
+
+    return group;
+  }
+
+  public tick(dt: number, aesthetic: VisualAestheticMode): void {
+    this.cosmicBackdropGroup.visible = aesthetic === 'cosmic_space';
+    if (aesthetic === 'cosmic_space' && this.cosmicStarPoints) {
+      this.cosmicStarPoints.rotation.y += dt * 0.014;
+    }
+  }
+
+  public syncInkFog(fogHex: number, fogDensity: number): void {
+    for (const mat of Object.values(this.inkOutlineMaterials)) {
+      mat.uniforms.uFogColor.value.setHex(fogHex);
+      mat.uniforms.uFogDensity.value = fogDensity;
+    }
+  }
+
+  /**
+   * Applies the active visual aesthetic reversibly across any 3D subtree.
+   * Restores exact scientific originals when aesthetic === 'scientific'.
+   */
+  public applyToSubtree(root: THREE.Object3D, aesthetic: VisualAestheticMode): void {
+    const pendingInkAttachments: Array<{ mesh: THREE.Mesh; decision: ReturnType<typeof computeInkStyleForMesh> }> = [];
+
+    root.traverse((obj) => {
+      if (obj.userData.__aestheticSkip) return;
+
+      // Toggle existing ink linework overlays
+      if (obj.userData.__aestheticOverlay) {
+        obj.visible = aesthetic === 'ink_paper';
+        return;
+      }
+
+      // Style Line / LineSegments (contour rings, latitude arcs, filaments)
+      if (obj instanceof THREE.Line || obj instanceof THREE.LineSegments) {
+        if (!obj.userData.__origMaterial) {
+          obj.userData.__origMaterial = obj.material;
+        }
+        if (aesthetic === 'scientific') {
+          obj.material = obj.userData.__origMaterial;
+        } else if (aesthetic === 'ink_paper') {
+          obj.material = this.inkLineDarkMat;
+        } else {
+          const idx = typeof obj.userData.__aestheticIdx === 'number'
+            ? obj.userData.__aestheticIdx
+            : (obj.userData.__aestheticIdx = this.meshCounter++);
+          obj.material = idx % 2 === 0 ? this.cosmicLineCyanMat : this.cosmicLineMagentaMat;
+        }
+        return;
+      }
+
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (obj instanceof THREE.InstancedMesh) {
+        this.styleInstancedMesh(obj, aesthetic);
+        return;
+      }
+
+      if (!obj.userData.__origMaterial) {
+        obj.userData.__origMaterial = obj.material;
+      }
+      if (typeof obj.userData.__aestheticIdx !== 'number') {
+        obj.userData.__aestheticIdx = this.meshCounter++;
+      }
+
+      if (aesthetic === 'scientific') {
+        obj.material = obj.userData.__origMaterial;
+        return;
+      }
+
+      const role = (obj.userData.__aestheticRole as string | undefined) ?? 'auto';
+      const origMat = obj.userData.__origMaterial as THREE.Material;
+
+      // Never restyle invisible raycast hit-proxy spheres or zero-opacity helper meshes!
+      if (
+        !Array.isArray(origMat) &&
+        (origMat.visible === false ||
+          (origMat.transparent && (origMat.opacity ?? 1) <= 0.015 && role !== 'floor' && role !== 'dome'))
+      ) {
+        obj.material = origMat;
+        return;
+      }
+
+      if (aesthetic === 'ink_paper') {
+        if (!obj.userData.__inkMaterial) {
+          const { mat, decision, attachOutline } = this.createInkMaterialForMesh(
+            obj,
+            origMat,
+            role,
+            obj.userData.__aestheticIdx as number
+          );
+          obj.userData.__inkMaterial = mat;
+          if (attachOutline && decision) {
+            pendingInkAttachments.push({ mesh: obj, decision });
+          }
+        }
+        obj.material = obj.userData.__inkMaterial;
+      } else if (aesthetic === 'cosmic_space') {
+        if (!obj.userData.__cosmicMaterial) {
+          obj.userData.__cosmicMaterial = this.createCosmicMaterialForMesh(origMat, role);
+        }
+        obj.material = obj.userData.__cosmicMaterial;
+      }
+    });
+
+    // Attach varying-thickness black ink outlines & crisp interior creases outside traversal
+    for (const item of pendingInkAttachments) {
+      if (item.mesh.userData.__hasInkOverlays) continue;
+      item.mesh.userData.__hasInkOverlays = true;
+      this.attachInkLinework(item.mesh, item.decision);
+    }
+  }
+
+  private styleInstancedMesh(inst: THREE.InstancedMesh, aesthetic: VisualAestheticMode): void {
+    if (!inst.userData.__origMaterial) {
+      inst.userData.__origMaterial = inst.material;
+    }
+    if (aesthetic === 'scientific') {
+      inst.material = inst.userData.__origMaterial;
+      return;
+    }
+    if (aesthetic === 'ink_paper') {
+      if (!inst.userData.__inkMaterial) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x16161a,
+          transparent: true,
+          opacity: 0.72,
+        });
+        this.createdMaterials.add(mat);
+        inst.userData.__inkMaterial = mat;
+      }
+      inst.material = inst.userData.__inkMaterial;
+      return;
+    }
+    // cosmic_space
+    if (!inst.userData.__cosmicMaterial) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.95,
+      });
+      this.createdMaterials.add(mat);
+      inst.userData.__cosmicMaterial = mat;
+    }
+    inst.material = inst.userData.__cosmicMaterial;
+  }
+
+  private createInkMaterialForMesh(
+    mesh: THREE.Mesh,
+    origMat: THREE.Material,
+    role: string,
+    meshIdx: number
+  ): {
+    mat: THREE.Material;
+    decision: ReturnType<typeof computeInkStyleForMesh> | null;
+    attachOutline: boolean;
+  } {
+    const anyOrig = origMat as THREE.MeshStandardMaterial;
+
+    // 1. Sculpted terrain floors -> warm archival paper sheet with hand-inked contours
+    if (role === 'floor') {
+      const floorMat = new THREE.MeshLambertMaterial({
+        color: 0xfbf9f3,
+        map: this.paperFloorTexture,
+        vertexColors: false,
+      });
+      this.createdMaterials.add(floorMat);
+      return { mat: floorMat, decision: null, attachOutline: false };
+    }
+
+    // 2. Outer cell membrane dome -> delicate translucent ink veil so interior stays crisp white paper
+    if (role === 'dome') {
+      const domeMat = new THREE.MeshBasicMaterial({
+        color: 0x18181c,
+        transparent: true,
+        opacity: 0.11,
+        side: THREE.BackSide,
+        depthWrite: false,
+      });
+      this.createdMaterials.add(domeMat);
+      return { mat: domeMat, decision: null, attachOutline: false };
+    }
+
+    // 3. Contact shadows -> soft stippled graphite shadow on paper
+    if (role === 'shadow' || (anyOrig.map && anyOrig.transparent && anyOrig.depthWrite === false && !anyOrig.emissive)) {
+      const shadowMat = new THREE.MeshBasicMaterial({
+        color: 0x111114,
+        map: anyOrig.map ?? null,
+        transparent: true,
+        opacity: Math.min(0.45, anyOrig.opacity ?? 0.35),
+        depthWrite: false,
+      });
+      this.createdMaterials.add(shadowMat);
+      return { mat: shadowMat, decision: null, attachOutline: false };
+    }
+
+    // 4. Waypoint beams, ribbons, glowing rings -> stark India ink dark graphic elements
+    const isAdditiveOrGuide =
+      role === 'guide' || anyOrig.blending === THREE.AdditiveBlending;
+
+    if (isAdditiveOrGuide) {
+      const isSoftBeam = (anyOrig.opacity ?? 1) < 0.55;
+      const guideMat = new THREE.MeshBasicMaterial({
+        color: isSoftBeam ? 0x1a1a1f : 0x0d0d10,
+        transparent: true,
+        opacity: isSoftBeam ? Math.max(0.24, Math.min(0.45, (anyOrig.opacity ?? 0.3) * 1.15)) : 0.88,
+        side: anyOrig.side ?? THREE.FrontSide,
+        depthWrite: !isSoftBeam,
+      });
+      this.createdMaterials.add(guideMat);
+      return { mat: guideMat, decision: null, attachOutline: false };
+    }
+
+    // 4b. Translucent biological envelopes (nuclear membrane, vesicles, vacuoles) -> frosted tracing paper + crisp black ink rim
+    if (anyOrig.transparent && (anyOrig.opacity ?? 1) < 0.78) {
+      if (!mesh.geometry.boundingSphere) {
+        mesh.geometry.computeBoundingSphere();
+      }
+      const radius = mesh.geometry.boundingSphere?.radius ?? 1.0;
+      const veilMat = new THREE.MeshBasicMaterial({
+        color: 0xfbf9f3,
+        transparent: true,
+        opacity: Math.max(0.10, Math.min(0.24, (anyOrig.opacity ?? 0.35) * 0.58)),
+        side: anyOrig.side ?? THREE.FrontSide,
+        depthWrite: false,
+      });
+      this.createdMaterials.add(veilMat);
+      const decision = computeInkStyleForMesh(meshIdx, 0.85, radius, radius >= 2.8);
+      const posAttr = mesh.geometry.attributes?.position;
+      const hasNormals = Boolean(mesh.geometry.attributes?.normal);
+      const attachOutline = Boolean(posAttr && posAttr.count >= 12 && hasNormals && radius >= 0.25 && radius <= 45);
+      return { mat: veilMat, decision, attachOutline };
+    }
+
+    // 5. Primary 3D biological meshes -> alternating crisp paper-white, crosshatched midtone, and deep India-ink black!
+    if (!mesh.geometry.boundingSphere) {
+      mesh.geometry.computeBoundingSphere();
+    }
+    const radius = mesh.geometry.boundingSphere?.radius ?? 1.0;
+    const srcColor = anyOrig.color instanceof THREE.Color ? anyOrig.color : new THREE.Color(0x999999);
+    const srcLum = 0.299 * srcColor.r + 0.587 * srcColor.g + 0.114 * srcColor.b;
+    const isHero =
+      Boolean(mesh.userData.organelleId) ||
+      Boolean(mesh.userData.entityId) ||
+      role === 'hero' ||
+      radius >= 2.8;
+
+    const decision = computeInkStyleForMesh(meshIdx, srcLum, radius, isHero);
+
+    const toonMat = new THREE.MeshToonMaterial({
+      color: decision.fillHex,
+      gradientMap: this.inkToonGradient,
+      map: decision.useHatchMap ? this.inkHatchTexture : null,
+      side: anyOrig.side ?? THREE.FrontSide,
+    });
+    this.createdMaterials.add(toonMat);
+
+    // Attach crisp calligraphic ink outlines on solid closed-ish geometry
+    const posAttr = mesh.geometry.attributes?.position;
+    const hasNormals = Boolean(mesh.geometry.attributes?.normal);
+    const attachOutline = Boolean(posAttr && posAttr.count >= 12 && hasNormals && radius >= 0.12 && radius <= 65);
+
+    return { mat: toonMat, decision, attachOutline };
+  }
+
+  private attachInkLinework(
+    mesh: THREE.Mesh,
+    decision: ReturnType<typeof computeInkStyleForMesh>
+  ): void {
+    // Tier A: Varying-thickness calligraphic silhouette outline (BackSide extruded along normals)
+    const outlineMat = this.inkOutlineMaterials[decision.lineWeightTier];
+    const outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
+    outlineMesh.userData.__aestheticOverlay = true;
+    outlineMesh.raycast = () => {}; // Never block gameplay raycasting
+    mesh.add(outlineMesh);
+
+    // Tier B: Fine interior pen-and-ink structural creases (black on white/hatched, paper-white on solid black!)
+    const posCount = mesh.geometry.attributes?.position?.count ?? 0;
+    if (posCount <= 2200) {
+      const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 26);
+      if (edgesGeo.attributes.position && edgesGeo.attributes.position.count > 0) {
+        const edgeMat =
+          decision.fillRole === 'india_ink_black' ? this.inkEdgeWhiteMat : this.inkEdgeBlackMat;
+        const lines = new THREE.LineSegments(edgesGeo, edgeMat);
+        lines.userData.__aestheticOverlay = true;
+        lines.raycast = () => {};
+        mesh.add(lines);
+        this.createdGeometries.add(edgesGeo);
+      } else {
+        edgesGeo.dispose();
+      }
+    }
+  }
+
+  private createCosmicMaterialForMesh(origMat: THREE.Material, role: string): THREE.Material {
+    const anyOrig = origMat as THREE.MeshStandardMaterial;
+
+    if (role === 'floor') {
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.cosmicFloorTexture,
+        emissive: new THREE.Color(0x230b52),
+        emissiveIntensity: 0.45,
+        roughness: 0.44,
+        metalness: 0.24,
+        vertexColors: false,
+      });
+      this.createdMaterials.add(floorMat);
+      return floorMat;
+    }
+
+    if (role === 'dome') {
+      const domeMat = new THREE.MeshStandardMaterial({
+        color: 0x7c3aed,
+        emissive: new THREE.Color(0x3b82f6),
+        emissiveIntensity: 0.46,
+        roughness: 0.16,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.BackSide,
+        depthWrite: false,
+      });
+      this.createdMaterials.add(domeMat);
+      return domeMat;
+    }
+
+    if (role === 'shadow') {
+      const shadowMat = new THREE.MeshBasicMaterial({
+        color: 0x19053b,
+        map: anyOrig.map ?? null,
+        transparent: true,
+        opacity: Math.min(0.45, anyOrig.opacity ?? 0.35),
+        depthWrite: false,
+      });
+      this.createdMaterials.add(shadowMat);
+      return shadowMat;
+    }
+
+    const srcColor = anyOrig.color instanceof THREE.Color ? anyOrig.color : new THREE.Color(0x5cd6c8);
+    const transformed = transformRgbToCosmic(srcColor.r, srcColor.g, srcColor.b);
+    const col = new THREE.Color(transformed.color[0], transformed.color[1], transformed.color[2]);
+    const emi = new THREE.Color(transformed.emissive[0], transformed.emissive[1], transformed.emissive[2]);
+
+    if (origMat instanceof THREE.MeshBasicMaterial) {
+      const basic = new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: anyOrig.transparent,
+        opacity: anyOrig.opacity,
+        side: anyOrig.side,
+        depthWrite: anyOrig.depthWrite,
+        blending: anyOrig.blending,
+        wireframe: anyOrig.wireframe,
+      });
+      this.createdMaterials.add(basic);
+      return basic;
+    }
+
+    const isTranslucentShell = Boolean(anyOrig.transparent && (anyOrig.opacity ?? 1) < 0.78);
+    const cosmicMat = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: emi,
+      emissiveIntensity:
+        role === 'guide'
+          ? 1.05
+          : isTranslucentShell
+            ? 0.48
+            : transformed.emissiveIntensity * 0.78,
+      roughness: isTranslucentShell ? 0.14 : 0.26,
+      metalness: isTranslucentShell ? 0.18 : 0.28,
+      transparent: anyOrig.transparent,
+      opacity: anyOrig.opacity,
+      side: anyOrig.side,
+      depthWrite: anyOrig.depthWrite,
+      blending: anyOrig.blending,
+      wireframe: anyOrig.wireframe,
+    });
+    this.createdMaterials.add(cosmicMat);
+    return cosmicMat;
+  }
+
+  public dispose(): void {
+    this.inkHatchTexture.dispose();
+    this.paperFloorTexture.dispose();
+    this.cosmicFloorTexture.dispose();
+    this.cosmicSkyTexture.dispose();
+    this.inkToonGradient.dispose();
+    for (const mat of Object.values(this.inkOutlineMaterials)) {
+      mat.dispose();
+    }
+    this.inkEdgeBlackMat.dispose();
+    this.inkEdgeWhiteMat.dispose();
+    this.inkLineDarkMat.dispose();
+    this.cosmicLineCyanMat.dispose();
+    this.cosmicLineMagentaMat.dispose();
+    for (const mat of this.createdMaterials) {
+      mat.dispose();
+    }
+    for (const geo of this.createdGeometries) {
+      geo.dispose();
+    }
+    this.createdMaterials.clear();
+    this.createdGeometries.clear();
+  }
+}

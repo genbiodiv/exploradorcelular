@@ -13,8 +13,11 @@ import type {
   OrganelleId,
   SensorNavigationMode,
   Vec3,
+  VisualAestheticMode,
   WorldMode,
 } from '../types/game';
+import { AESTHETIC_ATMOSPHERE, getMissionAtmosphereHex } from './aestheticConfig';
+import { SceneAestheticStyler } from './aestheticStyler';
 import { ORGANELLES } from '../data/organelles';
 import { GENE_TO_SIGNAL_STAGES } from '../data/missionGeneToSignal';
 import {
@@ -213,6 +216,13 @@ export class CellWorldRenderer {
   private missionGuideBeacon!: THREE.Mesh;
   private avatar!: PlayerAvatarHandle;
 
+  // 3-Aesthetic Visual Engine (Scientific / Ink-on-Paper / Cosmic Space)
+  private aestheticStyler!: SceneAestheticStyler;
+  private activeVisualAesthetic: VisualAestheticMode = 'scientific';
+  private hemiLight!: THREE.HemisphereLight;
+  private keyLight!: THREE.DirectionalLight;
+  private rimLight!: THREE.DirectionalLight;
+
   private screenState: GameScreenState = 'title';
   private worldMode: WorldMode = 'lobby';
   private settings: GameSettings;
@@ -385,6 +395,8 @@ export class CellWorldRenderer {
     }
 
     this.textures = createBioTextureLibrary(this.renderer.capabilities.getMaxAnisotropy());
+    this.aestheticStyler = new SceneAestheticStyler(this.renderer.capabilities.getMaxAnisotropy());
+    this.scene.add(this.aestheticStyler.cosmicBackdropGroup);
 
     this.setupLighting();
     this.buildLobbyScene();
@@ -414,6 +426,8 @@ export class CellWorldRenderer {
     this.labyrinthGroup.visible = false;
     this.cellDivisionGroup.visible = false;
     this.zoomFovCurrent = initialSettings.fov;
+
+    this.applyVisualAesthetic(initialSettings.visualAesthetic ?? 'scientific');
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -482,8 +496,9 @@ export class CellWorldRenderer {
   }
 
   private setupLighting(): void {
-    // Warm/cool bio-luminescent 3-point rig
+    // Warm/cool bio-luminescent 3-point rig (dynamically adapted per aesthetic mode)
     const hemi = new THREE.HemisphereLight(0x5ad4e8, 0x0b1f2e, 1.15);
+    this.hemiLight = hemi;
     this.scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.75);
@@ -500,10 +515,12 @@ export class CellWorldRenderer {
       keyLight.shadow.bias = -0.0005;
       keyLight.shadow.normalBias = 0.02;
     }
+    this.keyLight = keyLight;
     this.scene.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight(0x63d8d0, 0.72);
     rimLight.position.set(-28, 22, -32);
+    this.rimLight = rimLight;
     this.scene.add(rimLight);
 
     // 4 localized unshadowed accent point lights anchored cleanly to key organelles
@@ -580,6 +597,7 @@ export class CellWorldRenderer {
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.receiveShadow = true;
+    floor.userData.__aestheticRole = 'floor';
     this.lobbyGroup.add(floor);
 
     // Sculpted organic contour rings echoing the 3D basin depth
@@ -601,6 +619,7 @@ export class CellWorldRenderer {
         new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 56, 0.11, 5, true),
         contourMat
       );
+      ringTube.userData.__aestheticRole = 'guide';
       this.lobbyGroup.add(ringTube);
     }
 
@@ -621,6 +640,7 @@ export class CellWorldRenderer {
     const plasmaDome = new THREE.Mesh(domeGeo, domeMat);
     plasmaDome.position.y = 7.5;
     plasmaDome.renderOrder = 5;
+    plasmaDome.userData.__aestheticRole = 'dome';
     this.lobbyGroup.add(plasmaDome);
 
     // Subtle organic latitude rings along plasma membrane for 3D vertical swimming cues
@@ -708,6 +728,7 @@ export class CellWorldRenderer {
       })
     );
     this.waypointBeam.visible = false;
+    this.waypointBeam.userData.__aestheticRole = 'guide';
     this.lobbyGroup.add(this.waypointBeam);
   }
 
@@ -1182,6 +1203,7 @@ export class CellWorldRenderer {
       theme.floorTint,
       blueprint.biome
     );
+    mainFloor.userData.__aestheticRole = 'floor';
     this.labyrinthGroup.add(mainFloor);
 
     // 2. Smooth 3D winding pathway curves (floor-draped guide ribbon + elevated 3D elevation filament)
@@ -1485,9 +1507,11 @@ export class CellWorldRenderer {
         depthWrite: false,
       })
     );
+    this.missionGuideBeacon.userData.__aestheticRole = 'guide';
     this.labyrinthGroup.add(this.missionGuideBeacon);
 
     this.syncMissionEntities(entities, currentStageIndex);
+    this.aestheticStyler.applyToSubtree(this.labyrinthGroup, this.activeVisualAesthetic);
   }
 
   private buildOuterSupplyCircleVisuals(
@@ -1659,6 +1683,7 @@ export class CellWorldRenderer {
     const npc = buildProteinNpcModel(kind, accentColor);
     this.welcomeNpcHandle = npc;
     this.welcomeNpcAnchor.add(npc.group);
+    this.aestheticStyler.applyToSubtree(this.welcomeNpcAnchor, this.activeVisualAesthetic);
     this.welcomeNpcAnchor.visible = true;
     this.welcomeNpcLight.color.set(accentColor);
     this.welcomeNpcLight.visible = true;
@@ -1695,29 +1720,14 @@ export class CellWorldRenderer {
       this.playerPos = spawnPos ? { ...spawnPos } : { x: 0, y: defY, z: 25.5 };
       this.playerYaw = spawnYaw ?? 0;
       this.playerPitch = -0.04;
-      this.scene.background = new THREE.Color(0x07141d);
-      this.scene.fog = new THREE.FogExp2(0x07141d, 0.0065);
     } else {
       const sp = spawnPos ? { ...spawnPos } : { x: 0, y: 2.8, z: 11.5 };
       sp.y = Math.max(sp.y, getLabyrinthFloorHeight(sp.x, sp.z, this.activeMissionBiome) + 1.65);
       this.playerPos = sp;
       this.playerYaw = spawnYaw ?? 0;
       this.playerPitch = -0.02;
-      const biomeFogMap: Record<MissionBiome, number> = {
-        gene_to_signal: 0x07141d,
-        mitochondria_cristae: 0x1a1008,
-        proteostasis_vault: 0x170a14,
-        nucleus_chromatin: 0x0e0a22,
-        ribosome_cytosol: 0x061b1e,
-        er_labyrinth: 0x1e0e0b,
-        golgi_secretory: 0x061a18,
-        membrane_signaling: 0x061426,
-        endosome_trafficking: 0x0c1126,
-      };
-      const biomeFogHex = biomeFogMap[this.activeMissionBiome] ?? 0x07141d;
-      this.scene.background = new THREE.Color(biomeFogHex);
-      this.scene.fog = new THREE.FogExp2(biomeFogHex, 0.0078);
     }
+    this.applyAtmosphereForCurrentMode();
     this.clearVictoryVisuals();
     this.playerVel = { x: 0, y: 0, z: 0 };
     this.keys.clear();
@@ -1856,12 +1866,12 @@ export class CellWorldRenderer {
       this.avatar.worldGroup.visible = false;
     }
 
-    this.scene.background = new THREE.Color(0x05111b);
-    this.scene.fog = new THREE.FogExp2(0x05111b, 0.0068);
+    this.applyAtmosphereForCurrentMode(true);
     this.camera.fov = 58;
     this.camera.updateProjectionMatrix();
 
     this.buildCellDivisionRig();
+    this.aestheticStyler.applyToSubtree(this.cellDivisionGroup, this.activeVisualAesthetic);
 
     this.divisionActive = true;
     this.divisionStartMs = performance.now();
@@ -2281,7 +2291,69 @@ export class CellWorldRenderer {
     }
   }
 
+  private applyAtmosphereForCurrentMode(isCellDivision = false): void {
+    const preset = AESTHETIC_ATMOSPHERE[this.activeVisualAesthetic];
+    let bgHex = preset.lobbyBackground;
+    let fogHex = preset.lobbyFog;
+    let fogDensity = preset.lobbyFogDensity;
+
+    if (isCellDivision) {
+      bgHex =
+        this.activeVisualAesthetic === 'ink_paper'
+          ? 0xf6f3ea
+          : this.activeVisualAesthetic === 'cosmic_space'
+            ? 0x040214
+            : 0x05111b;
+      fogHex = bgHex;
+      fogDensity = this.activeVisualAesthetic === 'ink_paper' ? 0.0046 : 0.0062;
+    } else if (this.worldMode === 'mission') {
+      bgHex = getMissionAtmosphereHex(this.activeVisualAesthetic, this.activeMissionBiome);
+      fogHex = bgHex;
+      fogDensity = preset.missionFogDensity;
+    }
+
+    this.scene.background = new THREE.Color(bgHex);
+    this.scene.fog = new THREE.FogExp2(fogHex, fogDensity);
+    this.aestheticStyler.syncInkFog(fogHex, fogDensity);
+    this.aestheticStyler.cosmicBackdropGroup.visible = preset.showCosmicBackdrop;
+  }
+
+  public applyVisualAesthetic(mode: VisualAestheticMode): void {
+    this.activeVisualAesthetic = mode;
+    const preset = AESTHETIC_ATMOSPHERE[mode];
+
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(preset.hemiSky);
+      this.hemiLight.groundColor.setHex(preset.hemiGround);
+      this.hemiLight.intensity = preset.hemiIntensity;
+    }
+    if (this.keyLight) {
+      this.keyLight.color.setHex(preset.keyColor);
+      this.keyLight.intensity = preset.keyIntensity;
+    }
+    if (this.rimLight) {
+      this.rimLight.color.setHex(preset.rimColor);
+      this.rimLight.intensity = preset.rimIntensity;
+    }
+
+    this.renderer.toneMappingExposure = preset.exposureScale * this.settings.brightness;
+    this.applyAtmosphereForCurrentMode(this.screenState === 'cell_division');
+
+    this.aestheticStyler.applyToSubtree(this.lobbyGroup, mode);
+    this.aestheticStyler.applyToSubtree(this.labyrinthGroup, mode);
+    this.aestheticStyler.applyToSubtree(this.cellDivisionGroup, mode);
+    this.aestheticStyler.applyToSubtree(this.welcomeNpcAnchor, mode);
+    if (this.avatar) {
+      this.aestheticStyler.applyToSubtree(this.avatar.worldGroup, mode);
+      this.aestheticStyler.applyToSubtree(this.avatar.firstPersonGroup, mode);
+    }
+    if (this.ambientMesh) {
+      this.aestheticStyler.applyToSubtree(this.ambientMesh, mode);
+    }
+  }
+
   public updateSettings(next: GameSettings): void {
+    const prevAesthetic = this.activeVisualAesthetic;
     this.settings = { ...next };
     this.cameraMode = next.cameraMode ?? 'first_person';
     if (next.reducedMotion) {
@@ -2289,7 +2361,13 @@ export class CellWorldRenderer {
     }
     this.camera.fov = next.fov;
     this.camera.updateProjectionMatrix();
-    this.renderer.toneMappingExposure = 1.12 * next.brightness;
+    const targetAesthetic = next.visualAesthetic ?? 'scientific';
+    if (targetAesthetic !== prevAesthetic) {
+      this.applyVisualAesthetic(targetAesthetic);
+    } else {
+      const preset = AESTHETIC_ATMOSPHERE[this.activeVisualAesthetic];
+      this.renderer.toneMappingExposure = preset.exposureScale * next.brightness;
+    }
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && next.graphicsPreset !== 'low';
     this.applyResolutionScale();
     if (this.waypointOrganelleId) {
@@ -3471,6 +3549,7 @@ export class CellWorldRenderer {
 
       if (!this.contextLost) {
         this.stepSimulation(dt);
+        this.aestheticStyler.tick(dt, this.activeVisualAesthetic);
         this.renderer.render(this.scene, this.camera);
       }
 
@@ -3533,6 +3612,7 @@ export class CellWorldRenderer {
     this.welcomeNpcHandle = null;
 
     this.resizeObserver?.disconnect();
+    this.aestheticStyler.dispose();
     this.textures.dispose();
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {

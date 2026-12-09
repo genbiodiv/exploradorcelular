@@ -8,6 +8,7 @@ import type {
 } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { TERMINOLOGY_MODES, TERMINOLOGY_MODE_ORDER } from '../i18n/terminology';
+import { VISUAL_AESTHETICS, VISUAL_AESTHETIC_ORDER } from '../three/aestheticConfig';
 
 interface SettingsModalProps {
   open: boolean;
@@ -127,6 +128,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <p className="text-xs text-[#95bec9]">
                 {TERMINOLOGY_MODES[settings.terminologyMode].description[lang]}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{t(UI_STRINGS.visualStyleLabel, lang)} [T]</span>
+                <div className="flex gap-1.5">
+                  {VISUAL_AESTHETIC_ORDER.map((aestheticId) => {
+                    const meta = VISUAL_AESTHETICS[aestheticId];
+                    const active = settings.visualAesthetic === aestheticId;
+                    return (
+                      <button
+                        key={aestheticId}
+                        type="button"
+                        data-testid={`settings-aesthetic-${aestheticId}`}
+                        onClick={() => onUpdate({ visualAesthetic: aestheticId })}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${
+                          active
+                            ? 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3]'
+                            : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20 hover:border-[#5cd6c8]/45'
+                        }`}
+                      >
+                        <span className="flex items-center gap-0.5" aria-hidden="true">
+                          {meta.swatchColors.slice(0, 2).map((hex, i) => (
+                            <span
+                              key={i}
+                              className="w-2 h-2 rounded-full border border-white/40"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </span>
+                        <span>{meta.shortLabel[lang]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="text-xs text-[#95bec9]">
+                {VISUAL_AESTHETICS[settings.visualAesthetic].description[lang]}
               </p>
             </div>
 

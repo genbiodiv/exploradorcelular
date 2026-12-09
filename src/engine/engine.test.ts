@@ -67,6 +67,7 @@ import {
 import { UI_STRINGS } from '../i18n/translations';
 import {
   DEFAULT_SAVE,
+  DEFAULT_SETTINGS,
   hasCompletedAllMissionsAndArtifacts,
 } from './storage';
 import {
@@ -80,6 +81,15 @@ import {
   stepZoomLevel,
 } from './zoomScale';
 import { getMissionSideQuestMeta } from '../data/missionSideQuests';
+import {
+  AESTHETIC_ATMOSPHERE,
+  VISUAL_AESTHETIC_ORDER,
+  VISUAL_AESTHETICS,
+  computeInkStyleForMesh,
+  cycleVisualAesthetic,
+  getMissionAtmosphereHex,
+  transformRgbToCosmic,
+} from '../three/aestheticConfig';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -1264,6 +1274,96 @@ test('all 13 playable missions feature spacious inter-stage distances, diverse w
     `Expected >= 6 distinct winding path archetypes across 13 missions, got ${archetypes.size}`
   );
 });
+
+test('visual aesthetics cover 3 complete presets (scientific, ink_paper, cosmic_space) with deterministic cycling and defaults', () => {
+  assert.deepEqual(VISUAL_AESTHETIC_ORDER, ['scientific', 'ink_paper', 'cosmic_space']);
+  assert.equal(DEFAULT_SETTINGS.visualAesthetic, 'scientific');
+
+  assert.equal(cycleVisualAesthetic('scientific'), 'ink_paper');
+  assert.equal(cycleVisualAesthetic('ink_paper'), 'cosmic_space');
+  assert.equal(cycleVisualAesthetic('cosmic_space'), 'scientific');
+
+  for (const mode of VISUAL_AESTHETIC_ORDER) {
+    const meta = VISUAL_AESTHETICS[mode];
+    const atmo = AESTHETIC_ATMOSPHERE[mode];
+    assert.ok(meta.label.en.length > 0 && meta.label.es.length > 0, `${mode} missing bilingual label`);
+    assert.ok(meta.shortLabel.en.length > 0 && meta.shortLabel.es.length > 0, `${mode} missing shortLabel`);
+    assert.ok(meta.description.en.length > 0 && meta.description.es.length > 0, `${mode} missing description`);
+    assert.equal(meta.swatchColors.length, 3, `${mode} must have 3 swatch colors`);
+    assert.ok(atmo.hemiIntensity > 0 && atmo.keyIntensity > 0, `${mode} missing lighting intensities`);
+  }
+
+  // Ink-on-paper uses a bright warm archival paper backdrop; cosmic space uses a dark deep-space backdrop with starfield
+  assert.ok(AESTHETIC_ATMOSPHERE.ink_paper.lobbyBackground > 0xe0e0e0, 'ink_paper background must be bright paper');
+  assert.equal(AESTHETIC_ATMOSPHERE.ink_paper.showCosmicBackdrop, false);
+  assert.ok(AESTHETIC_ATMOSPHERE.cosmic_space.lobbyBackground < 0x151530, 'cosmic_space background must be deep space');
+  assert.equal(AESTHETIC_ATMOSPHERE.cosmic_space.showCosmicBackdrop, true);
+
+  // Every mission biome resolves valid distinct atmosphere colors across all 3 aesthetics
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    const sciHex = getMissionAtmosphereHex('scientific', bp.biome);
+    const inkHex = getMissionAtmosphereHex('ink_paper', bp.biome);
+    const cosHex = getMissionAtmosphereHex('cosmic_space', bp.biome);
+    assert.ok(inkHex > 0xe8e8e0, `${bp.biome} ink_paper atmosphere should stay paper-bright`);
+    assert.ok(cosHex < 0x302040, `${bp.biome} cosmic_space atmosphere should stay deep space`);
+    assert.notEqual(inkHex, sciHex, `${bp.biome} ink_paper must differ from scientific`);
+    assert.notEqual(cosHex, inkHex, `${bp.biome} cosmic_space must differ from ink_paper`);
+  }
+});
+
+test('ink-on-paper mesh styler alternates black/white/crosshatch fills and produces 3 distinct pen-nib line thicknesses', () => {
+  const fillRoles = new Set<string>();
+  const lineTiers = new Map<string, number>();
+
+  for (let i = 0; i < 15; i++) {
+    const decision = computeInkStyleForMesh(i, (i % 3) * 0.35 + 0.15, i % 3 === 0 ? 4.0 : i % 3 === 1 ? 1.5 : 0.45, i === 0);
+    fillRoles.add(decision.fillRole);
+    lineTiers.set(decision.lineWeightTier, decision.outlineThickness);
+
+    if (decision.fillRole === 'india_ink_black') {
+      assert.ok(decision.fillHex < 0x252525, 'india_ink_black fill should be deep black');
+      assert.ok(decision.edgeColorHex > 0xe5e5e0, 'black ink volumes must use crisp paper-white interior etching');
+      assert.equal(decision.useHatchMap, false);
+    } else if (decision.fillRole === 'crosshatch_mid') {
+      assert.equal(decision.useHatchMap, true, 'crosshatch_mid must enable hand-drawn hatch map');
+      assert.ok(decision.edgeColorHex < 0x202020, 'crosshatch_mid edges should be black ink');
+    } else {
+      assert.ok(decision.fillHex > 0xf0eee5, 'paper_white fill should be crisp warm paper');
+      assert.ok(decision.edgeColorHex < 0x202020, 'paper_white edges should be black ink');
+      assert.equal(decision.useHatchMap, false);
+    }
+  }
+
+  assert.equal(fillRoles.size, 3, 'ink alternation must produce paper_white, crosshatch_mid, and india_ink_black');
+  assert.equal(lineTiers.size, 3, 'ink outlines must produce fine, medium, and bold nib thicknesses');
+  const fine = lineTiers.get('fine')!;
+  const medium = lineTiers.get('medium')!;
+  const bold = lineTiers.get('bold')!;
+  assert.ok(fine > 0 && fine < medium && medium < bold, `expected fine < medium < bold, got ${fine}, ${medium}, ${bold}`);
+});
+
+test('cosmic RGB color transformer lifts muted and neutral colors into vibrant glowing space hues', () => {
+  const samples: Array<[number, number, number]> = [
+    [0.5, 0.5, 0.5], // pure gray
+    [0.18, 0.42, 0.38], // muted teal
+    [0.6, 0.35, 0.25], // warm brown/terracotta
+    [0.2, 0.2, 0.45], // dim navy
+  ];
+
+  for (const [r, g, b] of samples) {
+    const res = transformRgbToCosmic(r, g, b);
+    const maxC = Math.max(...res.color);
+    const minC = Math.min(...res.color);
+    const chroma = maxC - minC;
+    assert.ok(chroma >= 0.45, `cosmic color should be strongly saturated (chroma ${chroma.toFixed(2)} < 0.45)`);
+    assert.ok(maxC >= 0.72, `cosmic color should be bright (max channel ${maxC.toFixed(2)} < 0.72)`);
+    assert.ok(res.emissiveIntensity >= 0.5, 'cosmic material must emit noticeable glow');
+    for (const ch of [...res.color, ...res.emissive]) {
+      assert.ok(ch >= 0 && ch <= 1, `channel ${ch} out of [0, 1] range`);
+    }
+  }
+});
+
 
 
 

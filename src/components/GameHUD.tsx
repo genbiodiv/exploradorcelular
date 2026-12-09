@@ -21,6 +21,7 @@ import {
   ZoomIn,
   Zap,
   CheckCircle2,
+  Palette,
 } from 'lucide-react';
 import type {
   BiologicalZoomLevel,
@@ -54,6 +55,7 @@ import {
   formatDistanceLabel,
 } from '../engine/guidance';
 import { BIOLOGICAL_ZOOM_ORDER, getZoomSpec } from '../engine/zoomScale';
+import { VISUAL_AESTHETICS } from '../three/aestheticConfig';
 
 interface GameHUDProps {
   worldMode: WorldMode;
@@ -98,6 +100,7 @@ interface GameHUDProps {
   onOpenBriefing: () => void;
   zoomLevel: BiologicalZoomLevel;
   onSetZoomLevel: (level: BiologicalZoomLevel) => void;
+  onCycleVisualAesthetic: () => void;
   sideQuestMeta: MissionSideQuestMeta | null;
 }
 
@@ -190,9 +193,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onOpenBriefing,
   zoomLevel,
   onSetZoomLevel,
+  onCycleVisualAesthetic,
   sideQuestMeta,
 }) => {
   const lang = settings.language;
+  const aesthetic = settings.visualAesthetic ?? 'scientific';
+  const isInk = aesthetic === 'ink_paper';
+  const isCosmic = aesthetic === 'cosmic_space';
+  const activeAestheticMeta = VISUAL_AESTHETICS[aesthetic];
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
@@ -310,13 +318,25 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 top: `${Math.round(lbl.y)}px`,
               }}
             >
-              <div className="text-[11px] font-medium text-[#e6f7fa] hud-text-shadow whitespace-nowrap flex items-center gap-1.5">
+              <div
+                className={`text-[11px] font-medium hud-text-shadow whitespace-nowrap flex items-center gap-1.5 ${
+                  isInk
+                    ? 'px-1.5 py-0.5 rounded bg-[#fbf9f3]/92 border border-[#111113] text-[#111113] font-semibold'
+                    : isCosmic
+                      ? 'text-[#f3e8ff]'
+                      : 'text-[#e6f7fa]'
+                }`}
+              >
                 <span
                   className="inline-block w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: org.accentColor }}
+                  style={{ backgroundColor: isInk ? '#111113' : org.accentColor }}
                 />
                 <span>{t(org.name, lang)}</span>
-                <span className="font-mono-num text-[10px] text-[#8dc7d2]">
+                <span
+                  className={`font-mono-num text-[10px] ${
+                    isInk ? 'text-[#3a3a40]' : isCosmic ? 'text-[#67e8f9]' : 'text-[#8dc7d2]'
+                  }`}
+                >
                   {Math.round(lbl.distance)}µm
                 </span>
               </div>
@@ -338,7 +358,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           {/* Drawer Body */}
           <div
             aria-hidden={!hudDrawerOpen}
-            className="w-[min(340px,82vw)] flex flex-col gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-r-xl bg-[#071620]/92 border border-l-0 border-[#5cd6c8]/26 shadow-xl"
+            className={`w-[min(340px,82vw)] flex flex-col gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-r-xl shadow-xl ${
+              isInk
+                ? 'bg-[#141418]/96 border-2 border-l-0 border-[#111113] text-[#f6f3ea] shadow-[4px_4px_0_rgba(17,17,19,0.28)]'
+                : isCosmic
+                  ? 'bg-[#0a0424]/92 border border-l-0 border-[#d946ef]/42'
+                  : 'bg-[#071620]/92 border border-l-0 border-[#5cd6c8]/26'
+            }`}
           >
             <div className="flex items-center justify-between gap-2 text-[11px] text-[#7ddcd1] font-medium">
               <span className="whitespace-nowrap truncate">
@@ -373,7 +399,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             </div>
 
-            <div className="text-xs sm:text-sm font-semibold text-[#eff9fb] leading-snug">
+            <div
+              className={`text-xs sm:text-sm font-semibold leading-snug ${
+                isInk ? 'text-[#fbf9f3]' : 'text-[#eff9fb]'
+              }`}
+            >
               {worldMode === 'lobby'
                 ? missionCompleted
                   ? t(UI_STRINGS.lobbyObjectiveDone, lang)
@@ -742,7 +772,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               e.currentTarget.blur();
               onToggleHudDrawer();
             }}
-            className="mt-2 w-[34px] py-3 rounded-r-lg bg-[#071620]/92 hover:bg-[#133245] border border-l-0 border-[#5cd6c8]/32 text-[#7ddcd1] hover:text-white flex flex-col items-center justify-center gap-1.5 cursor-pointer shadow-lg shrink-0"
+            className={`mt-2 w-[34px] py-3 rounded-r-lg border-l-0 flex flex-col items-center justify-center gap-1.5 cursor-pointer shadow-lg shrink-0 ${
+              isInk
+                ? 'bg-[#fbf9f3] hover:bg-[#111113] border-2 border-[#111113] text-[#111113] hover:text-[#fbf9f3]'
+                : isCosmic
+                  ? 'bg-[#0c0528]/92 hover:bg-[#1f0b4f] border border-[#d946ef]/45 text-[#67e8f9] hover:text-white'
+                  : 'bg-[#071620]/92 hover:bg-[#133245] border border-[#5cd6c8]/32 text-[#7ddcd1] hover:text-white'
+            }`}
           >
             {hudDrawerOpen ? (
               <ChevronLeft className="w-4 h-4" />
@@ -769,6 +805,38 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           <button
             type="button"
             tabIndex={-1}
+            data-testid="aesthetic-mode-toggle"
+            aria-label={`${t(UI_STRINGS.cycleVisualStyle, lang)}: ${activeAestheticMeta.label[lang]} [T]`}
+            title={`${t(UI_STRINGS.visualStyleLabel, lang)}: ${activeAestheticMeta.label[lang]} [T]`}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onCycleVisualAesthetic();
+            }}
+            className={`h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              isInk
+                ? 'bg-[#fbf9f3] hover:bg-[#111113] border-2 border-[#111113] text-[#111113] hover:text-[#fbf9f3] shadow-[2px_2px_0_#111113]'
+                : isCosmic
+                  ? 'bg-[#17083d]/92 hover:bg-[#2a0f68] border border-[#38f2ff]/60 text-[#f3e8ff]'
+                  : 'bg-[#071620]/88 hover:bg-[#133245] border border-[#5cd6c8]/28 text-[#d8f1f5]'
+            }`}
+          >
+            <Palette
+              className={`w-4 h-4 shrink-0 ${
+                isInk ? 'text-current' : isCosmic ? 'text-[#f472ff]' : 'text-[#5cd6c8]'
+              }`}
+            />
+            <span className="hidden lg:inline">{activeAestheticMeta.shortLabel[lang]}</span>
+            <span
+              className={`hidden xl:inline font-mono-num text-[10px] ${
+                isInk ? 'opacity-75' : isCosmic ? 'text-[#38f2ff]' : 'text-[#7ddcd1]'
+              }`}
+            >
+              [T]
+            </span>
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
             data-testid="camera-mode-toggle"
             aria-label={`${t(UI_STRINGS.cameraView, lang)}: ${
               cameraMode === 'aerial'
@@ -780,23 +848,31 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               e.currentTarget.blur();
               onToggleCameraMode();
             }}
-            className={`h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg border flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              cameraMode === 'aerial'
-                ? 'bg-[#12384a] border-[#5cd6c8]/75 text-[#eaf9fb]'
-                : 'bg-[#071620]/88 hover:bg-[#133245] border-[#5cd6c8]/22 text-[#d8f1f5]'
+            className={`h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              isInk
+                ? cameraMode === 'aerial'
+                  ? 'bg-[#111113] border-2 border-[#111113] text-[#fbf9f3]'
+                  : 'bg-[#fbf9f3] hover:bg-[#ebe6d9] border border-[#111113] text-[#111113]'
+                : isCosmic
+                  ? cameraMode === 'aerial'
+                    ? 'bg-[#2a0e68] border border-[#38f2ff]/80 text-white'
+                    : 'bg-[#0c0528]/90 hover:bg-[#1c0b4a] border border-[#d946ef]/38 text-[#f3e8ff]'
+                  : cameraMode === 'aerial'
+                    ? 'bg-[#12384a] border border-[#5cd6c8]/75 text-[#eaf9fb]'
+                    : 'bg-[#071620]/88 hover:bg-[#133245] border border-[#5cd6c8]/22 text-[#d8f1f5]'
             }`}
           >
             {cameraMode === 'aerial' ? (
-              <Orbit className="w-4 h-4 text-[#5cd6c8] shrink-0" />
+              <Orbit className={`w-4 h-4 shrink-0 ${isInk ? 'text-current' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'}`} />
             ) : (
-              <Eye className="w-4 h-4 text-[#5cd6c8] shrink-0" />
+              <Eye className={`w-4 h-4 shrink-0 ${isInk ? 'text-current' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'}`} />
             )}
             <span className="hidden md:inline">
               {cameraMode === 'aerial'
                 ? t(UI_STRINGS.cameraAerial, lang)
                 : t(UI_STRINGS.cameraFirstPerson, lang)}
             </span>
-            <span className="hidden lg:inline font-mono-num text-[10px] text-[#7ddcd1]">[V]</span>
+            <span className={`hidden lg:inline font-mono-num text-[10px] ${isInk ? 'opacity-75' : isCosmic ? 'text-[#67e8f9]' : 'text-[#7ddcd1]'}`}>[V]</span>
           </button>
           <button
             type="button"
@@ -808,10 +884,16 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               e.currentTarget.blur();
               onOpenTrove();
             }}
-            className="h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg bg-[#071620]/88 hover:bg-[#133245] border border-[#fbbf24]/35 flex items-center gap-1.5 text-xs font-medium text-[#fef3c7] transition-colors cursor-pointer whitespace-nowrap"
+            className={`h-8 sm:h-9 md:h-10 px-2 sm:px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              isInk
+                ? 'bg-[#fbf9f3] hover:bg-[#111113] border border-[#111113] text-[#111113] hover:text-[#fbf9f3]'
+                : isCosmic
+                  ? 'bg-[#0c0528]/90 hover:bg-[#1c0b4a] border border-[#fde047]/48 text-[#fef08a]'
+                  : 'bg-[#071620]/88 hover:bg-[#133245] border border-[#fbbf24]/35 text-[#fef3c7]'
+            }`}
           >
-            <Award className="w-4 h-4 text-[#fbbf24] shrink-0" />
-            <span className="font-mono-num text-[11px] text-[#fbbf24]">{collectedRelicCount}/13</span>
+            <Award className={`w-4 h-4 shrink-0 ${isInk ? 'text-current' : 'text-[#fbbf24]'}`} />
+            <span className={`font-mono-num text-[11px] ${isInk ? 'text-current font-semibold' : 'text-[#fbbf24]'}`}>{collectedRelicCount}/13</span>
           </button>
           {[
             { label: `${t(UI_STRINGS.map, lang)} [M]`, icon: MapIcon, onClick: onOpenMap },
@@ -833,7 +915,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   e.currentTarget.blur();
                   btn.onClick();
                 }}
-                className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-lg bg-[#071620]/88 hover:bg-[#133245] border border-[#5cd6c8]/22 flex items-center justify-center text-[#d8f1f5] transition-colors cursor-pointer"
+                className={`w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                  isInk
+                    ? 'bg-[#fbf9f3] hover:bg-[#111113] border border-[#111113] text-[#111113] hover:text-[#fbf9f3]'
+                    : isCosmic
+                      ? 'bg-[#0c0528]/90 hover:bg-[#1c0b4a] border border-[#d946ef]/38 text-[#f3e8ff]'
+                      : 'bg-[#071620]/88 hover:bg-[#133245] border border-[#5cd6c8]/22 text-[#d8f1f5]'
+                }`}
               >
                 <Icon className="w-4 h-4" />
               </button>
@@ -846,14 +934,26 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           role="group"
           aria-label={t(UI_STRINGS.zoomScaleLabel, lang)}
           data-testid="biological-zoom-bar"
-          className="flex items-center gap-0.5 p-1 rounded-lg bg-[#071620]/90 border border-[#5cd6c8]/24 shadow-lg"
+          className={`flex items-center gap-0.5 p-1 rounded-lg shadow-lg ${
+            isInk
+              ? 'bg-[#fbf9f3]/96 border-2 border-[#111113]'
+              : isCosmic
+                ? 'bg-[#0c0528]/92 border border-[#d946ef]/40'
+                : 'bg-[#071620]/90 border border-[#5cd6c8]/24'
+          }`}
         >
           <span
-            className="hidden sm:inline-flex items-center gap-1 px-1.5 text-[10px] font-mono-num text-[#8dc7d2] whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1 px-1.5 text-[10px] font-mono-num whitespace-nowrap"
             title={t(UI_STRINGS.zoomShortcutHint, lang)}
           >
-            <ZoomIn className="w-3.5 h-3.5" style={{ color: activeZoomSpec.accentColor }} aria-hidden="true" />
-            <span style={{ color: activeZoomSpec.accentColor }}>{activeZoomSpec.scaleBarText}</span>
+            <ZoomIn
+              className="w-3.5 h-3.5"
+              style={{ color: isInk ? '#111113' : activeZoomSpec.accentColor }}
+              aria-hidden="true"
+            />
+            <span style={{ color: isInk ? '#111113' : activeZoomSpec.accentColor }}>
+              {activeZoomSpec.scaleBarText}
+            </span>
           </span>
           {BIOLOGICAL_ZOOM_ORDER.map((lvl) => {
             const spec = getZoomSpec(lvl);
@@ -871,11 +971,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   onSetZoomLevel(lvl);
                 }}
                 className={`px-2 py-1 rounded-md text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap border ${
-                  active
-                    ? 'bg-[#12384a] text-white'
-                    : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
+                  isInk
+                    ? active
+                      ? 'bg-[#111113] text-[#fbf9f3] border-[#111113]'
+                      : 'bg-transparent border-transparent text-[#242429] hover:bg-[#e8e3d5]'
+                    : active
+                      ? isCosmic
+                        ? 'bg-[#2a0e68] text-white'
+                        : 'bg-[#12384a] text-white'
+                      : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
                 }`}
-                style={active ? { borderColor: `${spec.accentColor}99` } : undefined}
+                style={active && !isInk ? { borderColor: `${spec.accentColor}99` } : undefined}
               >
                 {t(spec.shortLabel, lang)}
               </button>
@@ -887,27 +993,49 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         {settings.showMinimap && (
           <div
             aria-hidden="true"
-            className="hidden sm:block w-24 h-24 rounded-full bg-[#071620]/84 border border-[#5cd6c8]/26 relative overflow-hidden pointer-events-none"
+            className={`hidden sm:block w-24 h-24 rounded-full relative overflow-hidden pointer-events-none ${
+              isInk
+                ? 'bg-[#fbf9f3]/95 border-2 border-[#111113] shadow-[2px_2px_0_#111113]'
+                : isCosmic
+                  ? 'bg-[#080320]/90 border border-[#38f2ff]/42'
+                  : 'bg-[#071620]/84 border border-[#5cd6c8]/26'
+            }`}
           >
             <svg viewBox="-50 -50 100 100" className="w-full h-full">
-              <circle cx="0" cy="0" r="46" fill="none" stroke="rgba(92,214,200,0.22)" strokeWidth="1" />
-              <circle cx="0" cy="0" r="24" fill="none" stroke="rgba(92,214,200,0.12)" strokeWidth="0.7" />
+              <circle
+                cx="0"
+                cy="0"
+                r="46"
+                fill="none"
+                stroke={isInk ? 'rgba(17,17,19,0.55)' : isCosmic ? 'rgba(56,242,255,0.34)' : 'rgba(92,214,200,0.22)'}
+                strokeWidth={isInk ? '1.3' : '1'}
+              />
+              <circle
+                cx="0"
+                cy="0"
+                r="24"
+                fill="none"
+                stroke={isInk ? 'rgba(17,17,19,0.28)' : isCosmic ? 'rgba(217,70,239,0.25)' : 'rgba(92,214,200,0.12)'}
+                strokeWidth="0.7"
+              />
               {worldMode === 'lobby' ? (
                 <>
-                  {ORGANELLES.map((org) => (
+                  {ORGANELLES.map((org, idx) => (
                     <circle
                       key={org.id}
                       cx={org.position.x * 0.62}
                       cy={org.position.z * 0.62}
                       r={Math.max(2.3, org.radius * 0.54)}
-                      fill={org.accentColor}
-                      opacity={org.id === 'nucleus' ? 0.95 : 0.76}
+                      fill={isInk ? (idx % 2 === 0 ? '#111113' : '#fbf9f3') : org.accentColor}
+                      stroke={isInk ? '#111113' : 'none'}
+                      strokeWidth={isInk ? '1.1' : '0'}
+                      opacity={org.id === 'nucleus' ? 0.95 : 0.8}
                     />
                   ))}
                   <g
                     transform={`translate(${playerPos.x * 0.62}, ${playerPos.z * 0.62}) rotate(${(-playerYaw * 180) / Math.PI})`}
                   >
-                    <polygon points="0,-5 3.5,4 -3.5,4" fill="#ffffff" />
+                    <polygon points="0,-5 3.5,4 -3.5,4" fill={isInk ? '#111113' : '#ffffff'} />
                   </g>
                 </>
               ) : (
@@ -1076,29 +1204,51 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           ) : reticleTarget ? (
             <div
               data-testid="target-readout-bar"
-              className="px-3 py-1.5 rounded-lg bg-[#071620]/90 border text-center max-w-[90vw] sm:max-w-md pointer-events-none"
-              style={{
-                borderColor: reticleCue ? `${reticleCue.accentColor}66` : 'rgba(92,214,200,0.32)',
-              }}
+              className={`px-3 py-1.5 rounded-lg text-center max-w-[90vw] sm:max-w-md pointer-events-none ${
+                isInk
+                  ? 'bg-[#fbf9f3] border-2 border-[#111113] shadow-[3px_3px_0_#111113]'
+                  : isCosmic
+                    ? 'bg-[#0b0426]/92 border'
+                    : 'bg-[#071620]/90 border'
+              }`}
+              style={
+                isInk
+                  ? undefined
+                  : {
+                      borderColor: reticleCue
+                        ? `${reticleCue.accentColor}77`
+                        : isCosmic
+                          ? 'rgba(56,242,255,0.42)'
+                          : 'rgba(92,214,200,0.32)',
+                    }
+              }
             >
               <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs">
-                <span className="font-semibold text-[#f0fafb]">{t(reticleTarget.name, lang)}</span>
-                <span className="text-[#4a7482]">·</span>
+                <span className={`font-semibold ${isInk ? 'text-[#111113]' : 'text-[#f0fafb]'}`}>
+                  {t(reticleTarget.name, lang)}
+                </span>
+                <span className={isInk ? 'text-[#66666d]' : 'text-[#4a7482]'}>·</span>
                 <span
                   className="font-medium text-[11px]"
                   style={{
-                    color: reticleCue ? reticleCue.accentColor : '#8dc7d2',
+                    color: isInk
+                      ? '#111113'
+                      : reticleCue
+                        ? reticleCue.accentColor
+                        : isCosmic
+                          ? '#67e8f9'
+                          : '#8dc7d2',
                   }}
                 >
                   {reticleCue ? t(reticleCue.badge, lang) : t(reticleTarget.stateLabel, lang)}
                 </span>
               </div>
               {!showMobileControls ? (
-                <div className="text-[10px] text-[#a9d1da] mt-0.5 leading-snug">
+                <div className={`text-[10px] mt-0.5 leading-snug ${isInk ? 'text-[#3c3c44]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9d1da]'}`}>
                   {reticleCue ? t(reticleCue.detail, lang) : t(reticleTarget.actionHint, lang)}
                 </div>
               ) : reticleCue ? (
-                <div className="text-[10px] text-[#a9d1da] mt-0.5 leading-snug">
+                <div className={`text-[10px] mt-0.5 leading-snug ${isInk ? 'text-[#3c3c44]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9d1da]'}`}>
                   {t(reticleCue.detail, lang)}
                 </div>
               ) : null}
@@ -1111,9 +1261,15 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 e.currentTarget.blur();
                 onOpenPortal(nearbyOrg.id);
               }}
-              className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#0d2a38]/94 hover:bg-[#154155] border border-[#5cd6c8]/45 text-xs font-medium text-[#eff9fb] cursor-pointer whitespace-nowrap shadow-lg"
+              className={`pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shadow-lg ${
+                isInk
+                  ? 'bg-[#111113] hover:bg-[#27272e] border-2 border-[#111113] text-[#fbf9f3] shadow-[3px_3px_0_#111113]'
+                  : isCosmic
+                    ? 'bg-[#1a0948]/95 hover:bg-[#2a106e] border border-[#f472ff]/55 text-[#f5f3ff]'
+                    : 'bg-[#0d2a38]/94 hover:bg-[#154155] border border-[#5cd6c8]/45 text-[#eff9fb]'
+              }`}
             >
-              <DoorOpen className="w-4 h-4 text-[#5cd6c8]" />
+              <DoorOpen className={`w-4 h-4 ${isInk ? 'text-[#fbf9f3]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'}`} />
               <span>
                 {t(nearbyOrg.name, lang)} · {t(UI_STRINGS.enterPortal, lang)}
                 {!showMobileControls ? ' [E]' : ''}
@@ -1134,14 +1290,28 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               e.currentTarget.blur();
               setDockCollapsed((c) => !c);
             }}
-            className="mb-1 px-2.5 py-0.5 rounded-t-md bg-[#071620]/84 border border-b-0 border-[#5cd6c8]/22 text-[10px] text-[#8dc7d2] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+            className={`mb-1 px-2.5 py-0.5 rounded-t-md border border-b-0 text-[10px] inline-flex items-center gap-1 cursor-pointer ${
+              isInk
+                ? 'bg-[#fbf9f3] border-[#111113] text-[#111113] font-semibold hover:bg-[#111113] hover:text-[#fbf9f3]'
+                : isCosmic
+                  ? 'bg-[#0c0528]/90 border-[#d946ef]/38 text-[#67e8f9] hover:text-white'
+                  : 'bg-[#071620]/84 border-[#5cd6c8]/22 text-[#8dc7d2] hover:text-white'
+            }`}
           >
             {dockCollapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             <span>{dockCollapsed ? t(UI_STRINGS.showTools, lang) : t(UI_STRINGS.hideTools, lang)}</span>
           </button>
 
           {!dockCollapsed && (
-            <div className="px-1.5 sm:px-2 py-1.5 rounded-xl bg-[#071620]/90 border border-[#5cd6c8]/24 flex items-center gap-1 sm:gap-1.5">
+            <div
+              className={`px-1.5 sm:px-2 py-1.5 rounded-xl flex items-center gap-1 sm:gap-1.5 ${
+                isInk
+                  ? 'bg-[#141418]/96 border-2 border-[#111113] shadow-[3px_3px_0_rgba(17,17,19,0.28)]'
+                  : isCosmic
+                    ? 'bg-[#0a0424]/92 border border-[#38f2ff]/38'
+                    : 'bg-[#071620]/90 border border-[#5cd6c8]/24'
+              }`}
+            >
               {MOLECULAR_TOOLS.map((tool) => {
                 const active = selectedTool === tool.id;
                 const isStageRecommended =
@@ -1161,21 +1331,37 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                       onSelectTool(tool.id);
                     }}
                     className={`px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 border ${
-                      active
-                        ? 'bg-[#12384a] border-[#5cd6c8]/75 text-white'
-                        : isStageRecommended
-                          ? 'bg-[#1c2b26] border-[#f5b942]/75 text-[#fde68a] hover:bg-[#243832]'
-                          : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
+                      isInk
+                        ? active
+                          ? 'bg-[#fbf9f3] border-[#fbf9f3] text-[#111113] font-semibold'
+                          : isStageRecommended
+                            ? 'bg-[#2a2a30] border-[#fbf9f3]/80 text-[#fbf9f3]'
+                            : 'bg-transparent border-transparent text-[#d6d2c6] hover:bg-[#26262c] hover:text-white'
+                        : active
+                          ? isCosmic
+                            ? 'bg-[#2a0e68] border-[#38f2ff]/80 text-white'
+                            : 'bg-[#12384a] border-[#5cd6c8]/75 text-white'
+                          : isStageRecommended
+                            ? 'bg-[#1c2b26] border-[#f5b942]/75 text-[#fde68a] hover:bg-[#243832]'
+                            : 'bg-transparent border-transparent text-[#9ec4ce] hover:bg-[#0d2635] hover:text-white'
                     }`}
                   >
                     <span
                       className={`font-mono-num text-[10px] ${
-                        isStageRecommended && !active ? 'text-[#fbbf24] font-semibold' : 'text-[#7ddcd1]'
+                        isInk
+                          ? active
+                            ? 'text-[#111113] font-bold'
+                            : 'text-[#d6d2c6]'
+                          : isStageRecommended && !active
+                            ? 'text-[#fbbf24] font-semibold'
+                            : isCosmic
+                              ? 'text-[#38f2ff]'
+                              : 'text-[#7ddcd1]'
                       }`}
                     >
                       {tool.keyHint}
                     </span>
-                    {renderToolIcon(tool.id, tool.color)}
+                    {renderToolIcon(tool.id, isInk ? (active ? '#111113' : '#f6f3ea') : tool.color)}
                     <span className="text-xs font-medium leading-tight whitespace-nowrap hidden xl:inline">
                       {t(tool.name, lang)}
                     </span>
@@ -1185,7 +1371,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
               {/* Desktop Interact / Scan buttons — hidden when mobile touch buttons are active so controls never duplicate */}
               {!showMobileControls && (
-                <div className="hidden md:flex items-center gap-1.5 pl-2 ml-1 border-l border-[#5cd6c8]/20">
+                <div
+                  className={`hidden md:flex items-center gap-1.5 pl-2 ml-1 border-l ${
+                    isInk ? 'border-[#fbf9f3]/30' : isCosmic ? 'border-[#d946ef]/35' : 'border-[#5cd6c8]/20'
+                  }`}
+                >
                   <button
                     type="button"
                     tabIndex={-1}
@@ -1193,7 +1383,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                       e.currentTarget.blur();
                       onTriggerInteract();
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-semibold text-xs whitespace-nowrap cursor-pointer"
+                    className={`px-3 py-1.5 rounded-lg font-semibold text-xs whitespace-nowrap cursor-pointer ${
+                      isInk
+                        ? 'bg-[#fbf9f3] hover:bg-[#e7e2d4] text-[#111113]'
+                        : isCosmic
+                          ? 'bg-[#d946ef] hover:bg-[#e879f9] text-[#08021c]'
+                          : 'bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d]'
+                    }`}
                   >
                     {t(UI_STRINGS.interactPrompt, lang)} [E]
                   </button>
@@ -1204,7 +1400,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                       e.currentTarget.blur();
                       onTriggerInspect();
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#0f2938] hover:bg-[#173c51] text-[#d8f1f5] text-xs whitespace-nowrap cursor-pointer border border-[#5cd6c8]/25"
+                    className={`px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap cursor-pointer border ${
+                      isInk
+                        ? 'bg-[#222228] hover:bg-[#32323a] text-[#fbf9f3] border-[#fbf9f3]/40'
+                        : isCosmic
+                          ? 'bg-[#17093e] hover:bg-[#271066] text-[#f3e8ff] border-[#38f2ff]/38'
+                          : 'bg-[#0f2938] hover:bg-[#173c51] text-[#d8f1f5] border-[#5cd6c8]/25'
+                    }`}
                   >
                     {t(UI_STRINGS.inspectPrompt, lang)}
                   </button>
@@ -1214,21 +1416,27 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           )}
 
           {!dockCollapsed && !showMobileControls && (
-            <div className="hidden sm:flex items-center gap-2 mt-1 text-[11px] text-[#9ec4ce] hud-text-shadow">
+            <div
+              className={`hidden sm:flex items-center gap-2 mt-1 text-[11px] hud-text-shadow ${
+                isInk ? 'text-[#1c1c20] font-medium' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#9ec4ce]'
+              }`}
+            >
               {(() => {
                 const cur = MOLECULAR_TOOLS.find((m) => m.id === selectedTool);
                 return cur ? (
                   <span>
-                    <strong className="text-[#eff9fb] font-medium">{t(cur.name, lang)}</strong> ·{' '}
-                    {t(cur.role, lang)}
+                    <strong className={`font-semibold ${isInk ? 'text-[#111113]' : 'text-[#eff9fb]'}`}>
+                      {t(cur.name, lang)}
+                    </strong>{' '}
+                    · {t(cur.role, lang)}
                   </span>
                 ) : null;
               })()}
               {!pointerLocked && (
                 <>
-                  <span className="text-[#4a7482]">·</span>
-                  <span className="inline-flex items-center gap-1 text-[#8ab4be]">
-                    <Compass className="w-3 h-3 text-[#5cd6c8]" />
+                  <span className={isInk ? 'text-[#55555c]' : 'text-[#4a7482]'}>·</span>
+                  <span className={`inline-flex items-center gap-1 ${isInk ? 'text-[#28282e]' : isCosmic ? 'text-[#a5f3fc]' : 'text-[#8ab4be]'}`}>
+                    <Compass className={`w-3 h-3 ${isInk ? 'text-[#111113]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'}`} />
                     {t(UI_STRINGS.clickToLock, lang)}
                   </span>
                 </>

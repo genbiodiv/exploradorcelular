@@ -54,6 +54,7 @@ import { ScannerPanel } from './components/ScannerPanel';
 import { CellMapModal } from './components/CellMapModal';
 import { OrganellePortalModal } from './components/OrganellePortalModal';
 import { SettingsModal } from './components/SettingsModal';
+import { cycleVisualAesthetic } from './three/aestheticConfig';
 import { SensorCalibrationModal } from './components/SensorCalibrationModal';
 import { JournalModal } from './components/JournalModal';
 import { AtlasModal } from './components/AtlasModal';
@@ -279,8 +280,9 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale));
+    document.documentElement.dataset.aesthetic = settings.visualAesthetic ?? 'scientific';
     bioAudio.configure(settings.masterVolume, settings.muted);
-  }, [settings.uiScale, settings.masterVolume, settings.muted]);
+  }, [settings.uiScale, settings.visualAesthetic, settings.masterVolume, settings.muted]);
 
   useEffect(() => {
     rendererRef.current?.setSelectedTool(selectedTool);
@@ -290,6 +292,12 @@ export default function App() {
     const nextMode = settingsRef.current.cameraMode === 'aerial' ? 'first_person' : 'aerial';
     handleUpdateSettings({ cameraMode: nextMode });
     rendererRef.current?.setCameraMode(nextMode);
+  }, [handleUpdateSettings]);
+
+  const handleCycleVisualAesthetic = useCallback(() => {
+    const nextAesthetic = cycleVisualAesthetic(settingsRef.current.visualAesthetic ?? 'scientific');
+    handleUpdateSettings({ visualAesthetic: nextAesthetic });
+    bioAudio.playScan();
   }, [handleUpdateSettings]);
 
   const handleSetZoomLevel = useCallback((next: BiologicalZoomLevel) => {
@@ -946,6 +954,11 @@ export default function App() {
         handleToggleCameraMode();
         return;
       }
+      if (e.code === 'KeyT' && overlayRef.current === 'none') {
+        e.preventDefault();
+        handleCycleVisualAesthetic();
+        return;
+      }
       if (e.code === 'KeyH' && overlayRef.current === 'none') {
         e.preventDefault();
         setHudDrawerOpen((open) => !open);
@@ -1055,6 +1068,7 @@ export default function App() {
         <TitleScreen
           lang={lang}
           terminologyMode={settings.terminologyMode}
+          visualAesthetic={settings.visualAesthetic ?? 'scientific'}
           hasProgress={hasAnyCheckpoint || anyMissionDone}
           completedCount={saveData.completedMissions.length}
           collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
@@ -1063,6 +1077,7 @@ export default function App() {
           onStartOver={handleStartOver}
           onWatchCellDivision={handleStartCellDivision}
           onChangeTerminologyMode={(mode) => handleUpdateSettings({ terminologyMode: mode })}
+          onChangeVisualAesthetic={(mode) => handleUpdateSettings({ visualAesthetic: mode })}
           onOpenSettings={() => setActiveOverlay('settings')}
           onOpenCalibration={() => setActiveOverlay('calibration')}
           onToggleLanguage={() =>
@@ -1126,6 +1141,7 @@ export default function App() {
           onToggleCameraMode={handleToggleCameraMode}
           zoomLevel={zoomLevel}
           onSetZoomLevel={handleSetZoomLevel}
+          onCycleVisualAesthetic={handleCycleVisualAesthetic}
           sideQuestMeta={worldMode === 'mission' ? getMissionSideQuestMeta(activeMissionId) : null}
         />
       )}
