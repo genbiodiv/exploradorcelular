@@ -1,6 +1,6 @@
 import React from 'react';
 import { Sparkles, Award, BookMarked, FastForward } from 'lucide-react';
-import type { Language, LocalizedText, MissionStageDef } from '../types/game';
+import type { Language, LocalizedText, MissionStageDef, VisualAestheticMode } from '../types/game';
 import type { MissionRewardBundle } from '../data/rewardsTrove';
 import type { VictoryCelebrationPhase } from '../engine/victoryCinematics';
 import { t } from '../i18n/translations';
@@ -14,6 +14,7 @@ export interface VictoryCelebrationHudState {
 interface VictoryCelebrationOverlayProps {
   visible: boolean;
   lang: Language;
+  visualAesthetic?: VisualAestheticMode;
   missionTitle: LocalizedText;
   stages: MissionStageDef[];
   reward: MissionRewardBundle;
@@ -24,6 +25,7 @@ interface VictoryCelebrationOverlayProps {
 export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps> = ({
   visible,
   lang,
+  visualAesthetic = 'ink_paper',
   missionTitle,
   stages,
   reward,
@@ -34,6 +36,7 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
 
   const activeStage = stages[state.activeRecapStageIndex] ?? stages[stages.length - 1];
   const isOrbit = state.phase === 'orbit';
+  const isInk = visualAesthetic === 'ink_paper';
 
   return (
     <div
@@ -61,7 +64,13 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
           </span>
         </div>
 
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-2 hud-text-shadow">
+        <h2
+          className={`font-display text-2xl sm:text-3xl font-extrabold mt-2 ${
+            isInk
+              ? 'text-[#111113] px-4 py-1 rounded-lg bg-[#fbf9f3]/94 border-2 border-[#111113] shadow-[3px_3px_0_#111113]'
+              : 'text-white hud-text-shadow'
+          }`}
+        >
           {t(missionTitle, lang)}
         </h2>
       </div>

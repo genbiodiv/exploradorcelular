@@ -21,6 +21,7 @@ import {
   ZoomIn,
   Zap,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import type {
   BiologicalZoomLevel,
@@ -55,6 +56,8 @@ import {
 } from '../engine/guidance';
 import { BIOLOGICAL_ZOOM_ORDER, getZoomSpec } from '../engine/zoomScale';
 import { getNonMissionStructureById } from '../engine/colorAwakening';
+import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
+import { getNarrativeProgressBeat } from '../data/narrative';
 
 interface GameHUDProps {
   worldMode: WorldMode;
@@ -89,6 +92,10 @@ interface GameHUDProps {
   onOpenAtlas: () => void;
   onOpenTrove: () => void;
   collectedRelicCount: number;
+  completedMissionCount: number;
+  allCollected: boolean;
+  onOpenStory: () => void;
+  onTriggerCellDivision: () => void;
   onOpenSettings: () => void;
   onOpenPause: () => void;
   onRecenter: () => void;
@@ -181,6 +188,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onOpenAtlas,
   onOpenTrove,
   collectedRelicCount,
+  completedMissionCount,
+  allCollected,
+  onOpenStory,
+  onTriggerCellDivision,
   onOpenSettings,
   onOpenPause,
   onRecenter,
@@ -289,6 +300,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const lobbyBearing = lobbyGuideOrg
     ? computeRelativeBearing(playerPos, playerYaw, lobbyGuideOrg.position, lobbyGuideOrg.radius + 4.2)
     : null;
+  const lobbyNarrativeBeat =
+    worldMode === 'lobby'
+      ? getNarrativeProgressBeat(completedMissionCount, PLAYABLE_MISSION_LIST.length, allCollected)
+      : null;
 
   // Avoid showing both a nearby portal prompt AND a reticle target prompt for the same organelle
   const showNearbyPortalBtn =
@@ -418,16 +433,82 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   : ''}
             </div>
 
-            {/* Lobby actionable next-step cue */}
+            {/* Lobby actionable next-step cue & overarching cell-life narrative tracker */}
             {worldMode === 'lobby' && (
-              <div className="pt-1.5 border-t border-[#5cd6c8]/14 text-[11px] text-[#bfe3eb] leading-snug">
-                <span className="text-[#f5b942] font-medium mr-1">
-                  {t(UI_STRINGS.howToAdvance, lang)}:
-                </span>
-                {nearbyOrg
-                  ? t(UI_STRINGS.lobbyNextStepNear, lang)
-                  : t(UI_STRINGS.lobbyNextStepIdle, lang)}
-              </div>
+              <>
+                <div className="pt-1.5 border-t border-[#5cd6c8]/14 text-[11px] text-[#bfe3eb] leading-snug">
+                  <span className="text-[#f5b942] font-medium mr-1">
+                    {t(UI_STRINGS.howToAdvance, lang)}:
+                  </span>
+                  {nearbyOrg
+                    ? t(UI_STRINGS.lobbyNextStepNear, lang)
+                    : t(UI_STRINGS.lobbyNextStepIdle, lang)}
+                </div>
+
+                {lobbyNarrativeBeat && (
+                  <div
+                    data-testid="lobby-narrative-tracker"
+                    className="pt-2 border-t border-[#5cd6c8]/16 space-y-1.5 text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#fbbf24] truncate">
+                        {lobbyNarrativeBeat.phaseLabel[lang]}
+                      </span>
+                      <span className="font-mono-num text-[10px] text-[#7ddcd1] shrink-0">
+                        {lobbyNarrativeBeat.completedCount}/{lobbyNarrativeBeat.totalMissions}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#0f2938] overflow-hidden">
+                      <div
+                        className="h-full transition-all duration-300"
+                        style={{
+                          width: `${Math.max(4, lobbyNarrativeBeat.progressPct)}%`,
+                          backgroundColor: lobbyNarrativeBeat.readyForFinalMission
+                            ? '#34d399'
+                            : '#fbbf24',
+                        }}
+                      />
+                    </div>
+                    <div className="text-[11px] font-medium text-[#eff9fb] leading-snug">
+                      {lobbyNarrativeBeat.headline[lang]}
+                    </div>
+                    <p className="text-[10.5px] text-[#a9d1da] leading-snug">
+                      {lobbyNarrativeBeat.detail[lang]}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        data-testid="lobby-open-story-btn"
+                        onClick={(e) => {
+                          e.currentTarget.blur();
+                          onOpenStory();
+                        }}
+                        className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[#7ddcd1] hover:text-white cursor-pointer"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        <span>{t(UI_STRINGS.replayStory, lang)}</span>
+                      </button>
+
+                      {allCollected && (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          data-testid="lobby-trigger-division-btn"
+                          onClick={(e) => {
+                            e.currentTarget.blur();
+                            onTriggerCellDivision();
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#6d28d9] hover:bg-[#7c3aed] text-[10.5px] font-bold text-white cursor-pointer"
+                        >
+                          <Sparkles className="w-3 h-3 text-[#fde047]" />
+                          <span>{t(UI_STRINGS.beginCellDivision, lang)}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             {/* Mission actionable step-by-step advancement panel */}

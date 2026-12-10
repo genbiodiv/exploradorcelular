@@ -510,6 +510,34 @@ export const UI_STRINGS = {
     en: 'Undiscovered Molecule — Scan or interact during exploration to catalog.',
     es: 'Molécula aún sin descubrir — Escanéala o interactúa con ella al explorar para registrarla.',
   },
+  storyPrologue: {
+    en: 'Story',
+    es: 'Historia',
+  },
+  replayStory: {
+    en: 'Story & Purpose',
+    es: 'Historia y propósito',
+  },
+  skipStory: {
+    en: 'Skip Intro',
+    es: 'Saltar intro',
+  },
+  shrinkAndEnter: {
+    en: 'Shrink Down & Enter the Cell',
+    es: 'Hacerte pequeño y entrar',
+  },
+  continueStory: {
+    en: 'Next Chapter',
+    es: 'Siguiente',
+  },
+  previousChapter: {
+    en: 'Back',
+    es: 'Atrás',
+  },
+  finalMissionLabel: {
+    en: 'Final Mission: Cell Division',
+    es: 'Misión final: División celular',
+  },
 } as const;
 
 export interface ToolMetadata {

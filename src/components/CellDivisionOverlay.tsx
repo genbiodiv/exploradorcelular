@@ -1,6 +1,6 @@
 import React from 'react';
 import { RotateCcw, RefreshCw, Compass, FastForward, Sparkles } from 'lucide-react';
-import type { Language } from '../types/game';
+import type { Language, TerminologyMode } from '../types/game';
 import {
   CELL_DIVISION_PHASES,
   type CellDivisionPhase,
@@ -8,6 +8,7 @@ import {
 import { UI_STRINGS, t } from '../i18n/translations';
 import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { MISSION_REWARDS } from '../data/rewardsTrove';
+import { NARRATIVE_DIVISION_CLOSURE } from '../data/narrative';
 
 export interface CellDivisionHudState {
   phase: CellDivisionPhase;
@@ -18,6 +19,7 @@ export interface CellDivisionHudState {
 interface CellDivisionOverlayProps {
   visible: boolean;
   lang: Language;
+  terminologyMode: TerminologyMode;
   state: CellDivisionHudState;
   completedMissionCount: number;
   collectedRelicCount: number;
@@ -39,6 +41,7 @@ const PHASE_ORDER: CellDivisionPhase[] = [
 export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
   visible,
   lang,
+  terminologyMode,
   state,
   completedMissionCount,
   collectedRelicCount,
@@ -165,6 +168,13 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
               </span>
             </div>
           </div>
+
+          <p
+            data-testid="division-narrative-closure"
+            className="text-xs sm:text-sm text-[#d4ecf0] leading-relaxed"
+          >
+            {NARRATIVE_DIVISION_CLOSURE[terminologyMode][lang]}
+          </p>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button

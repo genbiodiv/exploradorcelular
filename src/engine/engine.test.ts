@@ -69,6 +69,7 @@ import {
   DEFAULT_SAVE,
   DEFAULT_SETTINGS,
   hasCompletedAllMissionsAndArtifacts,
+  resetSaveData,
 } from './storage';
 import {
   CELL_DIVISION_PHASES,
@@ -98,6 +99,13 @@ import {
   isStructureColorAwakened,
   shouldCytoskeletonTrackAwaken,
 } from './colorAwakening';
+import {
+  NARRATIVE_DIVISION_CLOSURE,
+  NARRATIVE_PROLOGUE_BEATS,
+  NARRATIVE_TITLE_HOOK,
+  getNarrativeProgressBeat,
+  getPrologueBeatCopy,
+} from '../data/narrative';
 
 test('all 13 From Gene to Signal checkpoints and entities sit inside navigable labyrinth zones', () => {
   const entities = createGeneToSignalEntities();
@@ -1453,12 +1461,117 @@ test('computeMulticoloredInkRgb produces vibrant multicolored variation across a
   assert.ok(seenColors.size >= 4, `Expected >= 4 distinct multicolored hues across 6 parts, got ${seenColors.size}`);
 });
 
+test('all 13 playable missions emit missionCompleted=true on their final stage and award valid rewards', () => {
+  assert.equal(PLAYABLE_MISSION_LIST.length, 13);
 
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    let runtime = createMissionRuntime(
+      bp.id,
+      bp.createEntities(),
+      bp.stages.length,
+      bp.createInitialCellular(false),
+      0
+    );
 
+    let sawMissionCompletedFlag = false;
+    for (let i = 0; i < bp.stages.length; i++) {
+      const stage = bp.stages[i];
+      const target = runtime.entities.find((e) => e.id === stage.targetEntityId);
+      assert.ok(target, `${bp.id} stage ${i} missing target ${stage.targetEntityId}`);
 
+      // Refill any low reserve via Outer Supply Circle stations if needed
+      if (
+        runtime.cellular.atp < target.atpCost ||
+        runtime.cellular.resources < 15 ||
+        runtime.cellular.foldingCapacity < 15 ||
+        runtime.cellular.membraneIntegrity < 15
+      ) {
+        const supplyStations = runtime.entities.filter((e) => e.stageIndex === -2);
+        for (const st of supplyStations) {
+          const sqRes = evaluateMolecularInteraction(runtime, st.id, st.requiredTool);
+          if (sqRes.feedback.ok) {
+            runtime = sqRes.nextState;
+          }
+        }
+      }
 
+      const res = evaluateMolecularInteraction(runtime, target.id, target.requiredTool);
+      assert.equal(
+        res.feedback.ok,
+        true,
+        `${bp.id} stage ${i + 1}/${bp.stages.length} (${target.id}) failed: ${res.feedback.message.en}`
+      );
+      runtime = res.nextState;
 
+      if (i < bp.stages.length - 1) {
+        assert.notEqual(
+          res.feedback.missionCompleted,
+          true,
+          `${bp.id} completed prematurely at stage ${i + 1}/${bp.stages.length}`
+        );
+      } else {
+        sawMissionCompletedFlag = Boolean(res.feedback.missionCompleted);
+      }
+    }
 
+    assert.equal(sawMissionCompletedFlag, true, `${bp.id} final stage must return feedback.missionCompleted=true`);
+    assert.equal(runtime.completed, true, `${bp.id} runtime.completed must be true`);
+    const reward = getMissionReward(bp.id);
+    assert.equal(reward.missionId, bp.id);
+    assert.ok(reward.relic.id.length > 0 && reward.concept.id.length > 0);
+  }
+});
 
+test('overarching cell-life narrative frames purpose of life, molecular shrinking, exploration, and final cell division cleanly in EN and natural ES', () => {
+  assert.equal(DEFAULT_SAVE.hasSeenPrologue, false);
+  assert.equal(resetSaveData().hasSeenPrologue, false);
+  assert.equal(NARRATIVE_PROLOGUE_BEATS.length, 4);
+  assert.deepEqual(
+    NARRATIVE_PROLOGUE_BEATS.map((b) => b.id),
+    ['purpose', 'shrink', 'explore', 'division']
+  );
 
+  // Verify every chapter, title hook, and division closure has natural bilingual copy in all 3 modes
+  const bannedEs = /\b(?:Recap|Yaw|Pitch)\b|Vestíbulo|salas? celulares?|complejos? diminutos?/i;
+  for (const mode of TERMINOLOGY_MODE_ORDER) {
+    for (const lang of ['en', 'es'] as const) {
+      assert.ok(NARRATIVE_TITLE_HOOK[mode][lang].length > 80);
+      assert.ok(NARRATIVE_DIVISION_CLOSURE[mode][lang].length > 80);
+      if (lang === 'es') {
+        assert.equal(bannedEs.test(NARRATIVE_TITLE_HOOK[mode].es), false);
+        assert.equal(bannedEs.test(NARRATIVE_DIVISION_CLOSURE[mode].es), false);
+      }
+      for (const beat of NARRATIVE_PROLOGUE_BEATS) {
+        const copy = getPrologueBeatCopy(beat, mode, lang);
+        assert.ok(copy.scaleTag.length > 3);
+        assert.ok(copy.eyebrow.length > 3);
+        assert.ok(copy.title.length > 3);
+        assert.ok(copy.body.length > 60);
+        assert.ok(copy.highlight.length > 20);
+        if (lang === 'es') {
+          assert.equal(
+            bannedEs.test(`${copy.title} ${copy.body} ${copy.highlight}`),
+            false,
+            `Unnatural Spanish detected in narrative beat ${beat.id} (${mode})`
+          );
+        }
+      }
+    }
+  }
 
+  // Verify progression acts from 0/13 up to 13/13 (Final Mission: Cell Division)
+  const act1 = getNarrativeProgressBeat(0, 13, false);
+  const act2 = getNarrativeProgressBeat(2, 13, false);
+  const act3 = getNarrativeProgressBeat(7, 13, false);
+  const act4 = getNarrativeProgressBeat(12, 13, false);
+  const finale = getNarrativeProgressBeat(13, 13, true);
+
+  assert.equal(act1.readyForFinalMission, false);
+  assert.equal(act1.progressPct, 0);
+  assert.equal(act2.remainingCount, 11);
+  assert.equal(act3.remainingCount, 6);
+  assert.equal(act4.remainingCount, 1);
+  assert.match(act4.detail.es, /último proceso/i);
+  assert.equal(finale.readyForFinalMission, true);
+  assert.equal(finale.progressPct, 100);
+});

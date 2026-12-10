@@ -44,6 +44,7 @@ export const DEFAULT_SAVE: SaveData = {
   totalInteractions: 0,
   validInteractions: 0,
   lastPlayedAt: 0,
+  hasSeenPrologue: false,
 };
 
 export function loadSettings(): GameSettings {
@@ -112,6 +113,10 @@ export function loadSaveData(): SaveData {
         ? Array.from(new Set(parsed.inspectedStructures.filter((s): s is string => typeof s === 'string')))
         : [],
       missionCheckpoints: rawMap,
+      hasSeenPrologue:
+        typeof parsed.hasSeenPrologue === 'boolean'
+          ? parsed.hasSeenPrologue
+          : completedMissions.length > 0 || Object.keys(rawMap).length > 0,
     };
   } catch {
     return { ...DEFAULT_SAVE, missionCheckpoints: {} };
@@ -140,6 +145,7 @@ export function resetSaveData(): SaveData {
     unlockedConceptIds: [],
     inspectedStructures: [],
     missionCheckpoints: {},
+    hasSeenPrologue: false,
   };
 }
 

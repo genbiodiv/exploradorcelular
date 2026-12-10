@@ -2390,9 +2390,19 @@ export function animateMoleculeComplex(
         parts.vatpCrown.rotation.y += dt * (1.2 + p * 8.0 + pulse * 9.0) * motionScale;
       }
       if (parts.lysoCore) {
-        const mat = parts.lysoCore.material as THREE.MeshStandardMaterial;
-        mat.color.setHex(p > 0.45 ? 0xe11d48 : 0x6366f1);
-        mat.emissive.setHex(p > 0.45 ? 0xbe123c : 0x4338ca);
+        const colorHex = p > 0.45 ? 0xe11d48 : 0x6366f1;
+        const emissiveHex = p > 0.45 ? 0xbe123c : 0x4338ca;
+        const updateLysoMat = (m: THREE.Material | THREE.Material[] | undefined) => {
+          if (!m || Array.isArray(m)) return;
+          const std = m as THREE.Material & { color?: THREE.Color; emissive?: THREE.Color };
+          if (std.color) std.color.setHex(colorHex);
+          if (std.emissive) std.emissive.setHex(emissiveHex);
+        };
+        updateLysoMat(parts.lysoCore.userData.__origMaterial as THREE.Material | undefined);
+        const curMat = parts.lysoCore.material as THREE.Material & { emissive?: THREE.Color };
+        if (curMat && curMat.emissive) {
+          updateLysoMat(curMat);
+        }
       }
       if (parts.vatpProtons) {
         for (let i = 0; i < parts.vatpProtons.length; i++) {

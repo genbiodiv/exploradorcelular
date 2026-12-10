@@ -3,8 +3,9 @@ import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, 
 import type { Language, WorldMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { MOLECULAR_ATLAS } from '../data/molecules';
-import { getMissionBlueprint } from '../data/missionRegistry';
+import { getMissionBlueprint, PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { getMissionReward } from '../data/rewardsTrove';
+import { getNarrativeProgressBeat } from '../data/narrative';
 
 interface PauseModalProps {
   open: boolean;
@@ -117,6 +118,7 @@ interface MissionCompleteModalProps {
   validAttempts: number;
   totalAttempts: number;
   discoveredCount: number;
+  completedMissionCount?: number;
   allCollected?: boolean;
   onReturnToLobby: () => void;
   onReplay: () => void;
@@ -131,6 +133,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   validAttempts,
   totalAttempts,
   discoveredCount,
+  completedMissionCount = 1,
   allCollected = false,
   onReturnToLobby,
   onReplay,
@@ -142,6 +145,11 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   const reward = getMissionReward(missionId);
   const totalStages = blueprint.stages.length;
   const accuracy = totalAttempts > 0 ? Math.round((validAttempts / totalAttempts) * 100) : 100;
+  const narrativeBeat = getNarrativeProgressBeat(
+    completedMissionCount,
+    PLAYABLE_MISSION_LIST.length,
+    allCollected
+  );
 
   return (
     <div
@@ -240,6 +248,36 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
           </h3>
           <p className="text-sm text-[#d4ecf0] leading-relaxed">
             {t(blueprint.completionSummary, lang)}
+          </p>
+        </div>
+
+        {/* Overarching Cell-Life Narrative Progress toward Final Mission: Cell Division */}
+        <div
+          data-testid="complete-narrative-progress"
+          className="rounded-lg bg-[#0b2333] border border-[#fbbf24]/35 px-4 py-3 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#fbbf24] inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>{narrativeBeat.phaseLabel[lang]}</span>
+            </span>
+            <span className="font-mono-num text-[#7ddcd1]">
+              {narrativeBeat.completedCount} / {narrativeBeat.totalMissions}{' '}
+              {lang === 'en' ? 'toward Cell Division' : 'hacia la división celular'}
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full bg-[#071620] overflow-hidden">
+            <div
+              className="h-full transition-all duration-300"
+              style={{
+                width: `${Math.max(5, narrativeBeat.progressPct)}%`,
+                backgroundColor: narrativeBeat.readyForFinalMission ? '#34d399' : '#fbbf24',
+              }}
+            />
+          </div>
+          <p className="text-xs text-[#d4ecf0] leading-relaxed">
+            <strong className="text-white">{narrativeBeat.headline[lang]}</strong>{' '}
+            {narrativeBeat.detail[lang]}
           </p>
         </div>
 

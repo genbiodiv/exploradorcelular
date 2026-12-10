@@ -363,6 +363,7 @@ export interface SaveData {
   totalInteractions: number;
   validInteractions: number;
   lastPlayedAt: number;
+  hasSeenPrologue?: boolean;
 }
 
 export interface InspectedTarget {

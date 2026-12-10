@@ -5,6 +5,7 @@ import { UI_STRINGS, t } from '../i18n/translations';
 import { TERMINOLOGY_MODES, TERMINOLOGY_MODE_ORDER } from '../i18n/terminology';
 import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { MISSION_REWARDS } from '../data/rewardsTrove';
+import { NARRATIVE_TITLE_HOOK } from '../data/narrative';
 
 interface TitleScreenProps {
   lang: Language;
@@ -17,26 +18,12 @@ interface TitleScreenProps {
   onStart: () => void;
   onStartOver: () => void;
   onWatchCellDivision: () => void;
+  onOpenStory: () => void;
   onChangeTerminologyMode: (mode: TerminologyMode) => void;
   onOpenSettings: () => void;
   onOpenCalibration: () => void;
   onToggleLanguage: () => void;
 }
-
-const MODE_INTRO_BLURB: Record<TerminologyMode, { en: string; es: string }> = {
-  simple: {
-    en: 'Swim inside a living cell, meet friendly protein guides, and help every tiny room do its job—explained in plain everyday language with zero jargon.',
-    es: 'Recorre el interior de una célula viva, conversa con guías amigables y ayuda a cada zona a cumplir su función, todo explicado con palabras claras y sin tecnicismos.',
-  },
-  process: {
-    en: 'Explore a living cell in 3D and guide each cellular workflow—from unlocking genes to shipping proteins and generating energy—using clear process-focused language.',
-    es: 'Explora una célula viva en 3D y dirige cada proceso celular —desde activar genes hasta enviar proteínas y producir energía— con explicaciones claras paso a paso.',
-  },
-  molecular: {
-    en: 'Navigate a living eukaryotic cell in first person, operate molecular complexes across 13 pathways, and unlock full cell division once every mission and artifact is complete.',
-    es: 'Explora una célula eucariota en primera persona, controla complejos moleculares a lo largo de 13 rutas bioquímicas y desbloquea la división celular al completar todas las misiones y artefactos.',
-  },
-};
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   lang,
@@ -49,6 +36,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStart,
   onStartOver,
   onWatchCellDivision,
+  onOpenStory,
   onChangeTerminologyMode,
   onOpenSettings,
   onOpenCalibration,
@@ -100,6 +88,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="title-story-btn"
+            onClick={onOpenStory}
+            className={utilityBtnClass}
+          >
+            <BookOpen
+              className={`w-3.5 h-3.5 ${
+                isInk ? 'text-current' : isCosmic ? 'text-[#f472ff]' : 'text-[#f5b942]'
+              }`}
+            />
+            <span>{t(UI_STRINGS.storyPrologue, lang)}</span>
+          </button>
+
           <button type="button" onClick={onOpenSettings} className={utilityBtnClass}>
             <Sliders
               className={`w-3.5 h-3.5 ${
@@ -223,7 +225,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             isInk ? 'text-[#222226] font-medium' : isCosmic ? 'text-[#e9d5ff]' : 'text-[#cde6ec]'
           }`}
         >
-          {MODE_INTRO_BLURB[terminologyMode][lang]}
+          {NARRATIVE_TITLE_HOOK[terminologyMode][lang]}
         </p>
 
         {/* 3-Mode Language Depth Selector */}

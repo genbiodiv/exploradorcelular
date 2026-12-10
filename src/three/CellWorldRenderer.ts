@@ -942,9 +942,12 @@ export class CellWorldRenderer {
     entityId?: string
   ): void {
     const toolHex = success ? TOOL_HEX_COLORS[tool] : 0xf87171;
-    const mat = this.burstMesh.material as THREE.MeshStandardMaterial;
-    mat.color.setHex(toolHex);
-    mat.emissive.setHex(toolHex);
+    const mat = this.burstMesh.material as THREE.Material & {
+      color?: THREE.Color;
+      emissive?: THREE.Color;
+    };
+    if (mat.color) mat.color.setHex(toolHex);
+    if (mat.emissive) mat.emissive.setHex(toolHex);
 
     // Trigger articulated molecule pulse or error shake
     if (entityId) {
@@ -1656,36 +1659,54 @@ export class CellWorldRenderer {
 
     const activeStageDef = this.activeMissionStages[currentStageIndex];
 
+    const setHaloColors = (
+      ring: THREE.Mesh,
+      colorHex: number,
+      emissiveHex: number,
+      emissiveIntensity: number
+    ) => {
+      const applyMat = (m: THREE.Material | THREE.Material[] | undefined) => {
+        if (!m || Array.isArray(m)) return;
+        const std = m as THREE.Material & {
+          color?: THREE.Color;
+          emissive?: THREE.Color;
+          emissiveIntensity?: number;
+        };
+        if (std.color) std.color.setHex(colorHex);
+        if (std.emissive) {
+          std.emissive.setHex(emissiveHex);
+          std.emissiveIntensity = emissiveIntensity;
+        }
+      };
+      // Always keep the underlying scientific material updated so switching aesthetics or awakening color stays accurate
+      applyMat(ring.userData.__origMaterial as THREE.Material | undefined);
+      // Only tint the live material directly when not in B&W paper veil (ink_paper handles tinting via aestheticStyler)
+      if (this.activeVisualAesthetic !== 'ink_paper' || ring.material === ring.userData.__origMaterial) {
+        applyMat(ring.material);
+      }
+    };
+
     for (const entity of entities) {
       const handle = this.moleculeHandles.get(entity.id);
       if (!handle) continue;
-      const haloMat = handle.haloRing.material as THREE.MeshStandardMaterial;
 
       if (entity.stageIndex === -2) {
         const factorHex = new THREE.Color(
           LIMITING_FACTOR_COLORS[entity.limitingFactor ?? 'atp'] ?? '#34d399'
         ).getHex();
         if (entity.completed) {
-          haloMat.color.setHex(0x34d399);
-          haloMat.emissive.setHex(0x065f46);
-          haloMat.emissiveIntensity = 0.48;
+          setHaloColors(handle.haloRing, 0x34d399, 0x065f46, 0.48);
           handle.targetProgress = 1;
         } else {
           // Every unvisited station on the Outer Supply Circle shines in its limiting-factor hue
-          haloMat.color.setHex(factorHex);
-          haloMat.emissive.setHex(factorHex);
-          haloMat.emissiveIntensity = 0.96;
+          setHaloColors(handle.haloRing, factorHex, factorHex, 0.96);
           handle.targetProgress = 0;
         }
       } else if (entity.completed) {
-        haloMat.color.setHex(0x34d399);
-        haloMat.emissive.setHex(0x059669);
-        haloMat.emissiveIntensity = 0.85;
+        setHaloColors(handle.haloRing, 0x34d399, 0x059669, 0.85);
         handle.targetProgress = 1;
       } else if (activeStageDef && entity.id === activeStageDef.targetEntityId) {
-        haloMat.color.setHex(0xfbbf24);
-        haloMat.emissive.setHex(0xd97706);
-        haloMat.emissiveIntensity = 1.05;
+        setHaloColors(handle.haloRing, 0xfbbf24, 0xd97706, 1.05);
         handle.targetProgress = 0;
         if (this.missionGuideBeacon) {
           this.missionGuideBeacon.visible = this.settings.showNavAssist;
@@ -1696,14 +1717,15 @@ export class CellWorldRenderer {
           );
         }
       } else if (entity.stageIndex === -1) {
-        haloMat.color.setHex(entity.visualKind === 'atp_node' ? 0xfbbf24 : 0xf87171);
-        haloMat.emissive.setHex(entity.visualKind === 'atp_node' ? 0xb45309 : 0x991b1b);
-        haloMat.emissiveIntensity = 0.6;
+        setHaloColors(
+          handle.haloRing,
+          entity.visualKind === 'atp_node' ? 0xfbbf24 : 0xf87171,
+          entity.visualKind === 'atp_node' ? 0xb45309 : 0x991b1b,
+          0.6
+        );
         handle.targetProgress = 0;
       } else {
-        haloMat.color.setHex(0x64748b);
-        haloMat.emissive.setHex(0x1e293b);
-        haloMat.emissiveIntensity = 0.25;
+        setHaloColors(handle.haloRing, 0x64748b, 0x1e293b, 0.25);
         handle.targetProgress = 0;
       }
 
@@ -2658,9 +2680,9 @@ export class CellWorldRenderer {
   private onMouseUp = (e: MouseEvent): void => {
     if (e.button === 0 && this.isDraggingLook) {
       this.isDraggingLook = false;
-      // Short click without dragging: interact if aiming at a target, else offer pointer lock
+      // Short click without dragging: interact with center reticle target OR directly clicked 3D object, else lock pointer
       if (this.dragMovedPx < 6 && this.screenState === 'playing') {
-        const hit = this.performCenterRaycast();
+        const hit = this.performCenterRaycast() ?? this.performPointerRaycast(e.clientX, e.clientY);
         if (hit) {
           this.callbacks.onInteractRequest(hit);
         } else {
@@ -2861,9 +2883,23 @@ export class CellWorldRenderer {
     };
   }
 
+  private performPointerRaycast(clientX: number, clientY: number): InspectedTarget | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    return this.performRaycastAtNdc(ndc, false);
+  }
+
   private performCenterRaycast(): InspectedTarget | null {
-    const isAerial = this.aerialBlend > 0.35;
-    this.raycaster.setFromCamera(_centerNdc, this.camera);
+    return this.performRaycastAtNdc(_centerNdc, true);
+  }
+
+  private performRaycastAtNdc(ndc: THREE.Vector2, allowAerialFallback: boolean): InspectedTarget | null {
+    const isAerial = allowAerialFallback && this.aerialBlend > 0.35;
+    this.raycaster.setFromCamera(ndc, this.camera);
     this.raycaster.far = this.worldMode === 'lobby' ? (isAerial ? 72 : 48) : (isAerial ? 36 : 24);
 
     if (this.worldMode === 'lobby') {
@@ -2921,7 +2957,7 @@ export class CellWorldRenderer {
 
       // Check outer plasma membrane proteins & cholesterol-rich lipid rafts (non-mission interactive structures)!
       const membraneProxies = this.membraneInspectables.map((m) => m.hitProxy);
-      this.raycaster.setFromCamera(_centerNdc, this.camera);
+      this.raycaster.setFromCamera(ndc, this.camera);
       this.raycaster.far = 68;
       const memHits = this.raycaster.intersectObjects(membraneProxies, false);
       if (memHits.length > 0) {
