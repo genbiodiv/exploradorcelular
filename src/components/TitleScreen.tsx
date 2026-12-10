@@ -203,19 +203,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </svg>
           <div>
             <h1
-              className={`font-display text-5xl md:text-6xl font-extrabold tracking-tight leading-none hud-text-shadow ${
+              className={`font-display text-3xl sm:text-4xl md:text-[44px] font-extrabold tracking-tight leading-[1.08] hud-text-shadow ${
                 isInk ? 'text-[#111113]' : 'text-[#f0fafb]'
               }`}
             >
               {t(UI_STRINGS.title, lang)}
             </h1>
-            <p
-              className={`font-display text-xl md:text-2xl font-medium tracking-wide mt-1 hud-text-shadow ${
-                isInk ? 'text-[#2c2c30]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#7ddcd1]'
-              }`}
-            >
-              {t(UI_STRINGS.subtitle, lang)}
-            </p>
+            {t(UI_STRINGS.subtitle, lang).trim() && (
+              <p
+                className={`font-display text-xl md:text-2xl font-medium tracking-wide mt-1 hud-text-shadow ${
+                  isInk ? 'text-[#2c2c30]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#7ddcd1]'
+                }`}
+              >
+                {t(UI_STRINGS.subtitle, lang)}
+              </p>
+            )}
           </div>
         </div>
 

@@ -3,12 +3,12 @@ import { adaptTextForMode, getActiveTerminologyMode } from './terminology';
 
 export const UI_STRINGS = {
   title: {
-    en: 'CELL',
-    es: 'CÉLULA',
+    en: 'La vida interna de la célula',
+    es: 'La vida interna de la célula',
   },
   subtitle: {
-    en: 'The Living Labyrinth',
-    es: 'El laberinto vivo',
+    en: '',
+    es: '',
   },
   enterCell: {
     en: 'Enter the Cell',
