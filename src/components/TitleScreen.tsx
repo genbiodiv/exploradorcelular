@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sliders, Globe, Compass, RotateCcw, Play, Sparkles, BookOpen } from 'lucide-react';
+import { Sliders, Globe, Compass, RotateCcw, Play, Sparkles, BookOpen, GraduationCap } from 'lucide-react';
 import type { Language, TerminologyMode, VisualAestheticMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { TERMINOLOGY_MODES, TERMINOLOGY_MODE_ORDER } from '../i18n/terminology';
@@ -16,6 +16,7 @@ interface TitleScreenProps {
   collectedRelicCount: number;
   allCollected: boolean;
   onStart: () => void;
+  onStartTutorial: () => void;
   onStartOver: () => void;
   onWatchCellDivision: () => void;
   onOpenStory: () => void;
@@ -34,6 +35,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   collectedRelicCount,
   allCollected,
   onStart,
+  onStartTutorial,
   onStartOver,
   onWatchCellDivision,
   onOpenStory,
@@ -322,6 +324,22 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <span>
                 {hasProgress ? t(UI_STRINGS.continueCell, lang) : t(UI_STRINGS.enterCell, lang)}
               </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="title-tutorial-btn"
+              onClick={onStartTutorial}
+              className={`inline-flex items-center gap-2 px-4 py-3.5 rounded-lg text-sm font-display font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                isInk
+                  ? 'bg-[#fbf9f3] hover:bg-[#e7e2d3] text-[#111113] border-2 border-[#111113] shadow-[3px_3px_0_#111113]'
+                  : isCosmic
+                    ? 'bg-[#17093e]/92 hover:bg-[#261062] text-[#67e8f9] border border-[#38f2ff]/55'
+                    : 'bg-[#0d2738]/92 hover:bg-[#143a52] text-[#7ddcd1] border border-[#34d399]/50'
+              }`}
+            >
+              <GraduationCap className={`w-4 h-4 ${isInk ? 'text-[#111113]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#34d399]'}`} />
+              <span>{t(UI_STRINGS.startTutorial, lang)}</span>
             </button>
 
             {hasProgress && (

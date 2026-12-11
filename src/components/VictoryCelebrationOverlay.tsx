@@ -1,9 +1,9 @@
 import React from 'react';
-import { Sparkles, Award, BookMarked, FastForward } from 'lucide-react';
+import { Sparkles, Award, BookMarked, FastForward, GitBranch, ArrowRight } from 'lucide-react';
 import type { Language, LocalizedText, MissionStageDef, VisualAestheticMode } from '../types/game';
 import type { MissionRewardBundle } from '../data/rewardsTrove';
 import type { VictoryCelebrationPhase } from '../engine/victoryCinematics';
-import { t } from '../i18n/translations';
+import { UI_STRINGS, t } from '../i18n/translations';
 
 export interface VictoryCelebrationHudState {
   phase: VictoryCelebrationPhase;
@@ -35,32 +35,49 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
   if (!visible) return null;
 
   const activeStage = stages[state.activeRecapStageIndex] ?? stages[stages.length - 1];
+  const isCascade = state.phase === 'cascade';
   const isOrbit = state.phase === 'orbit';
   const isInk = visualAesthetic === 'ink_paper';
+
+  const bannerBorder = isOrbit
+    ? `${reward.relic.accentColor}99`
+    : isCascade
+      ? 'rgba(56, 189, 248, 0.65)'
+      : 'rgba(52, 211, 153, 0.55)';
+  const bannerColor = isOrbit ? reward.relic.accentColor : isCascade ? '#7dd3fc' : '#6ee7b7';
 
   return (
     <div
       data-testid="victory-celebration-overlay"
+      data-victory-phase={state.phase}
       className="fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-4 sm:p-6"
     >
       {/* TOP-CENTER: Clean non-blocking cinematic triumph banner */}
       <div className="flex flex-col items-center text-center">
         <div
-          className="px-4 py-1.5 rounded-full bg-[#061824]/88 border flex items-center gap-2 text-xs font-semibold tracking-wide uppercase shadow-lg"
+          className="px-4 py-1.5 rounded-full bg-[#061824]/90 border flex items-center gap-2 text-xs font-semibold tracking-wide uppercase shadow-lg"
           style={{
-            borderColor: isOrbit ? `${reward.relic.accentColor}99` : 'rgba(52, 211, 153, 0.55)',
-            color: isOrbit ? reward.relic.accentColor : '#6ee7b7',
+            borderColor: bannerBorder,
+            color: bannerColor,
           }}
         >
-          {isOrbit ? <Award className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+          {isOrbit ? (
+            <Award className="w-4 h-4" />
+          ) : isCascade ? (
+            <GitBranch className="w-4 h-4" />
+          ) : (
+            <Sparkles className="w-4 h-4" />
+          )}
           <span>
             {isOrbit
               ? lang === 'en'
                 ? 'Molecular Relic Acquired!'
                 : '¡Nueva reliquia obtenida!'
-              : lang === 'en'
-                ? 'Pathway Complete · 3D Recap'
-                : 'Proceso completado · Repaso 3D'}
+              : isCascade
+                ? t(UI_STRINGS.cascadePhaseBanner, lang)
+                : lang === 'en'
+                  ? 'Pathway Complete · 3D Recap'
+                  : 'Proceso completado · Repaso 3D'}
           </span>
         </div>
 
@@ -75,13 +92,18 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
         </h2>
       </div>
 
-      {/* BOTTOM BAR: Stage-by-stage 3D recap beats -> Relic & Concept Trove reveal */}
+      {/* BOTTOM BAR: Stage-by-stage 3D recap -> 3D Schematic Cascade coupling -> Relic & Concept Trove */}
       <div className="flex flex-col items-center gap-3 w-full max-w-2xl mx-auto">
         {!isOrbit ? (
-          <div className="w-full rounded-xl bg-[#061722]/90 border border-[#5cd6c8]/32 px-4 py-3 shadow-2xl">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-[#7ddcd1] font-medium mb-1.5">
-              <span>
-                {lang === 'en' ? 'Recapitulating Mechanism' : 'Repasando el proceso'} ·{' '}
+          <div className="w-full rounded-xl bg-[#061722]/92 border border-[#5cd6c8]/32 px-4 py-3.5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium mb-1.5">
+              <span className={isCascade ? 'text-[#7dd3fc]' : 'text-[#7ddcd1]'}>
+                {isCascade
+                  ? t(UI_STRINGS.cascadeAssemblingLabel, lang)
+                  : lang === 'en'
+                    ? 'Recapitulating Mechanism'
+                    : 'Repasando el proceso'}{' '}
+                ·{' '}
                 <span className="font-mono-num text-[#fbbf24]">
                   {state.activeRecapStageIndex + 1} / {stages.length}
                 </span>
@@ -102,26 +124,59 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
               </>
             )}
 
-            {/* Stage progress beads */}
-            <div className="flex items-center gap-1.5 mt-3">
-              {stages.map((st, i) => {
-                const reached = i <= state.activeRecapStageIndex;
-                const current = i === state.activeRecapStageIndex;
-                return (
-                  <div
-                    key={st.index}
-                    className="h-1.5 flex-1 rounded-full transition-colors duration-150"
-                    style={{
-                      backgroundColor: current
-                        ? '#fbbf24'
-                        : reached
-                          ? '#34d399'
-                          : 'rgba(92,214,200,0.2)',
-                    }}
-                  />
-                );
-              })}
-            </div>
+            {/* Schematic linked pathway nodes (shows explicit coupling arrows during Cascade phase) */}
+            {isCascade ? (
+              <div className="flex items-center flex-wrap gap-1 mt-3">
+                {stages.map((st, i) => {
+                  const coupled = i <= state.activeRecapStageIndex;
+                  const active = i === state.activeRecapStageIndex;
+                  return (
+                    <React.Fragment key={st.index}>
+                      <div
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono-num font-bold border transition-all ${
+                          active
+                            ? 'bg-[#fbbf24] text-[#05151e] border-[#fef08a] scale-105'
+                            : coupled
+                              ? 'bg-[#0ea5e9]/25 text-[#7dd3fc] border-[#38bdf8]/55'
+                              : 'bg-[#0a1e2c] text-[#6a93a0] border-[#5cd6c8]/20'
+                        }`}
+                      >
+                        {i + 1}
+                      </div>
+                      {i < stages.length - 1 && (
+                        <ArrowRight
+                          className={`w-3 h-3 shrink-0 ${
+                            i < state.activeRecapStageIndex
+                              ? 'text-[#fbbf24]'
+                              : 'text-[#396170]'
+                          }`}
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 mt-3">
+                {stages.map((st, i) => {
+                  const reached = i <= state.activeRecapStageIndex;
+                  const current = i === state.activeRecapStageIndex;
+                  return (
+                    <div
+                      key={st.index}
+                      className="h-1.5 flex-1 rounded-full transition-colors duration-200"
+                      style={{
+                        backgroundColor: current
+                          ? '#fbbf24'
+                          : reached
+                            ? '#34d399'
+                            : 'rgba(92,214,200,0.2)',
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : (
           <div
@@ -180,8 +235,8 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
                   ? 'Continue to Mission Summary'
                   : 'Ver resumen de la misión'
                 : lang === 'en'
-                  ? 'Skip Recap → Summary'
-                  : 'Saltar repaso → Resumen'}
+                  ? 'Skip Animation → Summary'
+                  : 'Saltar animación → Resumen'}
             </span>
           </button>
         </div>

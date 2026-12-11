@@ -1,4 +1,5 @@
 import type {
+  ActivePowerUps,
   CellularDynamicsState,
   InteractionFeedback,
   MolecularToolId,
@@ -10,6 +11,7 @@ import {
   applyMolecularActionEffect,
   applyProteasomeClearance,
 } from './cellularSimulation';
+import { isOmniToolActive } from './powerUps';
 
 export interface MissionRuntimeState {
   missionId: string;
@@ -352,7 +354,8 @@ export function createMissionRuntime(
 export function evaluateMolecularInteraction(
   runtime: MissionRuntimeState,
   entityId: string,
-  tool: MolecularToolId
+  tool: MolecularToolId,
+  activePowerUps?: ActivePowerUps
 ): InteractionEvaluation {
   const entityIndex = runtime.entities.findIndex((e) => e.id === entityId);
   if (entityIndex === -1) {
@@ -370,6 +373,9 @@ export function evaluateMolecularInteraction(
   }
 
   const entity = runtime.entities[entityIndex];
+  const omniActive = isOmniToolActive(activePowerUps);
+  const toolMatches = (required: MolecularToolId): boolean =>
+    tool === required || (omniActive && tool !== 'scanner');
 
   // Scanner inspects without changing molecular state or costing ATP
   if (tool === 'scanner') {
@@ -387,10 +393,72 @@ export function evaluateMolecularInteraction(
     };
   }
 
+  // Contextual Difficulty & Power-Up Side Quests (stageIndex === -3: misfolded proteins, component repair, sugar/ATP, protein synthesis)
+  if (entity.stageIndex === -3) {
+    if (entity.completed) {
+      return {
+        nextState: runtime,
+        feedback: {
+          ok: true,
+          entityId,
+          message: {
+            en: `${entity.name.en} has already been completed. Continue along the pathway!`,
+            es: `Ya completaste «${entity.name.es}». ¡Sigue adelante por el recorrido!`,
+          },
+        },
+      };
+    }
+
+    if (!toolMatches(entity.requiredTool)) {
+      return {
+        nextState: {
+          ...runtime,
+          totalAttempts: runtime.totalAttempts + 1,
+        },
+        feedback: {
+          ok: false,
+          entityId,
+          message: entity.wrongToolHint,
+        },
+      };
+    }
+
+    const nextEntities = runtime.entities.map((e, idx) =>
+      idx === entityIndex ? { ...e, completed: true, state: e.nextState } : e
+    );
+    const nextCellular = applyMolecularActionEffect(runtime.cellular, {
+      atpCost: 0,
+      resourceCost: 0,
+      foldingLoadDelta: entity.foldingLoadDelta ?? 0,
+      atpReward: entity.atpReward ?? 0,
+      resourceReward: entity.resourceReward ?? 0,
+      stressDelta: entity.stressDelta ?? 0,
+      membraneDelta: entity.membraneDelta ?? 0,
+      proteinDelta: entity.proteinDelta ?? 0,
+    });
+
+    return {
+      nextState: {
+        ...runtime,
+        entities: nextEntities,
+        cellular: nextCellular,
+        totalAttempts: runtime.totalAttempts + 1,
+        validAttempts: runtime.validAttempts + 1,
+      },
+      feedback: {
+        ok: true,
+        entityId,
+        message: entity.successMessage,
+        atpDelta: entity.atpReward ?? 0,
+        grantedPowerUp: entity.powerUpReward,
+      },
+    };
+  }
+
   // Ambient homeostasis stations (stageIndex === -1)
   if (entity.stageIndex === -1) {
     if (entity.visualKind === 'atp_node') {
-      if (tool !== 'catalyst') {
+      if (!toolMatches('catalyst')) {
         return {
           nextState: runtime,
           feedback: {
@@ -413,6 +481,7 @@ export function evaluateMolecularInteraction(
           entityId,
           message: entity.successMessage,
           atpDelta: 34,
+          grantedPowerUp: 'speed_boost',
         },
       };
     }
@@ -431,7 +500,7 @@ export function evaluateMolecularInteraction(
           },
         };
       }
-      if (tool !== 'degrader') {
+      if (!toolMatches('degrader')) {
         return {
           nextState: runtime,
           feedback: {
@@ -458,6 +527,7 @@ export function evaluateMolecularInteraction(
           entityId,
           message: entity.successMessage,
           atpDelta: -4,
+          grantedPowerUp: 'omni_tool',
         },
       };
     }
@@ -466,7 +536,7 @@ export function evaluateMolecularInteraction(
   // Outer Supply Circle Stations (stageIndex === -2) — playable in any order whenever reserves dip,
   // and automatically reset with a Full-Circle Homeostasis Bonus upon completing all 4 stations!
   if (entity.stageIndex === -2) {
-    if (tool !== entity.requiredTool) {
+    if (!toolMatches(entity.requiredTool)) {
       return {
         nextState: {
           ...runtime,
@@ -594,6 +664,7 @@ export function evaluateMolecularInteraction(
         entityId,
         message: feedbackMessage,
         atpDelta: (entity.atpReward ?? 0) + (completedFullCircle ? 12 : 0),
+        grantedPowerUp: entity.powerUpReward,
       },
     };
   }
@@ -764,8 +835,8 @@ export function evaluateMolecularInteraction(
     };
   }
 
-  // Check compatible molecular tool
-  if (tool !== entity.requiredTool) {
+  // Check compatible molecular tool (Universal Omni-Tool allows any work tool!)
+  if (!toolMatches(entity.requiredTool)) {
     return {
       nextState: {
         ...runtime,
@@ -793,6 +864,18 @@ export function evaluateMolecularInteraction(
     nextSignals.push(entity.grantsSignal);
   }
 
+  // Unresolved misfolded-protein challenge pods add realistic mild stress overhead on non-tutorial missions
+  const unresolvedMisfolded =
+    runtime.missionId !== 'tutorial-first-steps'
+      ? runtime.entities.filter(
+          (e) =>
+            e.stageIndex === -3 &&
+            !e.completed &&
+            e.challengeCategory === 'misfolded_protein'
+        ).length
+      : 0;
+  const challengeStressPenalty = unresolvedMisfolded > 0 ? Math.min(4, unresolvedMisfolded * 2) : 0;
+
   const isGeneToSignal = runtime.missionId === 'from-gene-to-signal';
   const proteinDelta =
     entity.proteinDelta ??
@@ -801,16 +884,16 @@ export function evaluateMolecularInteraction(
     entity.signalingDelta ??
     (isGeneToSignal ? (entity.stageIndex >= 10 ? 28 : entity.stageIndex >= 8 ? 4 : 0) : 0);
   const stressDelta =
-    entity.stressDelta ??
-    (isGeneToSignal
-      ? entity.stageIndex === 7
-        ? -8
-        : entity.stageIndex === 12
-          ? -10
-          : 2
-      : isRescueReliefStep
-        ? 0
-        : 2);
+    (entity.stressDelta ??
+      (isGeneToSignal
+        ? entity.stageIndex === 7
+          ? -8
+          : entity.stageIndex === 12
+            ? -10
+            : 2
+        : isRescueReliefStep
+          ? 0
+          : 2)) + challengeStressPenalty;
   const membraneDelta =
     entity.membraneDelta !== undefined
       ? entity.membraneDelta

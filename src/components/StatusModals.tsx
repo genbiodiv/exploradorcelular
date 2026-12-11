@@ -1,11 +1,12 @@
 import React from 'react';
-import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, Sparkles } from 'lucide-react';
+import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, Sparkles, GraduationCap } from 'lucide-react';
 import type { Language, WorldMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { MOLECULAR_ATLAS } from '../data/molecules';
 import { getMissionBlueprint, PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { getMissionReward } from '../data/rewardsTrove';
 import { getNarrativeProgressBeat } from '../data/narrative';
+import { TUTORIAL_MISSION_ID } from '../data/missionTutorial';
 
 interface PauseModalProps {
   open: boolean;
@@ -15,6 +16,7 @@ interface PauseModalProps {
   onOpenSettings: () => void;
   onOpenCalibration: () => void;
   onRestartMission: () => void;
+  onStartTutorial?: () => void;
   onReturnToLobby: () => void;
   onReturnToTitle: () => void;
 }
@@ -27,6 +29,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onOpenSettings,
   onOpenCalibration,
   onRestartMission,
+  onStartTutorial,
   onReturnToLobby,
   onReturnToTitle,
 }) => {
@@ -75,6 +78,18 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             <Compass className="w-4 h-4 text-[#fbbf24]" />
             <span>{t(UI_STRINGS.sensorCalibration, lang)}</span>
           </button>
+
+          {worldMode === 'lobby' && onStartTutorial && (
+            <button
+              type="button"
+              data-testid="pause-tutorial-btn"
+              onClick={onStartTutorial}
+              className="w-full py-2.5 px-4 rounded-lg bg-[#0f2938] hover:bg-[#173c51] border border-[#34d399]/35 text-sm font-medium text-[#eaf6f8] inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <GraduationCap className="w-4 h-4 text-[#34d399]" />
+              <span>{t(UI_STRINGS.startTutorial, lang)}</span>
+            </button>
+          )}
 
           {worldMode === 'mission' && (
             <>
@@ -141,6 +156,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   onTriggerCellDivision,
 }) => {
   if (!open) return null;
+  const isTutorial = missionId === TUTORIAL_MISSION_ID;
   const blueprint = getMissionBlueprint(missionId);
   const reward = getMissionReward(missionId);
   const totalStages = blueprint.stages.length;
@@ -161,7 +177,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bio-scroll rounded-xl bg-[#081a26] border border-[#34d399]/45 p-6 md:p-8 space-y-5">
         <div>
           <div className="text-xs font-medium text-[#34d399]">
-            {t(blueprint.subtitle, lang)}
+            {isTutorial ? t(UI_STRINGS.tutorialBadge, lang) : t(blueprint.subtitle, lang)}
           </div>
           <h2 className="font-display text-3xl font-extrabold text-white mt-1">
             {t(blueprint.title, lang)} — {t(UI_STRINGS.completed, lang)}

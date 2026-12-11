@@ -432,14 +432,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <input
                   type="checkbox"
+                  data-testid="settings-show-touch-checkbox"
                   checked={forceShowTouch}
                   onChange={(e) => onToggleForceTouch(e.target.checked)}
                   className="accent-[#2db5a3] w-4 h-4"
                 />
                 <span>
                   {lang === 'en'
-                    ? 'Show On-Screen Touch Controls'
-                    : 'Mostrar controles táctiles en pantalla'}
+                    ? 'Show On-Screen Navigation Controls'
+                    : 'Mostrar controles de navegación en pantalla'}
                 </span>
               </label>
 
@@ -458,7 +459,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
               <label className="flex items-center justify-between gap-2">
-                <span>{lang === 'en' ? 'Touch Size' : 'Tamaño de controles'}</span>
+                <span>
+                  {lang === 'en' ? 'Controls Size' : 'Tamaño de controles'}{' '}
+                  <span className="font-mono-num text-[#7ddcd1]">
+                    {Math.round(settings.touchControlSize * 100)}%
+                  </span>
+                </span>
                 <input
                   type="range"
                   min={0.8}
@@ -470,10 +476,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </label>
               <label className="flex items-center justify-between gap-2">
-                <span>{lang === 'en' ? 'Touch Opacity' : 'Opacidad de controles'}</span>
+                <span>
+                  {t(UI_STRINGS.navControlsOpacity, lang)}{' '}
+                  <span className="font-mono-num text-[#7ddcd1]" data-testid="settings-nav-opacity-value">
+                    {Math.round(settings.touchControlOpacity * 100)}%
+                  </span>
+                </span>
                 <input
                   type="range"
-                  min={0.35}
+                  data-testid="settings-nav-opacity-slider"
+                  min={0.15}
                   max={1.0}
                   step={0.05}
                   value={settings.touchControlOpacity}

@@ -20,6 +20,16 @@ export type BiologicalZoomLevel = 'whole_cell' | 'organelle' | 'complex' | 'mole
 
 export type LimitingFactorKind = 'atp' | 'materials' | 'folding' | 'membrane' | 'redox_stress';
 
+export type PowerUpKind = 'growth' | 'omni_tool' | 'speed_boost';
+
+export type ActivePowerUps = Record<PowerUpKind, number>;
+
+export type SideQuestCategory =
+  | 'misfolded_protein'
+  | 'component_repair'
+  | 'sugar_atp'
+  | 'protein_synthesis';
+
 export type OrganelleId =
   | 'nucleus'
   | 'rough_er'
@@ -277,6 +287,10 @@ export interface MoleculeEntity {
   sideQuestTitle?: LocalizedText;
   sideQuestWhy?: LocalizedText;
   limitingFactor?: LimitingFactorKind;
+  /** Optional timed gameplay power-up granted on completion */
+  powerUpReward?: PowerUpKind;
+  /** Optional contextual side-quest category (stageIndex === -3) */
+  challengeCategory?: SideQuestCategory;
 }
 
 export interface MissionStageDef {
@@ -310,6 +324,7 @@ export interface InteractionFeedback {
   stageAdvanced?: boolean;
   missionCompleted?: boolean;
   atpDelta?: number;
+  grantedPowerUp?: PowerUpKind;
 }
 
 export interface AtlasEntry {

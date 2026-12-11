@@ -63,6 +63,13 @@ import {
   MSG_OUTSIDE_STAGES,
 } from './missionsMembraneTraffic';
 import { createMissionSideQuestEntities } from './missionSideQuests';
+import { createMissionChallengeEntities } from './missionChallenges';
+import {
+  createTutorialEntities,
+  TUTORIAL_INITIAL_CELLULAR,
+  TUTORIAL_MISSION_ID,
+  TUTORIAL_STAGES,
+} from './missionTutorial';
 
 export interface PlayableMissionBlueprint {
   id: string;
@@ -111,6 +118,7 @@ function createSpaciousBlueprint(input: RawMissionBlueprintInput): PlayableMissi
     createEntities: () => [
       ...layout.applyToEntities(input.createRawEntities()),
       ...createMissionSideQuestEntities(input.id, layout.pathProfile.outerRing),
+      ...createMissionChallengeEntities(input.id, layout.stages, layout.zones),
     ],
     createInitialCellular: input.createInitialCellular,
   };
@@ -382,10 +390,39 @@ export const PLAYABLE_MISSION_LIST: PlayableMissionBlueprint[] = [
   PLAYABLE_MISSIONS['should-we-divide'],
 ];
 
+export const TUTORIAL_MISSION_BLUEPRINT: PlayableMissionBlueprint = createSpaciousBlueprint({
+  id: TUTORIAL_MISSION_ID,
+  title: {
+    en: 'Tutorial: First Steps in the Cell',
+    es: 'Tutorial: Primeros pasos en la célula',
+  },
+  shortTitle: {
+    en: 'Tutorial',
+    es: 'Tutorial',
+  },
+  subtitle: {
+    en: 'Training Chamber · Energy (ATP) → Assembly → Folding → Delivery & Power-Ups',
+    es: 'Cámara de práctica · Energía (ATP) → Ensamblaje → Plegamiento → Entrega y mejoras',
+  },
+  completionSummary: {
+    en: 'You practiced swimming, switching molecular tools, clearing side quests for timed Power-Ups, and coupling a four-step cellular pathway into a 3D schematic cascade. Now you are ready to explore the whole living cell!',
+    es: 'Practicaste cómo moverte, cambiar de herramienta molecular, aprovechar misiones secundarias con mejoras temporales y acoplar una vía de cuatro pasos en una cascada esquemática 3D. ¡Ya estás listo para explorar toda la célula!',
+  },
+  organelleIds: ['ribosomes'],
+  biome: 'ribosome_cytosol',
+  accentColor: '#34d399',
+  rawStages: TUTORIAL_STAGES,
+  createRawEntities: createTutorialEntities,
+  createInitialCellular: () => ({ ...TUTORIAL_INITIAL_CELLULAR }),
+});
+
 export function getMissionBlueprint(missionId: string): PlayableMissionBlueprint {
+  if (missionId === TUTORIAL_MISSION_ID) {
+    return TUTORIAL_MISSION_BLUEPRINT;
+  }
   return PLAYABLE_MISSIONS[missionId] ?? PLAYABLE_MISSIONS['from-gene-to-signal'];
 }
 
 export function isPlayableMissionId(missionId: string): boolean {
-  return missionId in PLAYABLE_MISSIONS;
+  return missionId === TUTORIAL_MISSION_ID || missionId in PLAYABLE_MISSIONS;
 }

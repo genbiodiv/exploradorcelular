@@ -3,7 +3,7 @@ import { adaptTextForMode, getActiveTerminologyMode } from './terminology';
 
 export const UI_STRINGS = {
   title: {
-    en: 'La vida interna de la célula',
+    en: 'The Inner Life of the Cell',
     es: 'La vida interna de la célula',
   },
   subtitle: {
@@ -87,8 +87,8 @@ export const UI_STRINGS = {
     es: 'Espacio + Flechas/WASD: nadar · Shift + Flechas/WASD: girar · Arrastrar: mirar · E / Clic: interactuar · V: cámara · I: colección · M: mapa · Esc: pausa',
   },
   controlsHintMobile: {
-    en: 'Left Stick Swim · Up/Down Dive · Right Drag Look · Action Buttons to Interact & Scan',
-    es: 'Joystick izq.: nadar · Subir/Bajar · Arrastrar der.: mirar · Botones: interactuar y escanear',
+    en: 'Left Stick Swim · Up/Down Dive · Right Stick Look · Action Buttons to Interact & Scan',
+    es: 'Control izq.: nadar · Subir/Bajar · Control der.: mirar · Botones: interactuar y escanear',
   },
   cellLobby: {
     en: 'Living Cell Lobby',
@@ -537,6 +537,34 @@ export const UI_STRINGS = {
   finalMissionLabel: {
     en: 'Final Mission: Cell Division',
     es: 'Misión final: División celular',
+  },
+  startTutorial: {
+    en: 'Play Tutorial',
+    es: 'Jugar tutorial',
+  },
+  tutorialBadge: {
+    en: 'Training Level',
+    es: 'Nivel de práctica',
+  },
+  navControlsOpacity: {
+    en: 'Navigation Controls Opacity',
+    es: 'Transparencia de controles de navegación',
+  },
+  sideQuestsAndPowerUps: {
+    en: 'Side Quests & Power-Ups in This Mission',
+    es: 'Misiones secundarias y mejoras en esta misión',
+  },
+  activePowerUpsLabel: {
+    en: 'Active Power-Ups',
+    es: 'Mejoras activas',
+  },
+  cascadePhaseBanner: {
+    en: '3D Schematic Cascade · Coupling Pathway',
+    es: 'Cascada esquemática 3D · Acoplando la vía',
+  },
+  cascadeAssemblingLabel: {
+    en: 'Coupling complexes into 3D schematic pathway',
+    es: 'Acoplando complejos en una vía esquemática tridimensional',
   },
 } as const;
 

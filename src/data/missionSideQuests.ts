@@ -12,6 +12,7 @@ import {
   STANDARD_SIX_STAGE_OUTER_RING,
   type OuterRingSpec,
 } from './../engine/collision';
+import { TUTORIAL_MISSION_ID, TUTORIAL_SIDE_QUEST_META } from './missionTutorial';
 
 export interface MissionSideQuestMeta {
   missionId: string;
@@ -1755,6 +1756,9 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
 };
 
 export function getMissionSideQuestMeta(missionId: string): MissionSideQuestMeta {
+  if (missionId === TUTORIAL_MISSION_ID) {
+    return TUTORIAL_SIDE_QUEST_META;
+  }
   return (
     SIDE_QUEST_CONFIGS[missionId]?.meta ??
     SIDE_QUEST_CONFIGS['from-gene-to-signal'].meta
@@ -1771,6 +1775,14 @@ export function createMissionSideQuestEntities(
   const positions = computeOuterRingPositions(activeRing);
   const total = cfg.stations.length;
 
+  const factorPowerUps: Record<LimitingFactorKind, 'growth' | 'omni_tool' | 'speed_boost'> = {
+    atp: 'speed_boost',
+    materials: 'growth',
+    folding: 'omni_tool',
+    membrane: 'growth',
+    redox_stress: 'omni_tool',
+  };
+
   return cfg.stations.map((station, idx) => ({
     id: `${missionId}-${station.idSuffix}`,
     atlasId: station.atlasId,
@@ -1780,6 +1792,7 @@ export function createMissionSideQuestEntities(
     sideQuestTitle: cfg.meta.title,
     sideQuestWhy: station.why,
     limitingFactor: station.limitingFactor,
+    powerUpReward: factorPowerUps[station.limitingFactor],
     name: station.name,
     compartment: station.compartment,
     functionDesc: station.functionDesc,

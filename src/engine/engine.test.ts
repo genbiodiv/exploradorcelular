@@ -36,7 +36,18 @@ import {
   GARBAGE_INITIAL_CELLULAR,
   GARBAGE_STAGES,
 } from '../data/missionGarbage';
-import { PLAYABLE_MISSIONS, PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
+import {
+  VICTORY_CELEBRATION_DURATION_SEC,
+  VICTORY_CELEBRATION_REDUCED_SEC,
+  computeSchematicCascadePositions,
+  computeVictoryCelebrationFrame,
+} from './victoryCinematics';
+import {
+  PLAYABLE_MISSIONS,
+  PLAYABLE_MISSION_LIST,
+  getMissionBlueprint,
+  isPlayableMissionId,
+} from '../data/missionRegistry';
 import { MISSION_CATALOG, ORGANELLES } from '../data/organelles';
 import { MOLECULAR_ATLAS } from '../data/molecules';
 import {
@@ -52,7 +63,18 @@ import {
   LOBBY_CELL_RADIUS,
   resolveKeyboardSwimAndRotate,
 } from './topology';
-import { computeVictoryCelebrationFrame } from './victoryCinematics';
+import { TUTORIAL_MISSION_ID } from '../data/missionTutorial';
+import {
+  POWERUP_ORDER,
+  POWERUP_SPECS,
+  createEmptyPowerUps,
+  getPlayerPowerUpMultipliers,
+  grantPowerUp,
+  hasAnyActivePowerUp,
+  isOmniToolActive,
+  tickPowerUps,
+} from './powerUps';
+import { getMissionChallengePreviews } from '../data/missionChallenges';
 import {
   MISSION_REWARDS,
   getAllConcepts,
@@ -680,35 +702,73 @@ test('3D cytosolic swimming follows look pitch, vertical rise/dive inputs, and s
   assert.ok(labClamped.y >= labFloor + 1.24);
 });
 
-test('victory celebration choreographer runs Act 1 3D pathway recap then Act 2 full 360-degree Mario 64 hero orbit with relic reveal', () => {
+test('victory celebration choreographer runs slower 3-act recap, 3D schematic pathway cascade docking, and 360-degree hero orbit', () => {
+  assert.ok(
+    VICTORY_CELEBRATION_DURATION_SEC >= 18,
+    `Expected slower end-of-mission celebration >= 18s, got ${VICTORY_CELEBRATION_DURATION_SEC}`
+  );
+  assert.ok(VICTORY_CELEBRATION_REDUCED_SEC >= 8);
+
   const bp = PLAYABLE_MISSIONS['the-silent-gene'];
   const entities = bp.createEntities();
   const heroAnchor = { x: 0, y: 2.2, z: -50 };
 
-  // Act 1: touches every stage sequentially with relic still hidden
-  const early = computeVictoryCelebrationFrame(0.05, bp.stages, entities, heroAnchor, 0);
+  // Act 1 (0..0.34): In-place pathway recap with relic hidden and cascade undocked
+  const early = computeVictoryCelebrationFrame(0.02, bp.stages, entities, heroAnchor, 0);
   assert.equal(early.phase, 'recap');
   assert.equal(early.activeRecapStageIndex, 0);
   assert.equal(early.relicVisible, false);
+  assert.equal(early.cascadePositions.length, bp.stages.length);
+  assert.equal(early.cascadeDockProgress.every((d) => d === 0), true);
 
-  const midRecap = computeVictoryCelebrationFrame(0.55, bp.stages, entities, heroAnchor, 0);
-  assert.equal(midRecap.phase, 'recap');
-  assert.ok(midRecap.activeRecapStageIndex >= bp.stages.length - 2);
-  assert.equal(midRecap.relicVisible, false);
+  const lateRecap = computeVictoryCelebrationFrame(0.30, bp.stages, entities, heroAnchor, 0);
+  assert.equal(lateRecap.phase, 'recap');
+  assert.ok(lateRecap.activeRecapStageIndex >= bp.stages.length - 2);
+  assert.equal(lateRecap.relicVisible, false);
 
-  // Act 2: Super Mario 64 full 360° orbit around heroAnchor + relic materialization
+  // Act 2 (0.34..0.76): 3D Schematic Pathway Cascade — objects lift, couple into sockets, and fire a directional wave
+  const cascadeStart = computeVictoryCelebrationFrame(0.40, bp.stages, entities, heroAnchor, 0);
+  assert.equal(cascadeStart.phase, 'cascade');
+  assert.equal(cascadeStart.relicVisible, false);
+  assert.ok(cascadeStart.cascadeDockProgress[0] > 0, 'First complex should start lifting into its 3D cascade socket');
+
+  const cascadeMid = computeVictoryCelebrationFrame(0.62, bp.stages, entities, heroAnchor, 0);
+  assert.equal(cascadeMid.phase, 'cascade');
+  assert.ok(
+    cascadeMid.cascadeDockProgress.every((d) => d >= 0.95),
+    'All complexes should couple into their 3D schematic sockets by mid-cascade'
+  );
+  assert.ok(cascadeMid.cascadeConnectorProgress > 0.5, 'Directional 3D conduits should illuminate during cascade');
+  assert.ok(cascadeMid.cascadeSignalIndex >= 0);
+
+  // Schematic cascade positions must be elevated above hero and spatially distinct
+  const slots = computeSchematicCascadePositions(bp.stages.length, heroAnchor, 0);
+  assert.equal(slots.length, bp.stages.length);
+  for (let i = 0; i < slots.length; i++) {
+    assert.ok(slots[i].y > heroAnchor.y + 2.5, `Cascade slot ${i} should hover above hero`);
+    if (i > 0) {
+      const gap = Math.hypot(
+        slots[i].x - slots[i - 1].x,
+        slots[i].y - slots[i - 1].y,
+        slots[i].z - slots[i - 1].z
+      );
+      assert.ok(gap >= 1.5, `Adjacent cascade sockets should stay cleanly separated (got ${gap.toFixed(2)})`);
+    }
+  }
+
+  // Act 3 (0.76..1.0): Full 360° hero orbit + relic reveal while coupled cascade remains assembled overhead
   const orbitAngles: number[] = [];
-  for (const p of [0.64, 0.73, 0.82, 0.91, 0.99]) {
+  for (const p of [0.78, 0.84, 0.90, 0.95, 0.99]) {
     const f = computeVictoryCelebrationFrame(p, bp.stages, entities, heroAnchor, 0);
     assert.equal(f.phase, 'orbit');
     assert.equal(f.relicVisible, true);
     assert.ok(f.relicScale > 0);
+    assert.equal(f.cascadeDockProgress.every((d) => d === 1), true);
     const angle = Math.atan2(f.cameraPos.x - heroAnchor.x, f.cameraPos.z - heroAnchor.z);
     orbitAngles.push(angle);
   }
-  // Confirm camera visits both +X and -X hemispheres and both +Z and -Z hemispheres around hero
   const orbitSamples = Array.from({ length: 16 }, (_, i) => {
-    const p = 0.62 + (i / 15) * 0.38;
+    const p = 0.77 + (i / 15) * 0.23;
     return computeVictoryCelebrationFrame(p, bp.stages, entities, heroAnchor, 0);
   });
   const xs = orbitSamples.map((s) => s.cameraPos.x - heroAnchor.x);
@@ -1575,3 +1635,130 @@ test('overarching cell-life narrative frames purpose of life, molecular shrinkin
   assert.equal(finale.readyForFinalMission, true);
   assert.equal(finale.progressPct, 100);
 });
+
+test('game title translates cleanly between English and Spanish', () => {
+  assert.equal(UI_STRINGS.title.en, 'The Inner Life of the Cell');
+  assert.equal(UI_STRINGS.title.es, 'La vida interna de la célula');
+});
+
+test('timed Power-Ups scale growth, speed, and unlock Universal Omni-Tool across molecular interactions', () => {
+  assert.deepEqual(POWERUP_ORDER, ['growth', 'omni_tool', 'speed_boost']);
+  let p = createEmptyPowerUps();
+  assert.equal(hasAnyActivePowerUp(p), false);
+  assert.equal(isOmniToolActive(p), false);
+  assert.deepEqual(getPlayerPowerUpMultipliers(p), {
+    scaleMultiplier: 1,
+    reachMultiplier: 1,
+    speedMultiplier: 1,
+    fovBonus: 0,
+    omniToolActive: false,
+  });
+
+  // Grant all three timed power-ups
+  p = grantPowerUp(p, 'growth');
+  p = grantPowerUp(p, 'speed_boost');
+  p = grantPowerUp(p, 'omni_tool');
+  assert.equal(hasAnyActivePowerUp(p), true);
+  assert.equal(isOmniToolActive(p), true);
+
+  const mult = getPlayerPowerUpMultipliers(p);
+  assert.ok(mult.scaleMultiplier > 1.35, 'Growth power-up must enlarge player avatar');
+  assert.ok(mult.reachMultiplier > 1.2, 'Growth power-up must extend molecular reach');
+  assert.ok(mult.speedMultiplier > 1.5, 'Speed boost power-up must accelerate movement');
+  assert.ok(mult.fovBonus > 0, 'Speed boost power-up must widen FOV');
+  assert.equal(mult.omniToolActive, true);
+
+  // Verify Omni-Tool lets ANY non-scanner tool succeed on a stage requiring a different tool
+  const bp = PLAYABLE_MISSIONS['from-gene-to-signal'];
+  const runtime = createMissionRuntime(
+    bp.id,
+    bp.createEntities(),
+    bp.stages.length,
+    bp.createInitialCellular(false)
+  );
+  // Stage 0 requires 'catalyst', but with omni_tool active 'degrader' succeeds!
+  const withOmni = evaluateMolecularInteraction(runtime, 'g2s_chromatin', 'degrader', p);
+  assert.equal(withOmni.feedback.ok, true);
+  assert.equal(withOmni.nextState.currentStageIndex, 1);
+
+  // Reticle cue also reports ready when omniToolActive is true
+  const chromatin = runtime.entities.find((e) => e.id === 'g2s_chromatin')!;
+  const omniCue = evaluateReticleCue(chromatin, 'degrader', 0, runtime.cellular, chromatin.name, true);
+  assert.equal(omniCue.status, 'ready');
+
+  // Ticking down eventually expires all active power-ups cleanly
+  const expired = tickPowerUps(p, POWERUP_SPECS.growth.durationSec + 10);
+  assert.equal(hasAnyActivePowerUp(expired), false);
+  assert.equal(isOmniToolActive(expired), false);
+});
+
+test('all 13 missions spawn contextual difficulty side-quest pods with valid start-screen previews and Power-Up rewards', () => {
+  const seenCategories = new Set<string>();
+  const seenRewards = new Set<string>();
+
+  for (const bp of PLAYABLE_MISSION_LIST) {
+    const previews = getMissionChallengePreviews(bp.id);
+    assert.equal(previews.length, 3, `${bp.id} should expose 3 contextual side-quest previews on its start screen`);
+
+    const entities = bp.createEntities();
+    const challengePods = entities.filter((e) => e.stageIndex === -3);
+    assert.equal(challengePods.length, 3, `${bp.id} should spawn 3 contextual challenge pods`);
+
+    for (const pod of challengePods) {
+      assert.ok(pod.challengeCategory, `${pod.id} missing challengeCategory`);
+      assert.ok(pod.powerUpReward, `${pod.id} missing powerUpReward`);
+      seenCategories.add(pod.challengeCategory!);
+      seenRewards.add(pod.powerUpReward!);
+      assert.equal(
+        isInsideZones(pod.position.x, pod.position.z, bp.zones),
+        true,
+        `${bp.id} challenge pod ${pod.id} out of bounds`
+      );
+    }
+
+    // Completing a challenge pod grants its Power-Up reward and marks it completed
+    const runtime = createMissionRuntime(bp.id, entities, bp.stages.length, bp.createInitialCellular(false));
+    const pod = challengePods[0];
+    const res = evaluateMolecularInteraction(runtime, pod.id, pod.requiredTool);
+    assert.equal(res.feedback.ok, true, `${bp.id} challenge pod ${pod.id} failed: ${res.feedback.message.en}`);
+    assert.equal(res.feedback.grantedPowerUp, pod.powerUpReward);
+    assert.equal(res.nextState.entities.find((e) => e.id === pod.id)?.completed, true);
+  }
+
+  // Confirm all 4 requested side-quest types and all 3 power-up rewards appear across the campaign
+  assert.equal(seenCategories.size, 4, 'Campaign must cover misfolded_protein, component_repair, sugar_atp, and protein_synthesis');
+  assert.equal(seenRewards.size, 3, 'Campaign must award growth, omni_tool, and speed_boost power-ups');
+});
+
+test('dedicated 3D tutorial level is playable end-to-end, has valid atlas & bounds, and stays isolated from the 13-mission division counter', () => {
+  assert.equal(PLAYABLE_MISSION_LIST.length, 13, 'Tutorial must not inflate the 13 core campaign missions');
+  assert.equal(isPlayableMissionId(TUTORIAL_MISSION_ID), true);
+
+  const tut = getMissionBlueprint(TUTORIAL_MISSION_ID);
+  assert.ok(tut, 'Tutorial blueprint must be retrievable via getMissionBlueprint');
+  assert.equal(tut!.stages.length, 4);
+
+  const entities = tut!.createEntities();
+  const atlasIds = new Set(MOLECULAR_ATLAS.map((a) => a.id));
+  for (const e of entities) {
+    assert.equal(isInsideZones(e.position.x, e.position.z, tut!.zones), true, `Tutorial entity ${e.id} out of bounds`);
+    assert.ok(atlasIds.has(e.atlasId), `Tutorial entity ${e.id} unknown atlasId ${e.atlasId}`);
+  }
+
+  // Complete tutorial end-to-end
+  let runtime = createMissionRuntime(tut!.id, entities, tut!.stages.length, tut!.createInitialCellular(false));
+  for (const stage of tut!.stages) {
+    const target = runtime.entities.find((e) => e.id === stage.targetEntityId)!;
+    const res = evaluateMolecularInteraction(runtime, target.id, target.requiredTool);
+    assert.equal(res.feedback.ok, true, `Tutorial stage ${stage.index + 1} failed: ${res.feedback.message.en}`);
+    runtime = res.nextState;
+  }
+  assert.equal(runtime.completed, true);
+
+  // Welcome, reward, and side-quest metadata resolve cleanly for tutorial
+  assert.equal(getMissionWelcome(TUTORIAL_MISSION_ID).missionId, TUTORIAL_MISSION_ID);
+  assert.equal(getMissionReward(TUTORIAL_MISSION_ID).missionId, TUTORIAL_MISSION_ID);
+  assert.equal(getMissionSideQuestMeta(TUTORIAL_MISSION_ID).missionId, TUTORIAL_MISSION_ID);
+  assert.ok(getMissionChallengePreviews(TUTORIAL_MISSION_ID).length >= 2);
+});
+

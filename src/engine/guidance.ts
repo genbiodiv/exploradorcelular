@@ -177,10 +177,12 @@ export function evaluateReticleCue(
   selectedTool: MolecularToolId,
   currentStageIndex: number,
   cellular: CellularDynamicsState,
-  activeTargetName?: { en: string; es: string }
+  activeTargetName?: { en: string; es: string },
+  omniToolActive = false
 ): ReticleCue {
   const reqTool =
     MOLECULAR_TOOLS.find((m) => m.id === entity.requiredTool) ?? MOLECULAR_TOOLS[1];
+  const toolMatches = selectedTool === entity.requiredTool || (omniToolActive && selectedTool !== 'scanner');
 
   if (selectedTool === 'scanner') {
     return {
@@ -191,6 +193,57 @@ export function evaluateReticleCue(
         es: `[E / Clic] Ver ficha · Necesita ${reqTool.name.es} [${reqTool.keyHint}] para actuar`,
       },
       accentColor: '#5cd6c8',
+    };
+  }
+
+  // Contextual Side-Quest Challenge Pods (stageIndex === -3) & Outer Supply Circle (stageIndex === -2)
+  if (entity.stageIndex === -3 || entity.stageIndex === -2) {
+    if (entity.completed && entity.stageIndex === -3) {
+      return {
+        status: 'completed',
+        badge: { en: 'Side Quest Completed', es: 'Misión secundaria completada' },
+        detail: {
+          en: 'Reward & power-up collected. Continue along the main pathway!',
+          es: 'Recompensa y mejora recogidas. ¡Continúa por el recorrido principal!',
+        },
+        accentColor: '#34d399',
+      };
+    }
+    if (toolMatches) {
+      return {
+        status: 'utility',
+        badge: {
+          en:
+            entity.stageIndex === -3
+              ? omniToolActive
+                ? 'Side Quest Ready · Omni-Tool Power-Up'
+                : 'Side Quest Ready · Grants Power-Up'
+              : 'Supply Station Ready · +Power-Up',
+          es:
+            entity.stageIndex === -3
+              ? omniToolActive
+                ? 'Secundaria lista · Herramienta universal'
+                : 'Secundaria lista · Otorga mejora'
+              : 'Estación lista · +Mejora',
+        },
+        detail: {
+          en: `[E / Click] Activate with ${omniToolActive ? 'any work tool' : reqTool.name.en} · [RMB] Scan`,
+          es: `[E / Clic] Activar con ${omniToolActive ? 'cualquier herramienta' : reqTool.name.es} · [Clic der.] Ver detalles`,
+        },
+        accentColor: '#fbbf24',
+      };
+    }
+    return {
+      status: 'wrong_tool',
+      badge: {
+        en: `Side Quest · Switch to ${reqTool.name.en} [${reqTool.keyHint}]`,
+        es: `Secundaria · Cambia a ${reqTool.name.es} [${reqTool.keyHint}]`,
+      },
+      detail: {
+        en: `Press [${reqTool.keyHint}] then [E] or Click to refill reserves & unlock a Power-Up!`,
+        es: `Pulsa [${reqTool.keyHint}] y luego [E] o clic para recargar reservas y activar una mejora.`,
+      },
+      accentColor: '#fbbf24',
     };
   }
 
@@ -207,7 +260,7 @@ export function evaluateReticleCue(
         accentColor: '#34d399',
       };
     }
-    if (selectedTool === entity.requiredTool) {
+    if (toolMatches) {
       return {
         status: 'utility',
         badge: {
@@ -291,7 +344,7 @@ export function evaluateReticleCue(
     };
   }
 
-  if (selectedTool !== entity.requiredTool) {
+  if (!toolMatches) {
     return {
       status: 'wrong_tool',
       badge: {
@@ -309,8 +362,12 @@ export function evaluateReticleCue(
   return {
     status: 'ready',
     badge: {
-      en: `Ready · ${reqTool.name.en} (${entity.atpCost} ATP)`,
-      es: `Listo · ${reqTool.name.es} (${entity.atpCost} ATP)`,
+      en: omniToolActive
+        ? `Ready · Universal Omni-Tool (${entity.atpCost} ATP)`
+        : `Ready · ${reqTool.name.en} (${entity.atpCost} ATP)`,
+      es: omniToolActive
+        ? `Listo · Herramienta universal (${entity.atpCost} ATP)`
+        : `Listo · ${reqTool.name.es} (${entity.atpCost} ATP)`,
     },
     detail: {
       en: '[E / Click] Execute Molecular Action · [RMB] Deep Scan',

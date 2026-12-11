@@ -22,8 +22,12 @@ import {
   Zap,
   CheckCircle2,
   Sparkles,
+  Maximize2,
+  Wand2,
+  Gauge,
 } from 'lucide-react';
 import type {
+  ActivePowerUps,
   BiologicalZoomLevel,
   CameraMode,
   CellularDynamicsState,
@@ -58,6 +62,8 @@ import { BIOLOGICAL_ZOOM_ORDER, getZoomSpec } from '../engine/zoomScale';
 import { getNonMissionStructureById } from '../engine/colorAwakening';
 import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { getNarrativeProgressBeat } from '../data/narrative';
+import { POWERUP_ORDER, POWERUP_SPECS, isOmniToolActive } from '../engine/powerUps';
+import { SIDE_QUEST_CATEGORY_COLORS, SIDE_QUEST_CATEGORY_LABELS } from '../data/missionChallenges';
 
 interface GameHUDProps {
   worldMode: WorldMode;
@@ -107,6 +113,7 @@ interface GameHUDProps {
   zoomLevel: BiologicalZoomLevel;
   onSetZoomLevel: (level: BiologicalZoomLevel) => void;
   sideQuestMeta: MissionSideQuestMeta | null;
+  activePowerUps: ActivePowerUps;
 }
 
 function renderToolIcon(toolId: MolecularToolId, color: string) {
@@ -203,6 +210,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   zoomLevel,
   onSetZoomLevel,
   sideQuestMeta,
+  activePowerUps,
 }) => {
   const lang = settings.language;
   const aesthetic = settings.visualAesthetic ?? 'ink_paper';
@@ -236,7 +244,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           selectedTool,
           missionStageIndex,
           cellular,
-          activeStageEntity?.name
+          activeStageEntity?.name,
+          isOmniToolActive(activePowerUps)
         )
       : null;
 
@@ -247,6 +256,28 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           .sort((a, b) => (a.sideQuestStepIndex ?? 0) - (b.sideQuestStepIndex ?? 0))
       : [];
   const sideQuestCompletedCount = sideQuestEntities.filter((e) => e.completed).length;
+
+  const challengeSideQuests =
+    worldMode === 'mission' ? missionEntities.filter((e) => e.stageIndex === -3) : [];
+  const challengeCompletedCount = challengeSideQuests.filter((e) => e.completed).length;
+  const nearestChallenge = (() => {
+    const remaining = challengeSideQuests.filter((e) => !e.completed);
+    if (remaining.length === 0) return null;
+    return remaining.reduce((best, cur) => {
+      const db = Math.hypot(best.position.x - playerPos.x, best.position.z - playerPos.z);
+      const dc = Math.hypot(cur.position.x - playerPos.x, cur.position.z - playerPos.z);
+      return dc < db ? cur : best;
+    }, remaining[0]);
+  })();
+  const nearestChallengeBearing = nearestChallenge
+    ? computeRelativeBearing(playerPos, playerYaw, nearestChallenge.position, 2.2)
+    : null;
+  const activePowerUpEntries = POWERUP_ORDER.filter((k) => (activePowerUps[k] ?? 0) > 0).map((k) => ({
+    kind: k,
+    remainingSec: activePowerUps[k],
+    spec: POWERUP_SPECS[k],
+  }));
+  const omniActive = isOmniToolActive(activePowerUps);
 
   // Rank cellular reserves from lowest to highest to steer the player to whichever Outer Supply Circle station helps most
   const reserveScores: Array<{ factor: LimitingFactorKind; score: number }> = [
@@ -313,6 +344,34 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none ui-scaled">
+      {/* TOP-CENTER ACTIVE POWER-UPS BAR (Growth / Universal Omni-Tool / Kinetic Surge countdowns) */}
+      {activePowerUpEntries.length > 0 && (
+        <div
+          data-testid="active-powerups-bar"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-2 pointer-events-none max-w-[92vw]"
+        >
+          {activePowerUpEntries.map(({ kind, remainingSec, spec }) => (
+            <div
+              key={kind}
+              data-testid={`active-powerup-${kind}`}
+              className="px-3 py-1 rounded-full bg-[#061824]/92 border shadow-lg flex items-center gap-1.5 text-xs font-semibold text-white"
+              style={{ borderColor: `${spec.accentColor}aa` }}
+            >
+              {kind === 'growth' ? (
+                <Maximize2 className="w-3.5 h-3.5 shrink-0" style={{ color: spec.accentColor }} />
+              ) : kind === 'omni_tool' ? (
+                <Wand2 className="w-3.5 h-3.5 shrink-0" style={{ color: spec.accentColor }} />
+              ) : (
+                <Gauge className="w-3.5 h-3.5 shrink-0" style={{ color: spec.accentColor }} />
+              )}
+              <span style={{ color: spec.accentColor }}>{t(spec.shortLabel, lang)}</span>
+              <span className="font-mono-num text-[11px] text-[#e6f7fa] bg-white/10 px-1.5 py-0.5 rounded-full">
+                {Math.ceil(remainingSec)}s
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       {/* World-projected Organelle & Non-Mission Structure Labels in Cell Lobby */}
       {worldMode === 'lobby' &&
         settings.showOrganelleLabels &&
@@ -735,6 +794,66 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6ee7b7]">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{t(UI_STRINGS.supplyComplete, lang)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* In-path Contextual Side Quests & Power-Up Pods (misfolded proteins, repair, sugar/ATP, protein synthesis) */}
+            {worldMode === 'mission' && challengeSideQuests.length > 0 && (
+              <div
+                data-testid="challenge-sidequest-card"
+                className="pt-2 border-t border-[#fbbf24]/20 space-y-1 text-[11px]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#fbbf24]">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {lang === 'en' ? 'Side Quests & Power-Ups' : 'Secundarias y mejoras'}
+                    </span>
+                  </span>
+                  <span className="font-mono-num text-[10px] text-[#fde68a]">
+                    {challengeCompletedCount}/{challengeSideQuests.length}
+                  </span>
+                </div>
+                {nearestChallenge && nearestChallengeBearing ? (
+                  <div className="text-[10.5px] leading-snug text-[#d7f1ec]">
+                    <span
+                      className="font-mono-num font-semibold mr-1"
+                      style={{
+                        color: nearestChallenge.challengeCategory
+                          ? SIDE_QUEST_CATEGORY_COLORS[nearestChallenge.challengeCategory]
+                          : '#fbbf24',
+                      }}
+                    >
+                      {nearestChallengeBearing.arrow}{' '}
+                      {formatDistanceLabel(nearestChallengeBearing.distance, lang)}
+                    </span>
+                    <span className="font-medium text-white">
+                      {t(nearestChallenge.name, lang)}
+                    </span>
+                    {nearestChallenge.powerUpReward && (
+                      <span
+                        className="ml-1.5 font-semibold"
+                        style={{ color: POWERUP_SPECS[nearestChallenge.powerUpReward].accentColor }}
+                      >
+                        · {t(POWERUP_SPECS[nearestChallenge.powerUpReward].badgeText, lang)}
+                      </span>
+                    )}
+                    {nearestChallenge.challengeCategory && (
+                      <div className="text-[9.5px] text-[#9ec4ce]">
+                        {t(SIDE_QUEST_CATEGORY_LABELS[nearestChallenge.challengeCategory], lang)}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-1 text-[10.5px] text-[#6ee7b7] font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {lang === 'en'
+                        ? 'All mission side quests cleared!'
+                        : '¡Todas las misiones secundarias completadas!'}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1335,6 +1454,16 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
       {/* BOTTOM-CENTER: Collapsible Molecular Tool Dock */}
       <div className="fixed bottom-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none max-w-[97vw]">
+        {omniActive && (
+          <div className="mb-1 px-2.5 py-0.5 rounded-full bg-[#fbbf24] text-[#05141c] font-display font-bold text-[10px] shadow-md flex items-center gap-1">
+            <Wand2 className="w-3 h-3" />
+            <span>
+              {lang === 'en'
+                ? 'Universal Omni-Tool Active — Any Work Tool [2–6] Succeeds!'
+                : 'Herramienta universal activa — ¡Cualquier herramienta [2–6] sirve!'}
+            </span>
+          </div>
+        )}
         {/* Collapsible Molecular Tool Dock */}
         <div className="flex flex-col items-center pointer-events-auto">
           <button

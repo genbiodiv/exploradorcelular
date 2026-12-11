@@ -11,6 +11,12 @@ import {
 import type { Language, LocalizedText } from '../types/game';
 import type { MissionWelcomeBriefing, ProteinPortraitKind } from '../data/missionWelcomes';
 import type { MissionSideQuestMeta } from '../data/missionSideQuests';
+import {
+  getMissionChallengePreviews,
+  SIDE_QUEST_CATEGORY_COLORS,
+  SIDE_QUEST_CATEGORY_LABELS,
+} from '../data/missionChallenges';
+import { POWERUP_SPECS } from '../engine/powerUps';
 import { UI_STRINGS, t } from '../i18n/translations';
 
 interface MissionWelcomeModalProps {
@@ -205,6 +211,7 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
 
   const headingId = `mission-welcome-heading-${briefing.missionId}`;
   const isLastStep = stepIndex === totalSteps - 1;
+  const challengePreviews = getMissionChallengePreviews(briefing.missionId);
 
   const stepMeta = [
     {
@@ -365,6 +372,58 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
                     {stepMeta.extra.title}:
                   </span>
                   <span className="text-[#c6e5ec]">{stepMeta.extra.text}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Contextual Side Quests & Power-Up Rewards preview on Mission Start screen */}
+            {challengePreviews.length > 0 && (
+              <div
+                data-testid="mission-welcome-sidequests"
+                className="pt-2.5 border-t border-[#5cd6c8]/18 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#fbbf24]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t(UI_STRINGS.sideQuestsAndPowerUps, lang)}</span>
+                  </span>
+                  <span className="text-[10px] font-mono-num text-[#9ec4ce]">
+                    {challengePreviews.length}{' '}
+                    {lang === 'en' ? 'optional' : 'opcionales'}
+                  </span>
+                </div>
+                <div
+                  className={`grid grid-cols-1 ${
+                    challengePreviews.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
+                  } gap-1.5`}
+                >
+                  {challengePreviews.map((sq) => {
+                    const catColor = SIDE_QUEST_CATEGORY_COLORS[sq.category];
+                    const pwr = POWERUP_SPECS[sq.powerUpReward];
+                    return (
+                      <div
+                        key={sq.id}
+                        className="rounded-lg bg-[#0b202e]/90 border border-[#5cd6c8]/20 px-2.5 py-1.5 space-y-0.5"
+                      >
+                        <div
+                          className="text-[10px] font-bold uppercase tracking-wide truncate"
+                          style={{ color: catColor }}
+                        >
+                          {t(SIDE_QUEST_CATEGORY_LABELS[sq.category], lang)}
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#eef8fa] leading-tight line-clamp-1">
+                          {t(sq.name, lang)}
+                        </div>
+                        <div
+                          className="text-[10px] font-semibold inline-flex items-center gap-1 pt-0.5"
+                          style={{ color: pwr.accentColor }}
+                        >
+                          <Zap className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{t(pwr.badgeText, lang)}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

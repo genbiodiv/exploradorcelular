@@ -1,4 +1,5 @@
 import type { LocalizedText } from '../types/game';
+import { TUTORIAL_MISSION_ID, TUTORIAL_REWARD } from './missionTutorial';
 
 export type RelicShapeKind = 'crystal' | 'helix' | 'ring' | 'prism' | 'cage' | 'crown';
 
@@ -542,6 +543,9 @@ export const MISSION_REWARDS: MissionRewardBundle[] = [
 ];
 
 export function getMissionReward(missionId: string): MissionRewardBundle {
+  if (missionId === TUTORIAL_MISSION_ID) {
+    return TUTORIAL_REWARD;
+  }
   return (
     MISSION_REWARDS.find((r) => r.missionId === missionId) ?? MISSION_REWARDS[0]
   );

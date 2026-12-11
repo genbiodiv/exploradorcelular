@@ -55,7 +55,13 @@ import {
   LOBBY_CELL_RADIUS,
   resolveKeyboardSwimAndRotate,
 } from '../engine/topology';
-import { computeVictoryCelebrationFrame } from '../engine/victoryCinematics';
+import {
+  computeSchematicCascadePositions,
+  computeVictoryCelebrationFrame,
+  VICTORY_CELEBRATION_DURATION_SEC,
+  VICTORY_CELEBRATION_REDUCED_SEC,
+} from '../engine/victoryCinematics';
+import type { PlayerPowerUpMultipliers } from '../engine/powerUps';
 import { computeCellDivisionFrame } from '../engine/cellDivisionCinematics';
 import { buildRelicModel } from './relicBuilder';
 import {
@@ -258,19 +264,41 @@ export class CellWorldRenderer {
   private lastMoveForward = 0;
   private lastMoveStrafe = 0;
 
-  // In-place 3D Mission Victory Recap & Mario-64 360° Hero Orbit state
+  // In-place 3D Mission Victory Recap, 3D Schematic Pathway Cascade & 360° Hero Orbit state
   private victoryActive = false;
   private victoryElapsed = 0;
-  private victoryDuration = 6.8;
+  private victoryDuration = VICTORY_CELEBRATION_DURATION_SEC;
   private victoryHeroAnchor: Vec3 = { x: 0, y: 2.2, z: 0 };
   private victoryHeroBaseYaw = 0;
   private victoryLastBurstStage = -1;
+  private victoryLastCascadeBurstStage = -1;
   private victoryLastHudEmit = 0;
   private victoryOrbGroup: THREE.Group | null = null;
   private victoryRelicGroup: THREE.Group | null = null;
+  private victoryCascadeGroup: THREE.Group | null = null;
+  private victoryCascadeSockets: THREE.Mesh[] = [];
+  private victoryCascadeConduits: THREE.Mesh[] = [];
+  private victoryCascadeArrowheads: THREE.Mesh[] = [];
+  private victoryOriginalStageTransforms = new Map<
+    string,
+    { pos: THREE.Vector3; scale: THREE.Vector3 }
+  >();
   private victoryStartMs = 0;
   private victoryOnProgress: ((snap: VictoryCelebrationHudState) => void) | null = null;
   private victoryOnComplete: (() => void) | null = null;
+
+  // Timed Power-Up 3D Multipliers (Growth scale/reach, Kinetic Surge swim speed & FOV)
+  private powerUpTarget: PlayerPowerUpMultipliers = {
+    scaleMultiplier: 1.0,
+    reachMultiplier: 1.0,
+    speedMultiplier: 1.0,
+    fovBonus: 0,
+    omniToolActive: false,
+  };
+  private powerUpScaleCurrent = 1.0;
+  private powerUpReachCurrent = 1.0;
+  private powerUpSpeedCurrent = 1.0;
+  private powerUpFovCurrent = 0;
 
   // Grand Finale 3D Cell Division (Mitosis & Cytokinesis) state & rig references
   private divisionActive = false;
@@ -1828,7 +1856,10 @@ export class CellWorldRenderer {
   }
 
   /**
-   * Launches the in-place 3D Mission Victory Recap & Super Mario 64–style 360° Hero Orbit.
+   * Launches the 3-Act 3D Mission Victory Celebration:
+   * Act 1: Deliberate 3D recap sweep across completed stages.
+   * Act 2: Lifts & couples all completed complexes into an elevated 3D Schematic Pathway Cascade with directional conduits.
+   * Act 3: Slow 360° hero orbit + floating 3D Mission Relic reveal.
    */
   public startVictoryCelebration(
     relic: MissionRelic,
@@ -1839,7 +1870,9 @@ export class CellWorldRenderer {
     this.victoryActive = true;
     this.victoryElapsed = 0;
     this.victoryStartMs = performance.now();
-    this.victoryDuration = this.settings.reducedMotion ? 2.4 : 7.6;
+    this.victoryDuration = this.settings.reducedMotion
+      ? VICTORY_CELEBRATION_REDUCED_SEC
+      : VICTORY_CELEBRATION_DURATION_SEC;
     this.victoryHeroAnchor = {
       x: this.playerPos.x,
       y: Math.max(
@@ -1850,6 +1883,7 @@ export class CellWorldRenderer {
     };
     this.victoryHeroBaseYaw = this.playerYaw + this.sensorYawOffset;
     this.victoryLastBurstStage = -1;
+    this.victoryLastCascadeBurstStage = -1;
     this.victoryLastHudEmit = 0;
     this.victoryOnProgress = onProgress;
     this.victoryOnComplete = onComplete;
@@ -1860,33 +1894,44 @@ export class CellWorldRenderer {
       this.missionGuideBeacon.visible = false;
     }
 
-    // Build luminous 3D Pathway Recap Messenger Orb
+    // Save original labyrinth position/scale of every mission stage complex so we can couple them into the 3D cascade & restore afterward
+    this.victoryOriginalStageTransforms.clear();
+    for (const st of this.activeMissionStages) {
+      const handle = this.moleculeHandles.get(st.targetEntityId);
+      if (handle) {
+        this.victoryOriginalStageTransforms.set(st.targetEntityId, {
+          pos: handle.group.position.clone(),
+          scale: handle.group.scale.clone(),
+        });
+      }
+    }
+
+    // Build luminous 3D Pathway Recap & Cascade Messenger Orb
     const orbGroup = new THREE.Group();
     const coreOrb = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.45, 1),
-      new THREE.MeshStandardMaterial({
+      new THREE.IcosahedronGeometry(0.48, 1),
+      new THREE.MeshBasicMaterial({
         color: 0xfef08a,
-        emissive: 0xf59e0b,
-        emissiveIntensity: 1.65,
-        roughness: 0.15,
-        metalness: 0.25,
       })
     );
     const outerAura = new THREE.Mesh(
-      new THREE.TorusGeometry(0.75, 0.055, 8, 28),
+      new THREE.TorusGeometry(0.82, 0.06, 8, 28),
       new THREE.MeshBasicMaterial({
         color: 0x34d399,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.88,
         depthWrite: false,
       })
     );
-    const orbLight = new THREE.PointLight(0xfde047, 18, 16, 1.4);
+    const orbLight = new THREE.PointLight(0xfde047, 18, 18, 1.35);
     orbGroup.add(coreOrb, outerAura, orbLight);
     this.scene.add(orbGroup);
     this.victoryOrbGroup = orbGroup;
 
-    // Build floating 3D Mission Relic mesh (appears during Act 2 Mario 64 360° Hero Orbit)
+    // Build elevated 3D Schematic Pathway Cascade sockets & directional arrow conduits
+    this.buildVictoryCascadeRig();
+
+    // Build floating 3D Mission Relic mesh (appears during Act 3 360° Hero Orbit)
     const relicGroup = buildRelicModel(relic);
     relicGroup.visible = false;
     relicGroup.scale.setScalar(0.001);
@@ -1896,6 +1941,106 @@ export class CellWorldRenderer {
     this.victoryRelicGroup = relicGroup;
 
     onProgress({ phase: 'recap', progress: 0, activeRecapStageIndex: 0 });
+  }
+
+  private buildVictoryCascadeRig(): void {
+    const stageCount = Math.max(1, this.activeMissionStages.length);
+    const cascadePositions = computeSchematicCascadePositions(
+      stageCount,
+      this.victoryHeroAnchor,
+      this.victoryHeroBaseYaw
+    );
+
+    const group = new THREE.Group();
+    group.visible = false;
+    this.victoryCascadeSockets = [];
+    this.victoryCascadeConduits = [];
+    this.victoryCascadeArrowheads = [];
+
+    const isInk = this.activeVisualAesthetic === 'ink_paper';
+    const socketColor = isInk ? 0x111113 : 0x38bdf8;
+    const conduitColor = isInk ? 0x0ea5e9 : 0x5cd6c8;
+    const arrowColor = 0xfbbf24;
+
+    // 1. Schematic 3D docking socket rings & pedestals at every coupled step
+    for (let i = 0; i < cascadePositions.length; i++) {
+      const p = cascadePositions[i];
+      const socketRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.18, 0.085, 10, 32),
+        new THREE.MeshBasicMaterial({
+          color: socketColor,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false,
+        })
+      );
+      socketRing.position.set(p.x, p.y - 0.15, p.z);
+      socketRing.rotation.x = Math.PI / 2;
+      group.add(socketRing);
+      this.victoryCascadeSockets.push(socketRing);
+
+      // Vertical coupling halo pedestal ring below each socket
+      const innerHalo = new THREE.Mesh(
+        new THREE.CircleGeometry(0.95, 24),
+        new THREE.MeshBasicMaterial({
+          color: isInk ? 0x38bdf8 : 0x0ea5e9,
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      innerHalo.position.set(0, 0, -0.02);
+      socketRing.add(innerHalo);
+    }
+
+    // 2. Directional 3D conduit tubes + 3D arrowheads coupling Step i -> Step i+1
+    for (let i = 0; i < cascadePositions.length - 1; i++) {
+      const a = new THREE.Vector3(
+        cascadePositions[i].x,
+        cascadePositions[i].y,
+        cascadePositions[i].z
+      );
+      const b = new THREE.Vector3(
+        cascadePositions[i + 1].x,
+        cascadePositions[i + 1].y,
+        cascadePositions[i + 1].z
+      );
+      const mid = a.clone().lerp(b, 0.5);
+      mid.y += 0.42;
+
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      const tubeGeo = new THREE.TubeGeometry(curve, 18, 0.095, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: conduitColor,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      });
+      const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      group.add(tubeMesh);
+      this.victoryCascadeConduits.push(tubeMesh);
+
+      // Directional 3D cone arrowhead positioned at 62% along the conduit pointing toward Step i+1
+      const arrowPos = curve.getPoint(0.62);
+      const arrowTan = curve.getTangent(0.62).normalize();
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 0.62, 10),
+        new THREE.MeshBasicMaterial({
+          color: arrowColor,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false,
+        })
+      );
+      cone.position.copy(arrowPos);
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), arrowTan);
+      group.add(cone);
+      this.victoryCascadeArrowheads.push(cone);
+    }
+
+    this.scene.add(group);
+    this.victoryCascadeGroup = group;
   }
 
   public skipVictoryCelebration(): void {
@@ -1909,6 +2054,17 @@ export class CellWorldRenderer {
     this.victoryActive = false;
     this.victoryOnProgress = null;
     this.victoryOnComplete = null;
+
+    // Restore original labyrinth positions & scales of all stage complexes
+    for (const [entityId, saved] of this.victoryOriginalStageTransforms.entries()) {
+      const handle = this.moleculeHandles.get(entityId);
+      if (handle) {
+        handle.group.position.copy(saved.pos);
+        handle.group.scale.copy(saved.scale);
+      }
+    }
+    this.victoryOriginalStageTransforms.clear();
+
     if (this.victoryOrbGroup) {
       this.scene.remove(this.victoryOrbGroup);
       this.victoryOrbGroup = null;
@@ -1917,6 +2073,23 @@ export class CellWorldRenderer {
       this.scene.remove(this.victoryRelicGroup);
       this.victoryRelicGroup = null;
     }
+    if (this.victoryCascadeGroup) {
+      this.scene.remove(this.victoryCascadeGroup);
+      this.victoryCascadeGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry?.dispose();
+          if (Array.isArray(obj.material)) {
+            obj.material.forEach((m) => m.dispose());
+          } else {
+            obj.material?.dispose();
+          }
+        }
+      });
+      this.victoryCascadeGroup = null;
+    }
+    this.victoryCascadeSockets = [];
+    this.victoryCascadeConduits = [];
+    this.victoryCascadeArrowheads = [];
   }
 
   /**
@@ -2535,6 +2708,10 @@ export class CellWorldRenderer {
     this.renderer.setPixelRatio(clamped);
   }
 
+  public setPowerUpMultipliers(mults: PlayerPowerUpMultipliers): void {
+    this.powerUpTarget = { ...mults };
+  }
+
   public setTouchMove(vx: number, vz: number): void {
     this.touchMoveX = Math.max(-1, Math.min(1, vx));
     this.touchMoveZ = Math.max(-1, Math.min(1, vz));
@@ -2768,18 +2945,25 @@ export class CellWorldRenderer {
     const shakePitch = shakeSq > 0.001 ? Math.cos(this.elapsedSec * 47) * shakeSq * 0.022 : 0;
 
     const zoomSpec = getZoomSpec(this.zoomLevel);
-    const targetFov = this.zoomLevel === 'organelle' ? this.settings.fov : zoomSpec.fov;
+    const damp = this.settings.reducedMotion ? 1 : 1 - Math.exp(-7.5 * dt);
+    this.powerUpScaleCurrent += (this.powerUpTarget.scaleMultiplier - this.powerUpScaleCurrent) * damp;
+    this.powerUpReachCurrent += (this.powerUpTarget.reachMultiplier - this.powerUpReachCurrent) * damp;
+    this.powerUpSpeedCurrent += (this.powerUpTarget.speedMultiplier - this.powerUpSpeedCurrent) * damp;
+    this.powerUpFovCurrent += (this.powerUpTarget.fovBonus - this.powerUpFovCurrent) * damp;
+
+    const targetFov =
+      (this.zoomLevel === 'organelle' ? this.settings.fov : zoomSpec.fov) + this.powerUpFovCurrent;
     const targetPullback =
       this.worldMode === 'lobby' ? zoomSpec.cameraPullbackLobby : zoomSpec.cameraPullbackMission;
     const targetHeight =
-      this.worldMode === 'lobby'
+      (this.worldMode === 'lobby'
         ? zoomSpec.cameraHeightLobby
         : this.zoomLevel === 'whole_cell'
           ? 6.2
-          : 0;
+          : 0) +
+      (this.powerUpScaleCurrent - 1.0) * 0.72;
     const targetDolly = zoomSpec.focusDollyFactor;
 
-    const damp = this.settings.reducedMotion ? 1 : 1 - Math.exp(-7.5 * dt);
     this.zoomFovCurrent += (targetFov - this.zoomFovCurrent) * damp;
     this.zoomPullbackCurrent += (targetPullback - this.zoomPullbackCurrent) * damp;
     this.zoomHeightCurrent += (targetHeight - this.zoomHeightCurrent) * damp;
@@ -2900,7 +3084,9 @@ export class CellWorldRenderer {
   private performRaycastAtNdc(ndc: THREE.Vector2, allowAerialFallback: boolean): InspectedTarget | null {
     const isAerial = allowAerialFallback && this.aerialBlend > 0.35;
     this.raycaster.setFromCamera(ndc, this.camera);
-    this.raycaster.far = this.worldMode === 'lobby' ? (isAerial ? 72 : 48) : (isAerial ? 36 : 24);
+    this.raycaster.far =
+      (this.worldMode === 'lobby' ? (isAerial ? 72 : 48) : (isAerial ? 36 : 24)) *
+      this.powerUpReachCurrent;
 
     if (this.worldMode === 'lobby') {
       const orgProxies = this.organelleHandles.map((h) => h.hitProxy);
@@ -3314,9 +3500,9 @@ export class CellWorldRenderer {
       this.camera.position.set(frame.cameraPos.x, frame.cameraPos.y, frame.cameraPos.z);
       this.camera.lookAt(frame.cameraLookAt.x, frame.cameraLookAt.y, frame.cameraLookAt.z);
 
-      // Animate luminous pathway recap orb + trigger emerald/gold flare as each stage lights up
+      // Animate luminous pathway recap & cascade signal orb
       if (this.victoryOrbGroup) {
-        this.victoryOrbGroup.visible = frame.phase === 'recap';
+        this.victoryOrbGroup.visible = frame.phase === 'recap' || frame.phase === 'cascade';
         this.victoryOrbGroup.position.set(frame.pulsePos.x, frame.pulsePos.y, frame.pulsePos.z);
         this.victoryOrbGroup.rotation.y = this.elapsedSec * 4.2;
         this.victoryOrbGroup.rotation.x = this.elapsedSec * 2.6;
@@ -3328,6 +3514,88 @@ export class CellWorldRenderer {
         const ent = st && this.moleculeEntities.find((e) => e.id === st.targetEntityId);
         if (ent) {
           this.spawnInteractionBurst(ent.position, true, ent.requiredTool, ent.id);
+        }
+      }
+
+      // ===== 3D SCHEMATIC PATHWAY CASCADE COUPLING =====
+      const showCascade = frame.phase === 'cascade' || frame.phase === 'orbit';
+      if (this.victoryCascadeGroup) {
+        this.victoryCascadeGroup.visible = showCascade;
+      }
+      if (showCascade) {
+        const stageCount = this.activeMissionStages.length;
+        for (let i = 0; i < stageCount; i++) {
+          const st = this.activeMissionStages[i];
+          const handle = this.moleculeHandles.get(st.targetEntityId);
+          const orig = this.victoryOriginalStageTransforms.get(st.targetEntityId);
+          const targetPos = frame.cascadePositions[i];
+          const dockT = frame.cascadeDockProgress[i] ?? 1;
+
+          if (handle && orig && targetPos) {
+            // Smoothly lift & dock each real 3D molecular complex into its schematic cascade socket!
+            const arcY = Math.sin(dockT * Math.PI) * 1.4;
+            handle.group.position.set(
+              THREE.MathUtils.lerp(orig.pos.x, targetPos.x, dockT),
+              THREE.MathUtils.lerp(orig.pos.y, targetPos.y, dockT) + arcY,
+              THREE.MathUtils.lerp(orig.pos.z, targetPos.z, dockT)
+            );
+            const activePulse =
+              frame.phase === 'cascade' && i === frame.cascadeSignalIndex
+                ? 1.18 + Math.sin(this.elapsedSec * 9) * 0.08
+                : 0.92;
+            const targetScaleFactor = THREE.MathUtils.lerp(1.0, activePulse, dockT);
+            handle.group.scale.set(
+              orig.scale.x * targetScaleFactor,
+              orig.scale.y * targetScaleFactor,
+              orig.scale.z * targetScaleFactor
+            );
+            handle.group.rotation.y += dt * 1.15;
+          }
+
+          // Animate docking socket ring illumination & rotation
+          const sock = this.victoryCascadeSockets[i];
+          if (sock) {
+            const mat = sock.material as THREE.MeshBasicMaterial;
+            mat.opacity = dockT * (i <= frame.cascadeSignalIndex ? 0.92 : 0.45);
+            sock.rotation.z = this.elapsedSec * (i === frame.cascadeSignalIndex ? 2.4 : 0.7);
+            const sScale = 0.75 + dockT * 0.3 + (i === frame.cascadeSignalIndex ? 0.14 : 0);
+            sock.scale.setScalar(sScale);
+          }
+        }
+
+        // Light up 3D directional conduit tubes & arrowheads sequentially as the cascade fires Step i -> i+1
+        const linkCount = this.victoryCascadeConduits.length;
+        for (let i = 0; i < linkCount; i++) {
+          const linkReached = i < frame.cascadeSignalIndex;
+          const linkActive = i === frame.cascadeSignalIndex - 1;
+          const baseVis = frame.cascadeConnectorProgress;
+          const tube = this.victoryCascadeConduits[i];
+          if (tube) {
+            const mat = tube.material as THREE.MeshBasicMaterial;
+            mat.opacity = baseVis * (linkReached ? 0.92 : 0.28);
+            mat.color.setHex(linkActive ? 0xfbbf24 : linkReached ? 0x34d399 : 0x38bdf8);
+          }
+          const cone = this.victoryCascadeArrowheads[i];
+          if (cone) {
+            const mat = cone.material as THREE.MeshBasicMaterial;
+            mat.opacity = baseVis * (linkReached ? 0.98 : 0.35);
+            cone.scale.setScalar(linkActive ? 1.32 : 1.0);
+          }
+        }
+
+        // Spawn celebratory coupling burst on each newly coupled cascade node
+        if (
+          frame.phase === 'cascade' &&
+          frame.cascadeSignalIndex >= 0 &&
+          frame.cascadeSignalIndex !== this.victoryLastCascadeBurstStage
+        ) {
+          this.victoryLastCascadeBurstStage = frame.cascadeSignalIndex;
+          const cp = frame.cascadePositions[frame.cascadeSignalIndex];
+          const st = this.activeMissionStages[frame.cascadeSignalIndex];
+          const ent = st && this.moleculeEntities.find((e) => e.id === st.targetEntityId);
+          if (cp) {
+            this.spawnInteractionBurst(cp, true, ent?.requiredTool ?? 'catalyst');
+          }
         }
       }
 
@@ -3421,8 +3689,8 @@ export class CellWorldRenderer {
 
       const yawTotal = this.playerYaw + this.sensorYawOffset;
       const pitchTotal = this.playerPitch + this.sensorPitchOffset;
-      const swimSpeed = this.worldMode === 'lobby' ? 15.6 : 13.4;
-      const vertSpeed = this.worldMode === 'lobby' ? 8.4 : 6.8;
+      const swimSpeed = (this.worldMode === 'lobby' ? 15.6 : 13.4) * this.powerUpSpeedCurrent;
+      const vertSpeed = (this.worldMode === 'lobby' ? 8.4 : 6.8) * Math.min(1.35, this.powerUpSpeedCurrent);
 
       const targetVel = computeSwimVelocityTarget(
         yawTotal,
@@ -3569,6 +3837,11 @@ export class CellWorldRenderer {
           curFloorY,
           false
         );
+        // Apply live Molecular Growth power-up scale visibly to both world avatar & first-person hands
+        this.avatar.worldGroup.scale.setScalar(this.powerUpScaleCurrent);
+        this.avatar.firstPersonGroup.scale.setScalar(
+          1 + (this.powerUpScaleCurrent - 1) * 0.55
+        );
       }
     }
 
@@ -3598,7 +3871,7 @@ export class CellWorldRenderer {
       this.cameraTrauma = Math.max(0, this.cameraTrauma - dt * 1.9);
     }
 
-    if (this.labyrinthGroup.visible) {
+    if (this.labyrinthGroup.visible && !this.victoryActive) {
       let idx = 0;
       for (const h of this.moleculeHandles.values()) {
         animateMoleculeComplex(h, dt, this.elapsedSec, motionScale, idx);

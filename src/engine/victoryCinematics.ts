@@ -1,14 +1,18 @@
 import type { MissionStageDef, MoleculeEntity, Vec3 } from '../types/game';
 
-export type VictoryCelebrationPhase = 'recap' | 'orbit';
+export type VictoryCelebrationPhase = 'recap' | 'cascade' | 'orbit';
+
+/** Deliberate, readable duration (~21 seconds) so players can enjoy the recap, 3D cascade assembly, and relic orbit. */
+export const VICTORY_CELEBRATION_DURATION_SEC = 21.0;
+export const VICTORY_CELEBRATION_REDUCED_SEC = 10.5;
 
 export interface VictoryCelebrationFrame {
   phase: VictoryCelebrationPhase;
   /** Overall normalized progress 0..1 */
   progress: number;
-  /** Index of the stage currently highlighted during the 3D pathway recap */
+  /** Index of the stage currently highlighted during recap or cascade wave */
   activeRecapStageIndex: number;
-  /** 3D position of the luminous recap orb racing along completed stages */
+  /** 3D position of the luminous recap/cascade messenger orb */
   pulsePos: Vec3;
   /** Camera position in world space */
   cameraPos: Vec3;
@@ -24,9 +28,18 @@ export interface VictoryCelebrationFrame {
   relicScale: number;
   /** Whether the 360-degree Mario-64 style orbit has started (relic revealed) */
   relicVisible: boolean;
+  /** Ordered 3D positions where mission complexes dock into a glowing schematic cascade */
+  cascadePositions: Vec3[];
+  /** Per-stage 0..1 docking interpolation from labyrinth position to 3D schematic cascade socket */
+  cascadeDockProgress: number[];
+  /** 0..1 overall illumination of the 3D directional conduits connecting the cascade */
+  cascadeConnectorProgress: number;
+  /** Active coupled stage index during the cascade signal wave (-1 before cascade) */
+  cascadeSignalIndex: number;
 }
 
-const RECAP_SPLIT = 0.62;
+const RECAP_END = 0.34;
+const CASCADE_END = 0.76;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -38,11 +51,59 @@ function smoothstep(t: number): number {
 }
 
 /**
- * Pure kinematic solver for the in-place 3D Mission Victory Celebration:
- * - Act 1 (0 .. 0.62): Sweeps a glowing molecular recap orb sequentially through every completed stage in 3D,
- *   framing the activated pathway so the player watches the whole biological cascade play back in place.
- * - Act 2 (0.62 .. 1.0): Performs a joyful Super Mario 64–style 360° hero orbit around the Cyto-Scout avatar
- *   as the newly earned 3D Molecular Relic materializes and spins triumphantly overhead.
+ * Computes elevated 3D schematic pathway cascade coordinates arranged in a sweeping amphitheater arc
+ * hovering cleanly in front of and above the hero anchor.
+ * Step 1 starts high on the left and cascades step-by-step across the 3D arc to the final step on the right.
+ */
+export function computeSchematicCascadePositions(
+  stageCount: number,
+  heroAnchor: Vec3,
+  heroBaseYaw: number
+): Vec3[] {
+  const count = Math.max(1, stageCount);
+  const positions: Vec3[] = [];
+
+  // Forward and right unit vectors relative to hero facing
+  const fwdX = -Math.sin(heroBaseYaw);
+  const fwdZ = -Math.cos(heroBaseYaw);
+  const rightX = Math.cos(heroBaseYaw);
+  const rightZ = -Math.sin(heroBaseYaw);
+
+  // Arc center sits slightly ahead of the hero so the cascade frames hero + relic dramatically
+  const centerDist = count > 8 ? 5.6 : 4.8;
+  const centerX = heroAnchor.x + fwdX * centerDist;
+  const centerZ = heroAnchor.z + fwdZ * centerDist;
+
+  const arcRadius = count > 8 ? 11.4 : count > 5 ? 8.8 : 6.6;
+  const arcHalfSpan = count > 8 ? 1.18 : count > 5 ? 1.02 : 0.82; // radians
+
+  for (let i = 0; i < count; i++) {
+    const frac = count === 1 ? 0.5 : i / (count - 1); // 0..1
+    const theta = lerp(-arcHalfSpan, arcHalfSpan, frac);
+    // Curve wraps slightly toward the viewer at the ends while keeping every complex legible
+    const localRight = Math.sin(theta) * arcRadius;
+    const localForward = (Math.cos(theta) - 0.65) * (arcRadius * 0.52);
+
+    // Sculpted biochemical cascade waterfall: gently steps downward with a graceful wave
+    const cascadeStepY = lerp(5.8, 3.2, frac) + Math.sin(frac * Math.PI) * 0.85;
+
+    positions.push({
+      x: centerX + rightX * localRight + fwdX * localForward,
+      y: heroAnchor.y + cascadeStepY,
+      z: centerZ + rightZ * localRight + fwdZ * localForward,
+    });
+  }
+
+  return positions;
+}
+
+/**
+ * Pure kinematic solver for the 3-Act 3D Mission Victory Celebration:
+ * - Act 1 (0.00 .. 0.34, 'recap'): Deliberate in-place 3D sweep visiting each completed complex along the pathway.
+ * - Act 2 (0.34 .. 0.76, 'cascade'): Lifts & couples every completed complex into an elevated 3D Schematic Pathway
+ *   Cascade connected by glowing directional conduits, then fires a visible reaction wave Step 1 -> ... -> Step N.
+ * - Act 3 (0.76 .. 1.00, 'orbit'): Slow, triumphant 360° hero orbit showcasing the Cyto-Scout avatar, floating
+ *   3D Molecular Relic, and the assembled glowing 3D cascade hovering behind them.
  */
 export function computeVictoryCelebrationFrame(
   rawProgress: number,
@@ -52,6 +113,7 @@ export function computeVictoryCelebrationFrame(
   heroBaseYaw: number
 ): VictoryCelebrationFrame {
   const progress = Math.max(0, Math.min(1, rawProgress));
+  const stageCount = Math.max(1, stages.length);
 
   // Build ordered 3D waypoints from every stage target entity
   const waypoints: Vec3[] = stages.map((st) => {
@@ -66,10 +128,33 @@ export function computeVictoryCelebrationFrame(
     waypoints.push({ ...heroAnchor });
   }
 
-  const lastWp = waypoints[waypoints.length - 1];
+  const cascadePositions = computeSchematicCascadePositions(stageCount, heroAnchor, heroBaseYaw);
 
-  if (progress < RECAP_SPLIT) {
-    const recapT = progress / RECAP_SPLIT; // 0..1 across all stages
+  // Schematic showcase camera vantage (looks squarely at the full 3D cascade arc)
+  const fwdX = -Math.sin(heroBaseYaw);
+  const fwdZ = -Math.cos(heroBaseYaw);
+  const rightX = Math.cos(heroBaseYaw);
+  const rightZ = -Math.sin(heroBaseYaw);
+
+  const cascadeCentroid: Vec3 = cascadePositions.reduce(
+    (acc, p) => ({
+      x: acc.x + p.x / cascadePositions.length,
+      y: acc.y + p.y / cascadePositions.length,
+      z: acc.z + p.z / cascadePositions.length,
+    }),
+    { x: 0, y: 0, z: 0 }
+  );
+
+  const showcaseBackDist = stageCount > 8 ? 16.2 : stageCount > 5 ? 12.8 : 10.6;
+  const cascadeCamBase: Vec3 = {
+    x: cascadeCentroid.x - fwdX * showcaseBackDist,
+    y: cascadeCentroid.y + 3.4,
+    z: cascadeCentroid.z - fwdZ * showcaseBackDist,
+  };
+
+  // ===== ACT 1: DELIBERATE IN-PLACE 3D PATHWAY RECAP =====
+  if (progress < RECAP_END) {
+    const recapT = progress / RECAP_END; // 0..1
     const segSpan = Math.max(1, waypoints.length - 1);
     const scaled = recapT * segSpan;
     const idxA = Math.min(waypoints.length - 1, Math.floor(scaled));
@@ -79,65 +164,145 @@ export function computeVictoryCelebrationFrame(
     const wpA = waypoints[idxA];
     const wpB = waypoints[idxB];
 
-    // Arching molecular pulse orb racing between consecutive stages
-    const arcLift = Math.sin(localT * Math.PI) * 1.4;
+    const arcLift = Math.sin(localT * Math.PI) * 1.45;
     const pulsePos: Vec3 = {
       x: lerp(wpA.x, wpB.x, localT),
       y: lerp(wpA.y, wpB.y, localT) + arcLift,
       z: lerp(wpA.z, wpB.z, localT),
     };
 
-    // Sweeping elevated diorama camera that glides alongside the recap pulse
-    const swayAngle = recapT * Math.PI * 0.85 - 0.4;
-    const camOffsetX = Math.sin(swayAngle) * 6.8;
-    const camOffsetZ = 6.2 + Math.cos(swayAngle) * 2.2;
-    const camY = Math.max(4.4, pulsePos.y + 3.2);
+    const swayAngle = recapT * Math.PI * 0.75 - 0.35;
+    const camOffsetX = Math.sin(swayAngle) * 7.2;
+    const camOffsetZ = 6.6 + Math.cos(swayAngle) * 2.2;
+    const camY = Math.max(4.6, pulsePos.y + 3.4);
 
-    // Near the end of Act 1, begin blending toward the hero anchor smoothly
-    const tailBlend = smoothstep((recapT - 0.84) / 0.16);
-    const orbitStartAngle = heroBaseYaw;
-    const orbitRadius = 5.4;
-    const orbitStartCam: Vec3 = {
-      x: heroAnchor.x - Math.sin(orbitStartAngle) * orbitRadius,
-      y: heroAnchor.y + 2.1,
-      z: heroAnchor.z - Math.cos(orbitStartAngle) * orbitRadius,
-    };
+    // Smooth camera pull-back near end of Act 1 toward the 3D Schematic Cascade showcase
+    const tailBlend = smoothstep((recapT - 0.82) / 0.18);
 
     const cameraPos: Vec3 = {
-      x: lerp(pulsePos.x + camOffsetX, orbitStartCam.x, tailBlend),
-      y: lerp(camY, orbitStartCam.y, tailBlend),
-      z: lerp(pulsePos.z + camOffsetZ, orbitStartCam.z, tailBlend),
+      x: lerp(pulsePos.x + camOffsetX, cascadeCamBase.x, tailBlend),
+      y: lerp(camY, cascadeCamBase.y, tailBlend),
+      z: lerp(pulsePos.z + camOffsetZ, cascadeCamBase.z, tailBlend),
     };
 
     const cameraLookAt: Vec3 = {
-      x: lerp(pulsePos.x, heroAnchor.x, tailBlend),
-      y: lerp(pulsePos.y, heroAnchor.y + 0.9, tailBlend),
-      z: lerp(pulsePos.z, heroAnchor.z, tailBlend),
+      x: lerp(pulsePos.x, cascadeCentroid.x, tailBlend),
+      y: lerp(pulsePos.y, cascadeCentroid.y, tailBlend),
+      z: lerp(pulsePos.z, cascadeCentroid.z, tailBlend),
     };
 
     return {
       phase: 'recap',
       progress,
-      activeRecapStageIndex: Math.min(stages.length - 1, Math.round(scaled)),
+      activeRecapStageIndex: Math.min(stageCount - 1, Math.round(scaled)),
       pulsePos,
       cameraPos,
       cameraLookAt,
       avatarSpinY: heroBaseYaw,
-      avatarLiftY: tailBlend * 0.45,
+      avatarLiftY: 0,
       relicLiftY: 1.5,
       relicScale: 0,
       relicVisible: false,
+      cascadePositions,
+      cascadeDockProgress: new Array(stageCount).fill(0),
+      cascadeConnectorProgress: 0,
+      cascadeSignalIndex: -1,
     };
   }
 
-  // ===== ACT 2: SUPER MARIO 64–STYLE FULL 360° HERO ORBIT + RELIC AWARD =====
-  const orbitT = (progress - RECAP_SPLIT) / (1 - RECAP_SPLIT); // 0..1
+  // ===== ACT 2: 3D SCHEMATIC PATHWAY CASCADE COUPLING & SEQUENTIAL SIGNAL WAVE =====
+  if (progress < CASCADE_END) {
+    const cascadeT = (progress - RECAP_END) / (CASCADE_END - RECAP_END); // 0..1
+
+    // Sub-act 2A (0..0.44): Staggered docking of each 3D complex into its schematic cascade socket
+    // Sub-act 2B (0.44..1.0): Reaction energy wave flows sequentially through the coupled arrows Step 1 -> Step N
+    const dockWindow = 0.44;
+    const cascadeDockProgress: number[] = [];
+    for (let i = 0; i < stageCount; i++) {
+      const startFrac = stageCount > 1 ? (i / (stageCount - 1)) * 0.24 : 0;
+      const localDock = smoothstep((cascadeT - startFrac) / (dockWindow - 0.18));
+      cascadeDockProgress.push(localDock);
+    }
+
+    const waveT = Math.max(0, Math.min(1, (cascadeT - 0.36) / 0.6));
+    const segSpan = Math.max(1, cascadePositions.length - 1);
+    const waveScaled = waveT * segSpan;
+    const idxA = Math.min(cascadePositions.length - 1, Math.floor(waveScaled));
+    const idxB = Math.min(cascadePositions.length - 1, idxA + 1);
+    const localWave = smoothstep(waveScaled - idxA);
+
+    const cpA = cascadePositions[idxA];
+    const cpB = cascadePositions[idxB];
+    const pulsePos: Vec3 = {
+      x: lerp(cpA.x, cpB.x, localWave),
+      y: lerp(cpA.y, cpB.y, localWave) + Math.sin(localWave * Math.PI) * 0.55,
+      z: lerp(cpA.z, cpB.z, localWave),
+    };
+
+    const cascadeConnectorProgress = smoothstep((cascadeT - 0.22) / 0.68);
+    const activeCascadeStage =
+      cascadeT < 0.36
+        ? Math.min(stageCount - 1, Math.floor((cascadeT / 0.36) * stageCount))
+        : Math.min(stageCount - 1, Math.round(waveScaled));
+
+    // Gentle wide pan from left to right following the coupled 3D cascade, then blending into Act 3 orbit
+    const panOffset = lerp(-3.6, 3.6, smoothstep(cascadeT));
+    const tailToOrbit = smoothstep((cascadeT - 0.86) / 0.14);
+    const orbitStartAngle = heroBaseYaw;
+    const orbitRadius = 6.2;
+    const orbitStartCam: Vec3 = {
+      x: heroAnchor.x - Math.sin(orbitStartAngle) * orbitRadius,
+      y: heroAnchor.y + 2.4,
+      z: heroAnchor.z - Math.cos(orbitStartAngle) * orbitRadius,
+    };
+
+    const rawCam: Vec3 = {
+      x: cascadeCamBase.x + rightX * panOffset,
+      y: cascadeCamBase.y + Math.sin(cascadeT * Math.PI) * 0.9,
+      z: cascadeCamBase.z + rightZ * panOffset,
+    };
+
+    const lookFocusX = lerp(cascadeCentroid.x, pulsePos.x, 0.32);
+    const lookFocusY = lerp(cascadeCentroid.y, pulsePos.y, 0.25);
+    const lookFocusZ = lerp(cascadeCentroid.z, pulsePos.z, 0.32);
+
+    const cameraPos: Vec3 = {
+      x: lerp(rawCam.x, orbitStartCam.x, tailToOrbit),
+      y: lerp(rawCam.y, orbitStartCam.y, tailToOrbit),
+      z: lerp(rawCam.z, orbitStartCam.z, tailToOrbit),
+    };
+    const cameraLookAt: Vec3 = {
+      x: lerp(lookFocusX, heroAnchor.x, tailToOrbit),
+      y: lerp(lookFocusY, heroAnchor.y + 1.2, tailToOrbit),
+      z: lerp(lookFocusZ, heroAnchor.z, tailToOrbit),
+    };
+
+    return {
+      phase: 'cascade',
+      progress,
+      activeRecapStageIndex: activeCascadeStage,
+      pulsePos,
+      cameraPos,
+      cameraLookAt,
+      avatarSpinY: heroBaseYaw,
+      avatarLiftY: tailToOrbit * 0.45,
+      relicLiftY: 1.5,
+      relicScale: 0,
+      relicVisible: false,
+      cascadePositions,
+      cascadeDockProgress,
+      cascadeConnectorProgress,
+      cascadeSignalIndex: activeCascadeStage,
+    };
+  }
+
+  // ===== ACT 3: SLOW TRIUMPHANT 360° HERO ORBIT + RELIC AWARD (CASCADE REMAINS COUPLED OVERHEAD!) =====
+  const orbitT = (progress - CASCADE_END) / (1 - CASCADE_END); // 0..1
   const easedOrbit = smoothstep(orbitT);
 
-  // Full 360-degree (2 * Math.PI) cinematic orbit around the Cyto-Scout avatar!
   const angle = heroBaseYaw + easedOrbit * Math.PI * 2;
-  const orbitRadius = lerp(5.4, 4.4, Math.sin(orbitT * Math.PI));
-  const orbitHeight = 2.1 + Math.sin(orbitT * Math.PI) * 1.15;
+  const orbitRadius = lerp(6.2, 5.1, Math.sin(orbitT * Math.PI));
+  const orbitHeight = 2.4 + Math.sin(orbitT * Math.PI) * 1.15;
 
   const cameraPos: Vec3 = {
     x: heroAnchor.x - Math.sin(angle) * orbitRadius,
@@ -145,26 +310,24 @@ export function computeVictoryCelebrationFrame(
     z: heroAnchor.z - Math.cos(angle) * orbitRadius,
   };
 
-  // Joyful hero hover jump + celebratory 360° twirl before posing toward camera
-  const jumpArc = Math.sin(Math.min(1, orbitT * 1.65) * Math.PI) * 0.85;
+  const jumpArc = Math.sin(Math.min(1, orbitT * 1.5) * Math.PI) * 0.82;
   const avatarLiftY = 0.45 + jumpArc;
-  const avatarSpinY = heroBaseYaw + smoothstep(Math.min(1, orbitT * 1.35)) * Math.PI * 2;
+  const avatarSpinY = heroBaseYaw + smoothstep(Math.min(1, orbitT * 1.25)) * Math.PI * 2;
 
-  // Floating 3D Mission Relic pops out and levitates triumphantly above the avatar
-  const relicPop = smoothstep(Math.min(1, orbitT * 2.6));
+  const relicPop = smoothstep(Math.min(1, orbitT * 2.4));
   const relicScale = relicPop * (1 + Math.sin(orbitT * Math.PI * 4) * 0.06);
   const relicLiftY = 1.65 + avatarLiftY + Math.sin(orbitT * Math.PI * 3) * 0.14;
 
   const cameraLookAt: Vec3 = {
     x: heroAnchor.x,
-    y: heroAnchor.y + 0.95 + avatarLiftY * 0.45,
+    y: heroAnchor.y + 1.15 + avatarLiftY * 0.45,
     z: heroAnchor.z,
   };
 
   return {
     phase: 'orbit',
     progress,
-    activeRecapStageIndex: Math.max(0, stages.length - 1),
+    activeRecapStageIndex: Math.max(0, stageCount - 1),
     pulsePos: { x: heroAnchor.x, y: heroAnchor.y + relicLiftY, z: heroAnchor.z },
     cameraPos,
     cameraLookAt,
@@ -173,5 +336,9 @@ export function computeVictoryCelebrationFrame(
     relicLiftY,
     relicScale,
     relicVisible: true,
+    cascadePositions,
+    cascadeDockProgress: new Array(stageCount).fill(1),
+    cascadeConnectorProgress: 1,
+    cascadeSignalIndex: stageCount - 1,
   };
 }

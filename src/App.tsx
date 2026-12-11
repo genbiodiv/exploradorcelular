@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  ActivePowerUps,
   BiologicalZoomLevel,
   CellularDynamicsState,
   GameScreenState,
@@ -78,6 +79,13 @@ import {
   getZoomDirection,
   stepZoomLevel,
 } from './engine/zoomScale';
+import {
+  createEmptyPowerUps,
+  getPlayerPowerUpMultipliers,
+  grantPowerUp,
+  tickPowerUps,
+} from './engine/powerUps';
+import { TUTORIAL_MISSION_ID } from './data/missionTutorial';
 
 type ActiveOverlay =
   | 'none'
@@ -148,6 +156,7 @@ export default function App() {
   const [cellular, setCellular] = useState<CellularDynamicsState>(() =>
     createInitialCellularState(initialSave.completedMissions.length > 0)
   );
+  const [activePowerUps, setActivePowerUps] = useState<ActivePowerUps>(() => createEmptyPowerUps());
 
   const [hudSnap, setHudSnap] = useState<RendererHudSnapshot>({
     fps: 60,
@@ -193,6 +202,7 @@ export default function App() {
   const overlayRef = useRef(activeOverlay);
   const toolRef = useRef(selectedTool);
   const cellularRef = useRef(cellular);
+  const activePowerUpsRef = useRef<ActivePowerUps>(activePowerUps);
   const zoomLevelRef = useRef<BiologicalZoomLevel>(zoomLevel);
   const nearbyPortalRef = useRef<OrganelleId | null>(null);
   const feedbackTimerRef = useRef<number>(0);
@@ -223,6 +233,7 @@ export default function App() {
   overlayRef.current = activeOverlay;
   toolRef.current = selectedTool;
   cellularRef.current = cellular;
+  activePowerUpsRef.current = activePowerUps;
   zoomLevelRef.current = zoomLevel;
   calibrationRef.current = calibration;
 
@@ -287,6 +298,11 @@ export default function App() {
     document.documentElement.dataset.aesthetic = settings.visualAesthetic ?? 'ink_paper';
     bioAudio.configure(settings.masterVolume, settings.muted);
   }, [settings.uiScale, settings.visualAesthetic, settings.masterVolume, settings.muted]);
+
+  // Dynamically translate browser tab title when switching between English and Spanish
+  useEffect(() => {
+    document.title = t(UI_STRINGS.title, settings.language);
+  }, [settings.language]);
 
   useEffect(() => {
     rendererRef.current?.setSelectedTool(selectedTool);
@@ -431,12 +447,27 @@ export default function App() {
       }
 
       const runtime = missionRuntimeRef.current;
-      const result = evaluateMolecularInteraction(runtime, target.id, activeTool);
+      const result = evaluateMolecularInteraction(
+        runtime,
+        target.id,
+        activeTool,
+        activePowerUpsRef.current
+      );
       missionRuntimeRef.current = result.nextState;
       setCellular(result.nextState.cellular);
       setMissionStageIndex(result.nextState.currentStageIndex);
       setMissionEntities(result.nextState.entities);
       showTransientFeedback(result.feedback);
+
+      if (result.feedback.ok && result.feedback.grantedPowerUp) {
+        const nextPowerUps = grantPowerUp(
+          activePowerUpsRef.current,
+          result.feedback.grantedPowerUp
+        );
+        activePowerUpsRef.current = nextPowerUps;
+        setActivePowerUps(nextPowerUps);
+        rendererRef.current?.setPowerUpMultipliers(getPlayerPowerUpMultipliers(nextPowerUps));
+      }
 
       if (target.entityRef) {
         unlockAtlasMolecules([target.entityRef.atlasId]);
@@ -457,11 +488,22 @@ export default function App() {
 
         // Persist per-mission checkpoint, mastery stats, Inventory Relic, and Concept Trove entry FIRST
         // so visual hiccups can never block saving or mission completion.
+        // Tutorial runs stay cleanly separate from the 13 core campaign missions & artifacts!
         const curMissionId = result.nextState.missionId;
+        const isTutorialMission = curMissionId === TUTORIAL_MISSION_ID;
         const rewardBundle = result.feedback.missionCompleted
           ? getMissionReward(curMissionId)
           : null;
         setSaveData((prev) => {
+          if (isTutorialMission) {
+            const nextSave: SaveData = {
+              ...prev,
+              totalInteractions: prev.totalInteractions + 1,
+              validInteractions: prev.validInteractions + 1,
+            };
+            saveProgressData(nextSave);
+            return nextSave;
+          }
           const prevCp = prev.missionCheckpoints?.[curMissionId] ?? 0;
           const nextMissionCp = Math.max(prevCp, result.nextState.currentStageIndex);
           const nextCheckpoints = {
@@ -504,21 +546,24 @@ export default function App() {
           console.warn('Mission entity visual sync failed:', err);
         }
 
-        // Mission victory! Launch in-place 3D Pathway Recap & 360° Hero Orbit (with guaranteed fallback completion)
+        // Mission victory! Launch 3-Act 3D Pathway Recap, 3D Schematic Cascade & 360° Hero Orbit
         if (result.feedback.missionCompleted && rewardBundle) {
           bioAudio.playMissionComplete();
-          const nextCompletedList = Array.from(
-            new Set([...saveRef.current.completedMissions, curMissionId])
-          );
-          const nextRelicsList = Array.from(
-            new Set([...(saveRef.current.collectedRelicIds ?? []), rewardBundle.relic.id])
-          );
+          const nextCompletedList = isTutorialMission
+            ? saveRef.current.completedMissions
+            : Array.from(new Set([...saveRef.current.completedMissions, curMissionId]));
+          const nextRelicsList = isTutorialMission
+            ? saveRef.current.collectedRelicIds ?? []
+            : Array.from(
+                new Set([...(saveRef.current.collectedRelicIds ?? []), rewardBundle.relic.id])
+              );
           const projectedSave: SaveData = {
             ...saveRef.current,
             completedMissions: nextCompletedList,
             collectedRelicIds: nextRelicsList,
           };
-          const completedAllNow = hasCompletedAllMissionsAndArtifacts(projectedSave);
+          const completedAllNow =
+            !isTutorialMission && hasCompletedAllMissionsAndArtifacts(projectedSave);
 
           setCompletionSnapshot({
             missionId: curMissionId,
@@ -526,10 +571,12 @@ export default function App() {
             totalAttempts: result.nextState.totalAttempts,
             discoveredCount: saveRef.current.discoveredAtlasIds.length,
           });
-          try {
-            rendererRef.current?.setCompletedMissions(nextCompletedList);
-          } catch (err) {
-            console.warn('Completed missions lobby color sync failed:', err);
+          if (!isTutorialMission) {
+            try {
+              rendererRef.current?.setCompletedMissions(nextCompletedList);
+            } catch (err) {
+              console.warn('Completed missions lobby color sync failed:', err);
+            }
           }
           setFeedback(null);
           setScannedTarget(null);
@@ -575,7 +622,7 @@ export default function App() {
             setScreenState('victory_celebration');
             victoryFallbackTimerRef.current = window.setTimeout(
               finishVictoryCelebration,
-              14000
+              36000
             );
             try {
               rendererRef.current.startVictoryCelebration(
@@ -643,10 +690,19 @@ export default function App() {
               missionRuntimeRef.current.cellular = nextCell;
             }
             cellularRef.current = nextCell;
+
+            const nextPwr = tickPowerUps(activePowerUpsRef.current, dt);
+            const pwrChanged = nextPwr !== activePowerUpsRef.current;
+            if (pwrChanged) {
+              activePowerUpsRef.current = nextPwr;
+              rendererRef.current?.setPowerUpMultipliers(getPlayerPowerUpMultipliers(nextPwr));
+            }
+
             cellularSyncAccumRef.current += dt;
             if (cellularSyncAccumRef.current >= 0.45) {
               cellularSyncAccumRef.current = 0;
               setCellular(nextCell);
+              setActivePowerUps({ ...activePowerUpsRef.current });
             }
           },
         },
@@ -901,6 +957,11 @@ export default function App() {
         `${t(blueprint.title, settingsRef.current.language)} · ${t(UI_STRINGS.magnifyEnter, settingsRef.current.language)}`
       );
 
+      const emptyPwr = createEmptyPowerUps();
+      activePowerUpsRef.current = emptyPwr;
+      setActivePowerUps(emptyPwr);
+      rendererRef.current?.setPowerUpMultipliers(getPlayerPowerUpMultipliers(emptyPwr));
+
       const freshCellular = blueprint.createInitialCellular(false);
       const runtime = createMissionRuntime(
         missionId,
@@ -945,6 +1006,11 @@ export default function App() {
     setFeedback(null);
     bioAudio.playMagnifyWarp(false);
     setTransitionBanner(t(UI_STRINGS.magnifyExit, settingsRef.current.language));
+
+    const emptyPwr = createEmptyPowerUps();
+    activePowerUpsRef.current = emptyPwr;
+    setActivePowerUps(emptyPwr);
+    rendererRef.current?.setPowerUpMultipliers(getPlayerPowerUpMultipliers(emptyPwr));
 
     const anyCompleted = saveRef.current.completedMissions.length > 0;
     const lobbyCell = createInitialCellularState(anyCompleted);
@@ -1188,6 +1254,7 @@ export default function App() {
           collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
           allCollected={allCollected}
           onStart={handleStartGame}
+          onStartTutorial={() => handleStartMission(TUTORIAL_MISSION_ID, false)}
           onStartOver={handleStartOver}
           onWatchCellDivision={handleStartCellDivision}
           onOpenStory={handleOpenStory}
@@ -1260,6 +1327,7 @@ export default function App() {
           zoomLevel={zoomLevel}
           onSetZoomLevel={handleSetZoomLevel}
           sideQuestMeta={worldMode === 'mission' ? getMissionSideQuestMeta(activeMissionId) : null}
+          activePowerUps={activePowerUps}
         />
       )}
 
@@ -1453,6 +1521,7 @@ export default function App() {
         onOpenSettings={() => setActiveOverlay('settings')}
         onOpenCalibration={() => setActiveOverlay('calibration')}
         onRestartMission={() => handleStartMission(activeMissionId, false)}
+        onStartTutorial={() => handleStartMission(TUTORIAL_MISSION_ID, false)}
         onReturnToLobby={handleReturnToLobby}
         onReturnToTitle={() => {
           setActiveOverlay('none');

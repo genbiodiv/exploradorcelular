@@ -1,4 +1,5 @@
 import type { LocalizedText } from '../types/game';
+import { TUTORIAL_MISSION_ID, TUTORIAL_WELCOME } from './missionTutorial';
 
 export type ProteinPortraitKind =
   | 'polymerase'
@@ -344,6 +345,9 @@ export const MISSION_WELCOMES: MissionWelcomeBriefing[] = [
 ];
 
 export function getMissionWelcome(missionId: string): MissionWelcomeBriefing {
+  if (missionId === TUTORIAL_MISSION_ID) {
+    return TUTORIAL_WELCOME;
+  }
   return (
     MISSION_WELCOMES.find((w) => w.missionId === missionId) ?? MISSION_WELCOMES[0]
   );
