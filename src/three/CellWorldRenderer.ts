@@ -53,7 +53,9 @@ import {
   getLabyrinthFloorHeight,
   getLobbyFloorHeight,
   LOBBY_CELL_RADIUS,
+  LOBBY_SPAWN_POS,
   resolveKeyboardSwimAndRotate,
+  TERRAIN_LINEAR_SCALE,
 } from '../engine/topology';
 import {
   computeSchematicCascadePositions,
@@ -62,11 +64,23 @@ import {
   VICTORY_CELEBRATION_REDUCED_SEC,
 } from '../engine/victoryCinematics';
 import type { PlayerPowerUpMultipliers } from '../engine/powerUps';
-import { computeCellDivisionFrame } from '../engine/cellDivisionCinematics';
+import {
+  CELL_DIVISION_DURATION_SEC,
+  CELL_DIVISION_REDUCED_SEC,
+  computeCellDivisionFrame,
+} from '../engine/cellDivisionCinematics';
+import {
+  computeDistanceToSpine,
+  evaluateGuideThreadAlert,
+  type GuideThreadAlertState,
+} from '../engine/guideThread';
+import type { ProblemActor, ProblemsSimulationState } from '../engine/problemsMode';
 import { buildRelicModel } from './relicBuilder';
 import {
   buildPlasmaMembraneFeatures,
+  updateMembraneLateralDrift,
   type MembraneFeatureTarget,
+  type MembraneLateralDriftItem,
 } from './membraneBuilder';
 import {
   buildNonMissionStructures,
@@ -113,6 +127,7 @@ export interface RendererHudSnapshot {
   nearbyPortalOrganelle: OrganelleId | null;
   organelleLabels: ProjectedLabel[];
   pointerLocked: boolean;
+  guideThreadAlert: GuideThreadAlertState;
 }
 
 export interface CellWorldCallbacks {
@@ -181,18 +196,50 @@ export class CellWorldRenderer {
   private lobbyGroup = new THREE.Group();
   private labyrinthGroup = new THREE.Group();
   private cellDivisionGroup = new THREE.Group();
+  private problemsGroup = new THREE.Group();
   private organelleHandles: OrganelleMeshHandle[] = [];
   private organelleColliders: SphereCollider[] = [];
   private nonMissionHandles: NonMissionStructureHandle[] = [];
   private highwayTrackRefs: Array<{ mesh: THREE.Mesh; from?: OrganelleId; to?: OrganelleId }> = [];
   private membraneInspectables: MembraneFeatureTarget[] = [];
   private membraneAnimatedParts: THREE.Object3D[] = [];
+  private membraneLateralDriftItems: MembraneLateralDriftItem[] = [];
   private moleculeHandles = new Map<string, MoleculeMeshHandle>();
   private moleculeEntities: MoleculeEntity[] = [];
   private activeMissionStageIndex = 0;
   private activeMissionStages: MissionStageDef[] = GENE_TO_SIGNAL_STAGES;
   private activeMissionZones: CorridorZone[] = GENE_TO_SIGNAL_ZONES;
   private activeMissionBiome: MissionBiome = 'gene_to_signal';
+  private activeMissionSpinePoints: Vec3[] = [];
+  private missionFloorRibbonMat: THREE.MeshStandardMaterial | null = null;
+  private missionElevatedFilamentMat: THREE.MeshBasicMaterial | null = null;
+  private missionDefaultSpineColor = 0x5cd6c8;
+  private missionDefaultSpineEmissive = 0x0d9488;
+  private lobbyGuideThreadLine!: THREE.Line;
+  private lobbyGuideThreadMat!: THREE.LineBasicMaterial;
+  private lobbyGuideThreadPositions!: Float32Array;
+  private lobbyGuideBeads: THREE.Mesh[] = [];
+  private lobbyGuideCordSegs: THREE.Mesh[] = [];
+  private lobbyGuideBeadMat!: THREE.MeshBasicMaterial;
+  private lobbyGuideCordMat!: THREE.MeshBasicMaterial;
+  private guideTimeSinceProgressSec = 0;
+  private guideMovingAwaySec = 0;
+  private guidePrevDistToTarget = 0;
+  private guideLastStageIdx = -1;
+  private guideLastWaypointId: OrganelleId | null = null;
+  private guideAlertState: GuideThreadAlertState = {
+    isRedAlert: false,
+    urgency: 0,
+    reason: 'normal',
+    distanceToTarget: 0,
+  };
+  private problemActorVisuals = new Map<
+    string,
+    { group: THREE.Group; hitProxy: THREE.Mesh; actor: ProblemActor }
+  >();
+  private problemShieldMesh!: THREE.Mesh;
+  private problemsActiveState: ProblemsSimulationState | null = null;
+  private crisisBeams: Array<{ mesh: THREE.Mesh; life: number; maxLife: number }> = [];
   private outerRingCurve: THREE.CatmullRomCurve3 | null = null;
   private outerRingFlowBeads: Array<{ mesh: THREE.Mesh; offset: number }> = [];
 
@@ -251,7 +298,7 @@ export class CellWorldRenderer {
   private missionCompletedInLobby = false;
 
   // Player 3D swimming kinematic state
-  private playerPos: Vec3 = { x: 0, y: 5.4, z: 25.5 };
+  private playerPos: Vec3 = { ...LOBBY_SPAWN_POS };
   private playerVel: Vec3 = { x: 0, y: 0, z: 0 };
   private playerYaw = 0;
   private playerPitch = -0.04;
@@ -303,7 +350,7 @@ export class CellWorldRenderer {
   // Grand Finale 3D Cell Division (Mitosis & Cytokinesis) state & rig references
   private divisionActive = false;
   private divisionStartMs = 0;
-  private divisionDuration = 12.5;
+  private divisionDuration = CELL_DIVISION_DURATION_SEC;
   private divisionShowcaseSec = 0;
   private divisionLastHudEmit = 0;
   private divisionCompletionNotified = false;
@@ -317,15 +364,31 @@ export class CellWorldRenderer {
     rightDaughterMat: THREE.MeshPhysicalMaterial;
     contractileRing: THREE.Mesh;
     contractileRingMat: THREE.MeshStandardMaterial;
+    midbodyBridge: THREE.Mesh;
+    midbodyMat: THREE.MeshStandardMaterial;
     parentNucleus: THREE.Mesh;
     parentNucleusMat: THREE.MeshStandardMaterial;
+    nuclearEnvelopeVesicles: Array<{
+      mesh: THREE.Mesh;
+      dir: THREE.Vector3;
+      targetSide: -1 | 1;
+      phase: number;
+    }>;
     leftNucleus: THREE.Mesh;
     rightNucleus: THREE.Mesh;
     leftCentrosome: THREE.Group;
     rightCentrosome: THREE.Group;
+    asterRays: Array<{
+      mesh: THREE.Mesh;
+      mat: THREE.MeshBasicMaterial;
+      side: -1 | 1;
+      dir: THREE.Vector3;
+    }>;
     chromatidPairs: Array<{
       left: THREE.Group;
       right: THREE.Group;
+      leftKinetochore: THREE.Mesh;
+      rightKinetochore: THREE.Mesh;
       baseY: number;
       baseZ: number;
       scatterX: number;
@@ -337,6 +400,13 @@ export class CellWorldRenderer {
       mat: THREE.MeshBasicMaterial;
       side: -1 | 1;
       pairIndex: number;
+    }>;
+    partitionOrganelles: Array<{
+      group: THREE.Group;
+      side: -1 | 1;
+      startPos: THREE.Vector3;
+      endOffset: THREE.Vector3;
+      rotSpeed: number;
     }>;
     artifactOrbs: THREE.Mesh[];
   } | null = null;
@@ -422,7 +492,7 @@ export class CellWorldRenderer {
     this.scene.background = new THREE.Color(0x07141d);
     this.scene.fog = new THREE.FogExp2(0x07141d, 0.0065);
 
-    this.camera = new THREE.PerspectiveCamera(initialSettings.fov, width / height, 0.12, 360);
+    this.camera = new THREE.PerspectiveCamera(initialSettings.fov, width / height, 0.15, 1400);
     this.camera.rotation.order = 'YXZ';
     this.cameraMode = initialSettings.cameraMode ?? 'first_person';
     this.aerialBlend = this.cameraMode === 'aerial' ? 1 : 0;
@@ -466,8 +536,24 @@ export class CellWorldRenderer {
     this.scene.add(this.lobbyGroup);
     this.scene.add(this.labyrinthGroup);
     this.scene.add(this.cellDivisionGroup);
+    this.scene.add(this.problemsGroup);
     this.labyrinthGroup.visible = false;
     this.cellDivisionGroup.visible = false;
+    this.problemsGroup.visible = false;
+
+    // Protective cellular defense shield sphere for Problems Mode
+    this.problemShieldMesh = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(14, 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      })
+    );
+    this.problemShieldMesh.visible = false;
+    this.problemsGroup.add(this.problemShieldMesh);
     this.zoomFovCurrent = initialSettings.fov;
 
     this.applyVisualAesthetic(initialSettings.visualAesthetic ?? 'ink_paper');
@@ -570,24 +656,24 @@ export class CellWorldRenderer {
     const orgPos = (id: OrganelleId, fallback: Vec3) =>
       ORGANELLES.find((o) => o.id === id)?.position ?? fallback;
 
-    const nucP = orgPos('nucleus', { x: 0, y: 7.4, z: -14 });
-    const nucleusGlow = new THREE.PointLight(0xa78bfa, 26, 48, 1.4);
-    nucleusGlow.position.set(nucP.x, nucP.y + 1.4, nucP.z);
+    const nucP = orgPos('nucleus', { x: 0, y: 9.2, z: -44.2 });
+    const nucleusGlow = new THREE.PointLight(0xa78bfa, 54, 155, 1.35);
+    nucleusGlow.position.set(nucP.x, nucP.y + 4.0, nucP.z);
     this.lobbyGroup.add(nucleusGlow);
 
-    const erP = orgPos('rough_er', { x: 25.5, y: 6.8, z: -13.5 });
-    const erGlow = new THREE.PointLight(0xf97316, 22, 44, 1.4);
-    erGlow.position.set(erP.x, erP.y + 1.4, erP.z);
+    const erP = orgPos('rough_er', { x: 80.6, y: 7.4, z: -42.7 });
+    const erGlow = new THREE.PointLight(0xf97316, 46, 140, 1.35);
+    erGlow.position.set(erP.x, erP.y + 4.0, erP.z);
     this.lobbyGroup.add(erGlow);
 
-    const golgiP = orgPos('golgi', { x: 22.0, y: 10.6, z: 33.5 });
-    const golgiGlow = new THREE.PointLight(0x34d399, 22, 44, 1.4);
-    golgiGlow.position.set(golgiP.x, golgiP.y + 1.2, golgiP.z);
+    const golgiP = orgPos('golgi', { x: 69.5, y: 12.2, z: 105.9 });
+    const golgiGlow = new THREE.PointLight(0x34d399, 46, 140, 1.35);
+    golgiGlow.position.set(golgiP.x, golgiP.y + 4.0, golgiP.z);
     this.lobbyGroup.add(golgiGlow);
 
-    const mitoP = orgPos('mitochondria', { x: -31.0, y: 12.2, z: 8.5 });
-    const mitoGlow = new THREE.PointLight(0xfbbf24, 22, 44, 1.4);
-    mitoGlow.position.set(mitoP.x, mitoP.y + 1.2, mitoP.z);
+    const mitoP = orgPos('mitochondria', { x: -98.0, y: 14.5, z: 26.9 });
+    const mitoGlow = new THREE.PointLight(0xfbbf24, 50, 150, 1.35);
+    mitoGlow.position.set(mitoP.x, mitoP.y + 4.0, mitoP.z);
     this.lobbyGroup.add(mitoGlow);
   }
 
@@ -650,16 +736,16 @@ export class CellWorldRenderer {
       opacity: 0.24,
       depthWrite: false,
     });
-    for (const rad of [18, 32, 46, 60]) {
+    for (const rad of [54, 102, 152, 200]) {
       const pts: THREE.Vector3[] = [];
-      for (let s = 0; s <= 48; s++) {
-        const a = (s / 48) * Math.PI * 2;
+      for (let s = 0; s <= 56; s++) {
+        const a = (s / 56) * Math.PI * 2;
         const cx = Math.cos(a) * rad;
         const cz = Math.sin(a) * rad;
-        pts.push(new THREE.Vector3(cx, getLobbyFloorHeight(cx, cz) + 0.16, cz));
+        pts.push(new THREE.Vector3(cx, getLobbyFloorHeight(cx, cz) + 0.24, cz));
       }
       const ringTube = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 56, 0.11, 5, true),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, 0.22, 5, true),
         contourMat
       );
       ringTube.userData.__aestheticRole = 'guide';
@@ -667,7 +753,7 @@ export class CellWorldRenderer {
     }
 
     // 2. Translucent Plasma Membrane Double-Bilayer Enclosing Sphere
-    const domeGeo = new THREE.SphereGeometry(CELL_RADIUS, 32, 20);
+    const domeGeo = new THREE.SphereGeometry(CELL_RADIUS, 36, 22);
     const domeMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: this.textures.membraneAlbedo,
@@ -692,19 +778,20 @@ export class CellWorldRenderer {
       transparent: true,
       opacity: 0.14,
     });
-    for (const h of [7, 19, 32, 45]) {
+    for (const h of [12, 38, 70, 106]) {
       const r = Math.sqrt(Math.max(12, CELL_RADIUS * CELL_RADIUS - (h - 7.5) * (h - 7.5)));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r - 0.35, 0.16, 6, 56), latMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r - 0.55, 0.32, 6, 64), latMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = h;
       this.lobbyGroup.add(ring);
     }
 
-    // 2b. Outer Plasma Membrane Embedded Transmembrane Proteins & Cholesterol-Rich Lipid Rafts
+    // 2b. Outer Plasma Membrane Embedded Transmembrane Proteins & Cholesterol-Rich Lipid Rafts (with slow lateral drift!)
     const membraneDecor = buildPlasmaMembraneFeatures(CELL_RADIUS);
     this.lobbyGroup.add(membraneDecor.group);
     this.membraneInspectables = membraneDecor.inspectables;
     this.membraneAnimatedParts = membraneDecor.animatedParts;
+    this.membraneLateralDriftItems = membraneDecor.lateralDriftItems;
 
     // 3. True 3D Multi-Elevation Cytoskeletal Microtubule Highways & Volumetric Overhead Arches
     const trackMat = new THREE.MeshStandardMaterial({
@@ -716,18 +803,18 @@ export class CellWorldRenderer {
     });
     const orgById = new Map(ORGANELLES.map((o) => [o.id, o.position]));
     const highwayPairs: Array<[OrganelleId, OrganelleId, number]> = [
-      ['nucleus', 'rough_er', 3.6],
-      ['rough_er', 'smooth_er', 4.4],
-      ['rough_er', 'ribosomes', 2.8],
-      ['ribosomes', 'golgi', 3.5],
-      ['golgi', 'plasma_membrane', 3.8],
-      ['nucleus', 'mitochondria', 5.0],
-      ['nucleus', 'lysosomes', 3.4],
-      ['lysosomes', 'proteasomes', 4.5],
-      ['nucleus', 'cytoskeleton', 2.8],
-      ['cytoskeleton', 'endosomes', 3.6],
-      ['endosomes', 'plasma_membrane', 3.5],
-      ['cytoskeleton', 'ribosomes', 2.4],
+      ['nucleus', 'rough_er', 9.0],
+      ['rough_er', 'smooth_er', 11.0],
+      ['rough_er', 'ribosomes', 7.5],
+      ['ribosomes', 'golgi', 9.2],
+      ['golgi', 'plasma_membrane', 9.8],
+      ['nucleus', 'mitochondria', 12.5],
+      ['nucleus', 'lysosomes', 8.5],
+      ['lysosomes', 'proteasomes', 11.2],
+      ['nucleus', 'cytoskeleton', 7.5],
+      ['cytoskeleton', 'endosomes', 9.2],
+      ['endosomes', 'plasma_membrane', 9.0],
+      ['cytoskeleton', 'ribosomes', 6.8],
     ];
     const highwayRoutes: Array<{ a: Vec3; b: Vec3; lift: number; from?: OrganelleId; to?: OrganelleId }> = [];
     for (const [idA, idB, lift] of highwayPairs) {
@@ -735,10 +822,18 @@ export class CellWorldRenderer {
       const b = orgById.get(idB);
       if (a && b) highwayRoutes.push({ a, b, lift, from: idA, to: idB });
     }
-    // Sweeping overhead volumetric actin filaments spanning the spacious upper cytosol
+    // Sweeping overhead volumetric actin filaments spanning the 10x expanded upper cytosol
     highwayRoutes.push(
-      { a: { x: -42, y: 8.5, z: -28 }, b: { x: 42, y: 10.5, z: 28 }, lift: 18.5 },
-      { a: { x: -40, y: 9.0, z: 30 }, b: { x: 40, y: 9.2, z: -30 }, lift: 16.5 }
+      {
+        a: { x: -42 * TERRAIN_LINEAR_SCALE, y: 12.5, z: -28 * TERRAIN_LINEAR_SCALE },
+        b: { x: 42 * TERRAIN_LINEAR_SCALE, y: 15.5, z: 28 * TERRAIN_LINEAR_SCALE },
+        lift: 48.0,
+      },
+      {
+        a: { x: -40 * TERRAIN_LINEAR_SCALE, y: 13.0, z: 30 * TERRAIN_LINEAR_SCALE },
+        b: { x: 40 * TERRAIN_LINEAR_SCALE, y: 13.5, z: -30 * TERRAIN_LINEAR_SCALE },
+        lift: 44.0,
+      }
     );
 
     this.highwayTrackRefs = [];
@@ -753,7 +848,7 @@ export class CellWorldRenderer {
         mid,
         new THREE.Vector3(route.b.x, route.b.y, route.b.z),
       ]);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.19, 6, false), trackMat);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.34, 6, false), trackMat);
       this.lobbyGroup.add(tube);
       this.highwayTrackRefs.push({ mesh: tube, from: route.from, to: route.to });
     }
@@ -767,20 +862,75 @@ export class CellWorldRenderer {
     // 4. All 11 Composite 3D Organelles
     this.rebuildLobbyOrganelles();
 
-    // 5. Optional 3D Waypoint Guidance Beacon
+    // 5. Optional 3D Waypoint Guidance Beacon + Dynamic 3D Guide Thread ("hilo conductor")
     this.waypointBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.72, 22, 12, 1, true),
+      new THREE.CylinderGeometry(0.32, 1.35, 38, 12, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0x5cd6c8,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.38,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
     this.waypointBeam.visible = false;
-    this.waypointBeam.userData.__aestheticRole = 'guide';
+    this.waypointBeam.userData.__aestheticSkip = true;
     this.lobbyGroup.add(this.waypointBeam);
+
+    const threadSegs = 24;
+    this.lobbyGuideThreadPositions = new Float32Array((threadSegs + 1) * 3);
+    const threadGeo = new THREE.BufferGeometry();
+    threadGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(this.lobbyGuideThreadPositions, 3)
+    );
+    this.lobbyGuideThreadMat = new THREE.LineBasicMaterial({
+      color: 0x0f766e,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
+    this.lobbyGuideThreadLine = new THREE.Line(threadGeo, this.lobbyGuideThreadMat);
+    this.lobbyGuideThreadLine.frustumCulled = false;
+    this.lobbyGuideThreadLine.visible = false;
+    this.lobbyGuideThreadLine.userData.__aestheticSkip = true;
+    this.lobbyGroup.add(this.lobbyGuideThreadLine);
+
+    // Volumetric 3D continuous cord segments + streaming directional beads along the Lobby guide thread
+    // so the "hilo conductor" reads boldly across the 10x cell dome and turns vivid red in ALL aesthetics
+    this.lobbyGuideCordMat = new THREE.MeshBasicMaterial({
+      color: 0x0f766e,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    const cordSegGeo = new THREE.CylinderGeometry(0.22, 0.22, 1, 6, 1, true);
+    this.lobbyGuideCordSegs = [];
+    for (let s = 0; s < threadSegs; s++) {
+      const segMesh = new THREE.Mesh(cordSegGeo, this.lobbyGuideCordMat);
+      segMesh.visible = false;
+      segMesh.userData.__aestheticSkip = true;
+      segMesh.raycast = () => {};
+      this.lobbyGroup.add(segMesh);
+      this.lobbyGuideCordSegs.push(segMesh);
+    }
+
+    this.lobbyGuideBeadMat = new THREE.MeshBasicMaterial({
+      color: 0x0f766e,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    const beadGeo = new THREE.SphereGeometry(0.42, 10, 8);
+    this.lobbyGuideBeads = [];
+    for (let b = 0; b < 24; b++) {
+      const bead = new THREE.Mesh(beadGeo, this.lobbyGuideBeadMat);
+      bead.visible = false;
+      bead.userData.__aestheticSkip = true;
+      bead.raycast = () => {};
+      this.lobbyGroup.add(bead);
+      this.lobbyGuideBeads.push(bead);
+    }
   }
 
   private rebuildLobbyOrganelles(): void {
@@ -893,16 +1043,16 @@ export class CellWorldRenderer {
     };
 
     for (let i = 0; i < AMBIENT_COUNT; i++) {
-      const r = 6 + rand() * 56;
+      const r = 12 + rand() * 185;
       const theta = rand() * Math.PI * 2;
-      const y = 1.6 + rand() * 22;
+      const y = 2.0 + rand() * 44;
       this.ambientBaseData.push({
         x: Math.cos(theta) * r,
         y,
         z: Math.sin(theta) * r,
         phase: rand() * Math.PI * 2,
-        speed: 0.35 + rand() * 0.65,
-        scale: 0.55 + rand() * 0.95,
+        speed: 0.32 + rand() * 0.62,
+        scale: 0.78 + rand() * 1.15,
       });
       this.ambientMesh.setColorAt(i, palette[i % palette.length]);
     }
@@ -1286,28 +1436,36 @@ export class CellWorldRenderer {
     const spineMat = new THREE.MeshStandardMaterial({
       color: theme.spineColor,
       emissive: theme.spineEmissive,
-      emissiveIntensity: 0.52,
-      roughness: 0.34,
+      emissiveIntensity: 0.62,
+      roughness: 0.32,
       transparent: true,
-      opacity: 0.74,
+      opacity: 0.84,
     });
+    this.missionFloorRibbonMat = spineMat;
+    this.missionDefaultSpineColor = theme.spineColor;
+    this.missionDefaultSpineEmissive = theme.spineEmissive;
+    this.activeMissionSpinePoints = profile.spinePoints;
+
     const floorRibbon = new THREE.Mesh(
-      new THREE.TubeGeometry(spineCurve, Math.min(180, profile.spinePoints.length * 16), 0.14, 6, false),
+      new THREE.TubeGeometry(spineCurve, Math.min(220, profile.spinePoints.length * 18), 0.34, 6, false),
       spineMat
     );
+    floorRibbon.userData.__aestheticSkip = true;
     this.labyrinthGroup.add(floorRibbon);
 
-    // Elevated gossamer filament highlighting climbs/terraces along the 3D winding path
+    // Elevated gossamer filament highlighting climbs/terraces along the 3D winding path (turns red when delayed/lost!)
     const filamentMat = new THREE.MeshBasicMaterial({
       color: theme.spineColor,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.56,
       depthWrite: false,
     });
+    this.missionElevatedFilamentMat = filamentMat;
     const elevatedFilament = new THREE.Mesh(
-      new THREE.TubeGeometry(elevatedCurve, Math.min(160, profile.spinePoints.length * 14), 0.065, 5, false),
+      new THREE.TubeGeometry(elevatedCurve, Math.min(200, profile.spinePoints.length * 16), 0.16, 5, false),
       filamentMat
     );
+    elevatedFilament.userData.__aestheticSkip = true;
     this.labyrinthGroup.add(elevatedFilament);
 
     // Optional scenic fork canyon ribbon (for forked_canyon missions)
@@ -1541,12 +1699,12 @@ export class CellWorldRenderer {
     endCurtain.rotation.y = Math.atan2(endTan.x, endTan.z);
     this.labyrinthGroup.add(endCurtain);
 
-    // 8. 4 Localized Compartment Point Lights distributed smoothly along the winding curve
-    const lightUs = [0.14, 0.42, 0.70, 0.94];
+    // 8. 4 Localized Compartment Point Lights distributed smoothly along the 10x winding curve
+    const lightUs = [0.14, 0.42, 0.7, 0.94];
     theme.lights.forEach((hex, idx) => {
       const lp = elevatedCurve.getPointAt(lightUs[idx]);
-      const pt = new THREE.PointLight(hex, 28, 56, 1.35);
-      pt.position.set(lp.x, lp.y + 5.2, lp.z);
+      const pt = new THREE.PointLight(hex, 46, 130, 1.3);
+      pt.position.set(lp.x, lp.y + 8.5, lp.z);
       this.labyrinthGroup.add(pt);
     });
 
@@ -1565,17 +1723,18 @@ export class CellWorldRenderer {
 
     // Active Stage Guide Column Beacon
     this.missionGuideBeacon = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.58, 9.5, 10, 1, true),
+      new THREE.CylinderGeometry(0.28, 1.05, 16, 10, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0xfbbf24,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.36,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
-    this.missionGuideBeacon.userData.__aestheticRole = 'guide';
+    this.missionGuideBeacon.userData.__aestheticSkip = true;
     this.labyrinthGroup.add(this.missionGuideBeacon);
+    this.resetGuideAlertTimers();
 
     this.syncMissionEntities(entities, currentStageIndex);
     this.aestheticStyler.applyToSubtree(
@@ -1817,17 +1976,21 @@ export class CellWorldRenderer {
     this.cellDivisionGroup.visible = false;
 
     if (mode === 'lobby') {
-      const defY = Math.max(5.4, getLobbyFloorHeight(0, 25.5) + 2.6);
-      this.playerPos = spawnPos ? { ...spawnPos } : { x: 0, y: defY, z: 25.5 };
+      const defY = Math.max(
+        LOBBY_SPAWN_POS.y,
+        getLobbyFloorHeight(LOBBY_SPAWN_POS.x, LOBBY_SPAWN_POS.z) + 3.2
+      );
+      this.playerPos = spawnPos ? { ...spawnPos } : { ...LOBBY_SPAWN_POS, y: defY };
       this.playerYaw = spawnYaw ?? 0;
       this.playerPitch = -0.04;
     } else {
-      const sp = spawnPos ? { ...spawnPos } : { x: 0, y: 2.8, z: 11.5 };
-      sp.y = Math.max(sp.y, getLabyrinthFloorHeight(sp.x, sp.z, this.activeMissionBiome) + 1.65);
+      const sp = spawnPos ? { ...spawnPos } : { x: 0, y: 3.2, z: 24.0 };
+      sp.y = Math.max(sp.y, getLabyrinthFloorHeight(sp.x, sp.z, this.activeMissionBiome) + 1.85);
       this.playerPos = sp;
       this.playerYaw = spawnYaw ?? 0;
       this.playerPitch = -0.02;
     }
+    this.resetGuideAlertTimers();
     this.applyAtmosphereForCurrentMode();
     this.clearVictoryVisuals();
     this.playerVel = { x: 0, y: 0, z: 0 };
@@ -2121,7 +2284,9 @@ export class CellWorldRenderer {
 
     this.divisionActive = true;
     this.divisionStartMs = performance.now();
-    this.divisionDuration = this.settings.reducedMotion ? 3.8 : 12.5;
+    this.divisionDuration = this.settings.reducedMotion
+      ? CELL_DIVISION_REDUCED_SEC
+      : CELL_DIVISION_DURATION_SEC;
     this.divisionShowcaseSec = 0;
     this.divisionLastHudEmit = -1;
     this.divisionCompletionNotified = false;
@@ -2161,14 +2326,16 @@ export class CellWorldRenderer {
     const group = this.cellDivisionGroup;
 
     // Local dramatic bioluminescent rim lights for mitosis showcase
-    const keyPt = new THREE.PointLight(0x5eead4, 34, 85, 1.25);
+    const keyPt = new THREE.PointLight(0x5eead4, 38, 95, 1.25);
     keyPt.position.set(0, 18, 22);
-    const warmPt = new THREE.PointLight(0xfbbf24, 24, 75, 1.3);
+    const warmPt = new THREE.PointLight(0xfbbf24, 28, 85, 1.3);
     warmPt.position.set(0, -10, 14);
-    group.add(keyPt, warmPt);
+    const violetPt = new THREE.PointLight(0xa78bfa, 22, 85, 1.3);
+    violetPt.position.set(0, 14, -22);
+    group.add(keyPt, warmPt, violetPt);
 
     // 1. Unified parent plasma membrane sphere (elongates in anaphase, fades during cleavage)
-    const membraneGeo = new THREE.SphereGeometry(11.6, 28, 20);
+    const membraneGeo = new THREE.SphereGeometry(12.0, 30, 22);
     const parentMembraneMat = new THREE.MeshPhysicalMaterial({
       color: 0x38bdf8,
       emissive: 0x0c4a6e,
@@ -2185,7 +2352,7 @@ export class CellWorldRenderer {
     const parentMembrane = new THREE.Mesh(membraneGeo, parentMembraneMat);
     group.add(parentMembrane);
 
-    // 2. Two daughter cell groups (translucent membrane + partitioned organelles inside each)
+    // 2. Two daughter cell groups (translucent membrane shells emerging as cleavage completes)
     const createDaughterCell = (tintHex: number) => {
       const dGroup = new THREE.Group();
       const dMat = new THREE.MeshPhysicalMaterial({
@@ -2201,42 +2368,8 @@ export class CellWorldRenderer {
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(10.6, 26, 18), dMat);
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(10.8, 28, 20), dMat);
       dGroup.add(shell);
-
-      // Partitioned glowing mitochondria & Golgi buds orbiting inside each daughter cell
-      const mitoGeo = new THREE.CapsuleGeometry(0.65, 1.5, 6, 10);
-      const mitoMat = new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        emissive: 0xb45309,
-        emissiveIntensity: 0.65,
-        roughness: 0.35,
-      });
-      const mitoOffsets = [
-        [4.2, 3.6, 2.8],
-        [-3.8, -3.5, 3.4],
-        [3.1, -3.8, -3.2],
-        [-3.4, 3.4, -2.9],
-      ];
-      for (let i = 0; i < mitoOffsets.length; i++) {
-        const m = new THREE.Mesh(mitoGeo, mitoMat);
-        m.position.set(mitoOffsets[i][0], mitoOffsets[i][1], mitoOffsets[i][2]);
-        m.rotation.set(0.5 + i, 0.9 * i, 0.4);
-        dGroup.add(m);
-      }
-
-      const golgiGeo = new THREE.TorusGeometry(2.0, 0.32, 8, 18, Math.PI * 1.15);
-      const golgiMat = new THREE.MeshStandardMaterial({
-        color: 0x34d399,
-        emissive: 0x047857,
-        emissiveIntensity: 0.55,
-        roughness: 0.35,
-      });
-      const golgi = new THREE.Mesh(golgiGeo, golgiMat);
-      golgi.position.set(0, -4.6, 2.6);
-      golgi.rotation.x = 0.6;
-      dGroup.add(golgi);
-
       return { dGroup, dMat };
     };
 
@@ -2246,7 +2379,7 @@ export class CellWorldRenderer {
     rightD.dGroup.scale.setScalar(0.01);
     group.add(leftD.dGroup, rightD.dGroup);
 
-    // 3. Golden Actomyosin Contractile Cleavage Ring
+    // 3. Golden Actomyosin Contractile Cleavage Ring + Glowing Central Midbody Bridge
     const contractileRingMat = new THREE.MeshStandardMaterial({
       color: 0xfde047,
       emissive: 0xf59e0b,
@@ -2257,13 +2390,35 @@ export class CellWorldRenderer {
       opacity: 0,
     });
     const contractileRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1, 0.055, 10, 40),
+      new THREE.TorusGeometry(1, 0.06, 10, 42),
       contractileRingMat
     );
     contractileRing.rotation.y = Math.PI / 2;
     group.add(contractileRing);
 
-    // 4. Parent Nucleus (dissolves in prophase) + Two Reforming Daughter Nuclei
+    const midbodyMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 1.8,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0,
+    });
+    const midbodyBridge = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 7.6, 12),
+      midbodyMat
+    );
+    midbodyBridge.rotation.z = Math.PI / 2;
+    const midbodyRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.16, 8, 24),
+      contractileRingMat
+    );
+    midbodyRing.rotation.y = Math.PI / 2;
+    midbodyBridge.add(midbodyRing);
+    midbodyBridge.visible = false;
+    group.add(midbodyBridge);
+
+    // 4. Parent Nucleus + 18 Fragmenting Nuclear Envelope Vesicles + Two Reforming Daughter Nuclei
     const parentNucleusMat = new THREE.MeshStandardMaterial({
       color: 0x8b7cf6,
       emissive: 0x5b21b6,
@@ -2271,16 +2426,49 @@ export class CellWorldRenderer {
       roughness: 0.32,
       transparent: true,
       opacity: 0.52,
-      wireframe: false,
       depthWrite: false,
     });
     const parentNucleus = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(5.1, 2),
+      new THREE.IcosahedronGeometry(5.2, 2),
       parentNucleusMat
     );
     group.add(parentNucleus);
 
-    const daughterNucGeo = new THREE.IcosahedronGeometry(4.4, 2);
+    const nuclearEnvelopeVesicles: Array<{
+      mesh: THREE.Mesh;
+      dir: THREE.Vector3;
+      targetSide: -1 | 1;
+      phase: number;
+    }> = [];
+    const vesGeo = new THREE.DodecahedronGeometry(0.48, 0);
+    const vesMat = new THREE.MeshStandardMaterial({
+      color: 0xc084fc,
+      emissive: 0x7e22ce,
+      emissiveIntensity: 0.8,
+      roughness: 0.3,
+      transparent: true,
+      opacity: 0.78,
+    });
+    for (let i = 0; i < 18; i++) {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / 18);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const dir = new THREE.Vector3(
+        Math.sin(phi) * Math.cos(theta),
+        Math.cos(phi),
+        Math.sin(phi) * Math.sin(theta)
+      ).normalize();
+      const mesh = new THREE.Mesh(vesGeo, vesMat);
+      mesh.visible = false;
+      group.add(mesh);
+      nuclearEnvelopeVesicles.push({
+        mesh,
+        dir,
+        targetSide: i % 2 === 0 ? -1 : 1,
+        phase: i * 0.65,
+      });
+    }
+
+    const daughterNucGeo = new THREE.IcosahedronGeometry(4.5, 2);
     const daughterNucMat = new THREE.MeshStandardMaterial({
       color: 0xa78bfa,
       emissive: 0x6d28d9,
@@ -2296,11 +2484,11 @@ export class CellWorldRenderer {
     rightNucleus.scale.setScalar(0.001);
     group.add(leftNucleus, rightNucleus);
 
-    // 5. Two Centrosome Spindle Poles
+    // 5. Two Centrosome Spindle Poles + 16 Radiating Astral Microtubule Rays
     const buildCentrosome = () => {
       const cGroup = new THREE.Group();
       const core = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.95, 1),
+        new THREE.OctahedronGeometry(1.0, 1),
         new THREE.MeshStandardMaterial({
           color: 0xfef08a,
           emissive: 0xf59e0b,
@@ -2309,7 +2497,7 @@ export class CellWorldRenderer {
         })
       );
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(1.55, 0.09, 8, 22),
+        new THREE.TorusGeometry(1.62, 0.09, 8, 22),
         new THREE.MeshBasicMaterial({
           color: 0x7dd3fc,
           transparent: true,
@@ -2323,14 +2511,40 @@ export class CellWorldRenderer {
     const rightCentrosome = buildCentrosome();
     group.add(leftCentrosome, rightCentrosome);
 
-    // 6. Eight Sister Chromatid Pairs + 16 Microtubule Spindle Fibers
+    const asterRays: Array<{
+      mesh: THREE.Mesh;
+      mat: THREE.MeshBasicMaterial;
+      side: -1 | 1;
+      dir: THREE.Vector3;
+    }> = [];
+    const asterGeo = new THREE.CylinderGeometry(0.025, 0.055, 1, 5);
+    for (const side of [-1, 1] as const) {
+      for (let r = 0; r < 8; r++) {
+        const a = (r / 8) * Math.PI * 2;
+        const dir = new THREE.Vector3(side * 0.78, Math.sin(a) * 0.62, Math.cos(a) * 0.62).normalize();
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xfde047,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(asterGeo, mat);
+        group.add(mesh);
+        asterRays.push({ mesh, mat, side, dir });
+      }
+    }
+
+    // 6. Eight Sister Chromatid Pairs + Glowing Kinetochore Clasps + 16 Microtubule Spindle Fibers
     const chromColors = [0xf472b6, 0x38bdf8, 0xa78bfa, 0x34d399, 0xfbbf24, 0xfb7185, 0x60a5fa, 0x2dd4bf];
-    const armGeo = new THREE.CapsuleGeometry(0.24, 1.35, 5, 8);
-    const spindleGeo = new THREE.CylinderGeometry(0.045, 0.045, 1, 6);
+    const armGeo = new THREE.CapsuleGeometry(0.24, 1.38, 5, 8);
+    const kinetoGeo = new THREE.SphereGeometry(0.27, 10, 8);
+    const spindleGeo = new THREE.CylinderGeometry(0.048, 0.048, 1, 6);
 
     const chromatidPairs: Array<{
       left: THREE.Group;
       right: THREE.Group;
+      leftKinetochore: THREE.Mesh;
+      rightKinetochore: THREE.Mesh;
       baseY: number;
       baseZ: number;
       scatterX: number;
@@ -2346,7 +2560,7 @@ export class CellWorldRenderer {
 
     for (let i = 0; i < 8; i++) {
       const theta = (i / 8) * Math.PI * 2;
-      const ringR = i % 2 === 0 ? 2.6 : 4.2;
+      const ringR = i % 2 === 0 ? 2.6 : 4.3;
       const baseY = Math.sin(theta) * ringR;
       const baseZ = Math.cos(theta) * ringR;
       const col = chromColors[i % chromColors.length];
@@ -2356,32 +2570,44 @@ export class CellWorldRenderer {
         const mat = new THREE.MeshStandardMaterial({
           color: col,
           emissive: col,
-          emissiveIntensity: 0.75,
+          emissiveIntensity: 0.78,
           roughness: 0.25,
           metalness: 0.12,
         });
         const upper = new THREE.Mesh(armGeo, mat);
-        upper.position.set(tiltSign * 0.22, 0.55, 0);
+        upper.position.set(tiltSign * 0.22, 0.56, 0);
         upper.rotation.z = -tiltSign * 0.38;
         const lower = new THREE.Mesh(armGeo, mat);
-        lower.position.set(tiltSign * 0.22, -0.55, 0);
+        lower.position.set(tiltSign * 0.22, -0.56, 0);
         lower.rotation.z = tiltSign * 0.38;
-        g.add(upper, lower);
-        return g;
+        const kin = new THREE.Mesh(
+          kinetoGeo,
+          new THREE.MeshStandardMaterial({
+            color: 0xfef08a,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 1.4,
+            roughness: 0.2,
+          })
+        );
+        kin.position.set(tiltSign * 0.08, 0, 0);
+        g.add(upper, lower, kin);
+        return { g, kin };
       };
 
-      const leftC = makeChromatid(-1);
-      const rightC = makeChromatid(1);
-      group.add(leftC, rightC);
+      const leftBuild = makeChromatid(-1);
+      const rightBuild = makeChromatid(1);
+      group.add(leftBuild.g, rightBuild.g);
 
       chromatidPairs.push({
-        left: leftC,
-        right: rightC,
+        left: leftBuild.g,
+        right: rightBuild.g,
+        leftKinetochore: leftBuild.kin,
+        rightKinetochore: rightBuild.kin,
         baseY,
         baseZ,
-        scatterX: Math.sin(i * 2.3) * 2.2,
-        scatterY: baseY * 0.72 + Math.cos(i * 1.7) * 1.1,
-        scatterZ: baseZ * 0.72 + Math.sin(i * 1.9) * 1.1,
+        scatterX: Math.sin(i * 2.3) * 2.3,
+        scatterY: baseY * 0.72 + Math.cos(i * 1.7) * 1.15,
+        scatterZ: baseZ * 0.72 + Math.sin(i * 1.9) * 1.15,
       });
 
       for (const side of [-1, 1] as const) {
@@ -2397,9 +2623,103 @@ export class CellWorldRenderer {
       }
     }
 
-    // 7. 13 Golden Orbiting Artifact Sparks celebrating all 13 collected relics
+    // 7. Rich Partitioning Cytoplasmic Organelles (10 Mitochondria, 6 ER Lamellae, 6 Golgi Stacks, 20 Ribosomes)
+    const partitionOrganelles: Array<{
+      group: THREE.Group;
+      side: -1 | 1;
+      startPos: THREE.Vector3;
+      endOffset: THREE.Vector3;
+      rotSpeed: number;
+    }> = [];
+
+    const mitoGeo = new THREE.CapsuleGeometry(0.58, 1.45, 6, 10);
+    const mitoMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.72,
+      roughness: 0.34,
+    });
+    const erGeo = new THREE.TorusGeometry(1.55, 0.24, 7, 16, Math.PI * 1.1);
+    const erMat = new THREE.MeshStandardMaterial({
+      color: 0xf97316,
+      emissive: 0x9a3412,
+      emissiveIntensity: 0.55,
+      roughness: 0.4,
+    });
+    const golgiGeo = new THREE.TorusGeometry(1.4, 0.22, 7, 18, Math.PI * 1.25);
+    const golgiMat = new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      emissive: 0x047857,
+      emissiveIntensity: 0.62,
+      roughness: 0.32,
+    });
+    const riboGeo = new THREE.IcosahedronGeometry(0.28, 0);
+    const riboMat = new THREE.MeshStandardMaterial({
+      color: 0x5eead4,
+      emissive: 0x0f766e,
+      emissiveIntensity: 0.75,
+      roughness: 0.28,
+    });
+
+    for (const side of [-1, 1] as const) {
+      // 5 Mitochondria per daughter hemisphere
+      for (let m = 0; m < 5; m++) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(mitoGeo, mitoMat);
+        body.rotation.set(0.5 + m * 0.7, 0.8 * m, 0.4);
+        g.add(body);
+        const a = (m / 5) * Math.PI * 2 + (side > 0 ? 0.4 : 0);
+        const startPos = new THREE.Vector3(side * (2.6 + (m % 2) * 1.6), Math.sin(a) * 6.4, Math.cos(a) * 6.4);
+        const endOffset = new THREE.Vector3(side * (2.2 + (m % 3) * 1.2), Math.sin(a) * 5.2, Math.cos(a) * 5.2);
+        group.add(g);
+        partitionOrganelles.push({ group: g, side, startPos, endOffset, rotSpeed: 0.45 + m * 0.08 });
+      }
+      // 3 ER Lamellae sheets per daughter hemisphere
+      for (let e = 0; e < 3; e++) {
+        const g = new THREE.Group();
+        for (let s = 0; s < 2; s++) {
+          const sheet = new THREE.Mesh(erGeo, erMat);
+          sheet.position.y = (s - 0.5) * 0.55;
+          sheet.rotation.x = Math.PI / 2 + 0.25;
+          g.add(sheet);
+        }
+        const a = (e / 3) * Math.PI * 2 + 0.5;
+        const startPos = new THREE.Vector3(side * 3.8, Math.sin(a) * 5.4, Math.cos(a) * 5.4);
+        const endOffset = new THREE.Vector3(side * 3.1, Math.sin(a) * 4.5, Math.cos(a) * 4.5);
+        group.add(g);
+        partitionOrganelles.push({ group: g, side, startPos, endOffset, rotSpeed: 0.28 });
+      }
+      // 3 Golgi cisternae stacks per daughter hemisphere
+      for (let gIdx = 0; gIdx < 3; gIdx++) {
+        const g = new THREE.Group();
+        for (let k = 0; k < 3; k++) {
+          const stack = new THREE.Mesh(golgiGeo, golgiMat);
+          stack.position.y = (k - 1) * 0.36;
+          stack.scale.setScalar(1 - k * 0.14);
+          g.add(stack);
+        }
+        const a = (gIdx / 3) * Math.PI * 2 + 1.2;
+        const startPos = new THREE.Vector3(side * 4.2, -3.8 + gIdx * 2.8, Math.cos(a) * 4.4);
+        const endOffset = new THREE.Vector3(side * 2.5, -3.6 + gIdx * 2.6, Math.cos(a) * 4.0);
+        group.add(g);
+        partitionOrganelles.push({ group: g, side, startPos, endOffset, rotSpeed: 0.35 });
+      }
+      // 10 Ribosome granules per daughter hemisphere
+      for (let rb = 0; rb < 10; rb++) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(riboGeo, riboMat));
+        const a = (rb / 10) * Math.PI * 2 + (side > 0 ? 0.3 : 0);
+        const rad = 5.4 + (rb % 3) * 1.4;
+        const startPos = new THREE.Vector3(side * (1.8 + (rb % 4) * 1.1), Math.sin(a) * rad, Math.cos(a) * rad);
+        const endOffset = new THREE.Vector3(side * ((rb % 3) - 1) * 2.4, Math.sin(a) * (rad * 0.78), Math.cos(a) * (rad * 0.78));
+        group.add(g);
+        partitionOrganelles.push({ group: g, side, startPos, endOffset, rotSpeed: 0.9 });
+      }
+    }
+
+    // 8. 13 Golden Orbiting Artifact Sparks celebrating all 13 collected relics
     const artifactOrbs: THREE.Mesh[] = [];
-    const orbGeo = new THREE.OctahedronGeometry(0.45, 0);
+    const orbGeo = new THREE.OctahedronGeometry(0.46, 0);
     for (let i = 0; i < 13; i++) {
       const hueColor = chromColors[i % chromColors.length];
       const orb = new THREE.Mesh(
@@ -2425,14 +2745,19 @@ export class CellWorldRenderer {
       rightDaughterMat: rightD.dMat,
       contractileRing,
       contractileRingMat,
+      midbodyBridge,
+      midbodyMat,
       parentNucleus,
       parentNucleusMat,
+      nuclearEnvelopeVesicles,
       leftNucleus,
       rightNucleus,
       leftCentrosome,
       rightCentrosome,
+      asterRays,
       chromatidPairs,
       spindleFibers,
+      partitionOrganelles,
       artifactOrbs,
     };
   }
@@ -2502,15 +2827,273 @@ export class CellWorldRenderer {
     }
   }
 
+  private resetGuideAlertTimers(): void {
+    this.guideTimeSinceProgressSec = 0;
+    this.guideMovingAwaySec = 0;
+    this.guidePrevDistToTarget = 0;
+    this.guideAlertState = {
+      isRedAlert: false,
+      urgency: 0,
+      reason: 'normal',
+      distanceToTarget: 0,
+    };
+  }
+
+  public syncProblemsState(state: ProblemsSimulationState | null): void {
+    this.problemsActiveState = state;
+    if (!state) {
+      this.problemsGroup.visible = false;
+      this.problemShieldMesh.visible = false;
+      for (const entry of this.problemActorVisuals.values()) {
+        this.problemsGroup.remove(entry.group);
+        this.problemsGroup.remove(entry.hitProxy);
+      }
+      this.problemActorVisuals.clear();
+      return;
+    }
+
+    this.problemsGroup.visible = true;
+    this.problemShieldMesh.visible = state.shieldActiveSec > 0;
+    if (state.shieldActiveSec > 0) {
+      this.problemShieldMesh.position.set(this.playerPos.x, this.playerPos.y, this.playerPos.z);
+    }
+
+    const activeIds = new Set<string>();
+    for (const actor of state.actors) {
+      if (!actor.active) continue;
+      activeIds.add(actor.id);
+      let entry = this.problemActorVisuals.get(actor.id);
+      if (!entry) {
+        entry = this.createProblemActorVisual(actor);
+        this.problemsGroup.add(entry.group);
+        this.problemsGroup.add(entry.hitProxy);
+        this.problemActorVisuals.set(actor.id, entry);
+      }
+      entry.actor = actor;
+      if (actor.kind === 'radiation_beam') {
+        _beamStart.set(actor.position.x, actor.position.y, actor.position.z);
+        _beamEnd.set(actor.targetPosition.x, actor.targetPosition.y, actor.targetPosition.z);
+        _beamMid.addVectors(_beamStart, _beamEnd).multiplyScalar(0.5);
+        _beamDir.subVectors(_beamEnd, _beamStart);
+        const len = Math.max(1, _beamDir.length());
+        _beamDir.normalize();
+        _beamQuat.setFromUnitVectors(_upAxis, _beamDir);
+        entry.group.position.copy(_beamMid);
+        entry.group.quaternion.copy(_beamQuat);
+        entry.group.scale.set(1, len, 1);
+      } else {
+        entry.group.position.set(actor.position.x, actor.position.y, actor.position.z);
+        entry.hitProxy.position.set(actor.position.x, actor.position.y, actor.position.z);
+      }
+    }
+
+    for (const [id, entry] of this.problemActorVisuals.entries()) {
+      if (!activeIds.has(id)) {
+        this.problemsGroup.remove(entry.group);
+        this.problemsGroup.remove(entry.hitProxy);
+        this.problemActorVisuals.delete(id);
+      }
+    }
+  }
+
+  /**
+   * Fires a short glowing 3D defensive energy pulse beam from the player toward a targeted crisis actor
+   * (virion, DNA break, mitochondrial pore, or caspase node) for crisp visual shooting/activation feedback.
+   */
+  public spawnCrisisBeam(targetPos: Vec3, accentHex = '#38bdf8'): void {
+    const start = new THREE.Vector3(
+      this.playerPos.x,
+      this.playerPos.y - 0.35,
+      this.playerPos.z
+    );
+    const end = new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z);
+    const dir = new THREE.Vector3().subVectors(end, start);
+    const len = Math.max(1, dir.length());
+    const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+    dir.normalize();
+
+    const colorNum = Number.parseInt(accentHex.replace('#', ''), 16);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: Number.isFinite(colorNum) ? colorNum : 0x38bdf8,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+    const beamMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.38, len, 8, 1, true),
+      beamMat
+    );
+    beamMesh.position.copy(mid);
+    beamMesh.quaternion.setFromUnitVectors(_upAxis, dir);
+    beamMesh.userData.__aestheticSkip = true;
+    beamMesh.raycast = () => {};
+    this.problemsGroup.add(beamMesh);
+    this.crisisBeams.push({ mesh: beamMesh, life: 0.28, maxLife: 0.28 });
+  }
+
+  private createProblemActorVisual(actor: ProblemActor): {
+    group: THREE.Group;
+    hitProxy: THREE.Mesh;
+    actor: ProblemActor;
+  } {
+    const g = new THREE.Group();
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const proxy = new THREE.Mesh(
+      new THREE.SphereGeometry(Math.max(4.5, actor.radius * 1.35), 8, 8),
+      hitMat
+    );
+    proxy.userData = { problemActorId: actor.id };
+
+    if (actor.kind === 'virion') {
+      const capsid = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2.6, 1),
+        new THREE.MeshStandardMaterial({
+          color: 0xf43f5e,
+          emissive: 0x9f1239,
+          emissiveIntensity: 1.05,
+          roughness: 0.28,
+        })
+      );
+      g.add(capsid);
+      const spikeGeo = new THREE.ConeGeometry(0.45, 2.2, 6);
+      const spikeMat = new THREE.MeshStandardMaterial({
+        color: 0xfda4af,
+        emissive: 0xe11d48,
+        emissiveIntensity: 0.9,
+        roughness: 0.25,
+      });
+      const dirs = [
+        [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0],
+        [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0], [-0.7, -0.7, 0],
+      ];
+      for (const [dx, dy, dz] of dirs) {
+        const sp = new THREE.Mesh(spikeGeo, spikeMat);
+        const v = new THREE.Vector3(dx, dy, dz).normalize();
+        sp.position.copy(v).multiplyScalar(3.1);
+        sp.quaternion.setFromUnitVectors(_upAxis, v);
+        g.add(sp);
+      }
+      const aura = new THREE.Mesh(
+        new THREE.TorusGeometry(4.2, 0.16, 6, 22),
+        new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.65 })
+      );
+      g.add(aura);
+    } else if (actor.kind === 'radiation_beam') {
+      const rayMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 1.3, 1, 8, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.68,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      g.add(rayMesh);
+      proxy.scale.setScalar(0.01);
+    } else if (actor.kind === 'dna_break') {
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(2.1, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xd97706,
+          emissiveIntensity: 1.35,
+          roughness: 0.2,
+        })
+      );
+      const warnRing = new THREE.Mesh(
+        new THREE.TorusGeometry(3.4, 0.24, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
+      );
+      warnRing.rotation.x = Math.PI / 2;
+      g.add(core, warnRing);
+    } else if (actor.kind === 'mito_pore') {
+      const poreRing = new THREE.Mesh(
+        new THREE.TorusGeometry(3.3, 0.62, 10, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0xfb923c,
+          emissive: 0xea580c,
+          emissiveIntensity: 1.2,
+          roughness: 0.25,
+        })
+      );
+      const aperture = new THREE.Mesh(
+        new THREE.SphereGeometry(1.5, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
+      );
+      g.add(poreRing, aperture);
+    } else if (actor.kind === 'cytochrome_orb') {
+      const orb = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.15, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.6,
+        })
+      );
+      g.add(orb);
+      proxy.scale.setScalar(0.01);
+    } else if (actor.kind === 'caspase_node') {
+      // 7-spoke apoptosome wheel assembling caspases
+      const hub = new THREE.Mesh(
+        new THREE.TorusGeometry(3.5, 0.35, 8, 28),
+        new THREE.MeshStandardMaterial({
+          color: 0xc084fc,
+          emissive: 0x9333ea,
+          emissiveIntensity: 1.35,
+        })
+      );
+      g.add(hub);
+      const spokeGeo = new THREE.BoxGeometry(0.45, 3.2, 0.45);
+      const spokeMat = new THREE.MeshStandardMaterial({
+        color: 0xe879f9,
+        emissive: 0xa855f7,
+        emissiveIntensity: 1.1,
+      });
+      for (let s = 0; s < 7; s++) {
+        const a = (s / 7) * Math.PI * 2;
+        const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+        spoke.position.set(Math.cos(a) * 1.8, Math.sin(a) * 1.8, 0);
+        spoke.rotation.z = a - Math.PI / 2;
+        g.add(spoke);
+      }
+    } else {
+      // disassembly_node
+      const crystal = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(2.8, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 1.25,
+          wireframe: false,
+        })
+      );
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(4.1, 0.22, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.78 })
+      );
+      g.add(crystal, halo);
+    }
+
+    return { group: g, hitProxy: proxy, actor };
+  }
+
   public setWaypointOrganelle(id: OrganelleId | null): void {
+    if (id !== this.guideLastWaypointId) {
+      this.guideLastWaypointId = id;
+      this.resetGuideAlertTimers();
+    }
     this.waypointOrganelleId = id;
     if (!id) {
       this.waypointBeam.visible = false;
+      if (this.lobbyGuideThreadLine) this.lobbyGuideThreadLine.visible = false;
+      for (const bead of this.lobbyGuideBeads) bead.visible = false;
+      for (const seg of this.lobbyGuideCordSegs) seg.visible = false;
       return;
     }
     const org = ORGANELLES.find((o) => o.id === id);
     if (org) {
-      this.waypointBeam.position.set(org.position.x, org.position.y + 5.5, org.position.z);
+      this.waypointBeam.position.set(org.position.x, org.position.y + 12.0, org.position.z);
       this.waypointBeam.visible = this.settings.showNavAssist;
     }
   }
@@ -2522,13 +3105,12 @@ export class CellWorldRenderer {
     const dir = new THREE.Vector3(org.position.x, 0, org.position.z);
     if (dir.lengthSq() < 0.1) dir.set(0, 0, 1);
     dir.normalize();
-    const approachDist = org.radius + 7.2;
+    const approachDist = org.radius + 11.5;
     const rawPos: Vec3 = {
       x: org.position.x - dir.x * approachDist,
-      y: Math.max(3.2, org.position.y - 0.6),
+      y: Math.max(4.5, org.position.y - 0.4),
       z: org.position.z - dir.z * approachDist,
     };
-    // Special open front approach for Nucleus so player faces it cleanly
     if (id === 'nucleus') {
       rawPos.x = 0;
       rawPos.z = org.position.z + approachDist;
@@ -2542,6 +3124,7 @@ export class CellWorldRenderer {
     const dy = org.position.y - this.playerPos.y;
     const horiz = Math.max(1, Math.hypot(org.position.x - this.playerPos.x, org.position.z - this.playerPos.z));
     this.playerPitch = Math.max(-0.5, Math.min(0.5, Math.atan2(dy, horiz)));
+    this.resetGuideAlertTimers();
     this.updateCameraTransform();
   }
 
@@ -2550,6 +3133,7 @@ export class CellWorldRenderer {
     this.playerPos = { ...pos };
     this.playerYaw = yaw;
     this.playerPitch = -0.02;
+    this.resetGuideAlertTimers();
     this.updateCameraTransform();
   }
 
@@ -3085,8 +3669,48 @@ export class CellWorldRenderer {
     const isAerial = allowAerialFallback && this.aerialBlend > 0.35;
     this.raycaster.setFromCamera(ndc, this.camera);
     this.raycaster.far =
-      (this.worldMode === 'lobby' ? (isAerial ? 72 : 48) : (isAerial ? 36 : 24)) *
+      (this.worldMode === 'lobby' ? (isAerial ? 120 : 88) : (isAerial ? 52 : 34)) *
       this.powerUpReachCurrent;
+
+    // Problems Mode active targets (virions, DNA breaks, mito pores, caspases, disassembly nodes) take top aiming priority
+    if (
+      this.worldMode === 'lobby' &&
+      this.problemsActiveState &&
+      this.problemsActiveState.status === 'active' &&
+      this.problemActorVisuals.size > 0
+    ) {
+      const problemProxies = Array.from(this.problemActorVisuals.values())
+        .filter((e) => e.actor.kind !== 'radiation_beam' && e.actor.kind !== 'cytochrome_orb')
+        .map((e) => e.hitProxy);
+      if (problemProxies.length > 0) {
+        this.raycaster.far = 210;
+        const pHits = this.raycaster.intersectObjects(problemProxies, false);
+        if (pHits.length > 0) {
+          const aid = pHits[0].object.userData.problemActorId as string;
+          const entry = this.problemActorVisuals.get(aid);
+          if (entry) {
+            return {
+              kind: 'problem_actor',
+              id: entry.actor.id,
+              name: entry.actor.label,
+              compartment: { en: 'Cellular Crisis Mode', es: 'Modo Problemas' },
+              functionDesc: {
+                en: 'Click or press [E] to fire a targeted cellular response pulse at this threat.',
+                es: 'Haz clic o pulsa [E] para disparar o activar una respuesta celular contra este objetivo.',
+              },
+              stateLabel: { en: 'Active Crisis Target', es: 'Objetivo de crisis activo' },
+              actionHint: {
+                en: '[Click / E] Fire Response · [F] Shield Pulse',
+                es: '[Clic / E] Disparar / Activar · [F] Escudo',
+              },
+              distance: pHits[0].distance,
+              accentColor: entry.actor.color,
+            };
+          }
+        }
+        this.raycaster.far = (isAerial ? 120 : 88) * this.powerUpReachCurrent;
+      }
+    }
 
     if (this.worldMode === 'lobby') {
       const orgProxies = this.organelleHandles.map((h) => h.hitProxy);
@@ -3269,7 +3893,7 @@ export class CellWorldRenderer {
         _proj.x <= 0.95 &&
         _proj.y >= -0.88 &&
         _proj.y <= 0.88 &&
-        dist < 78;
+        dist < 295;
 
       out.push({
         id: org.id,
@@ -3293,7 +3917,7 @@ export class CellWorldRenderer {
         _proj.x <= 0.95 &&
         _proj.y >= -0.88 &&
         _proj.y <= 0.88 &&
-        dist < 62;
+        dist < 235;
 
       out.push({
         id: nm.def.id,
@@ -3317,7 +3941,7 @@ export class CellWorldRenderer {
         this.playerPos.x - org.position.x,
         this.playerPos.z - org.position.z
       );
-      if (d < org.radius + 5.4 && d < bestDist) {
+      if (d < org.radius + 9.5 && d < bestDist) {
         bestDist = d;
         closest = org.id;
       }
@@ -3329,15 +3953,15 @@ export class CellWorldRenderer {
     const motionScale = this.settings.reducedMotion ? 0.2 : 1.0;
     this.elapsedSec += dt * motionScale;
 
-    // 1. Live World Camera Tour during Title Screen
+    // 1. Live World Camera Tour during Title Screen (sweeps across the expanded 10x Living Cell)
     if (this.screenState === 'title') {
-      const t = this.elapsedSec * 0.14;
+      const t = this.elapsedSec * 0.12;
       this.camera.position.set(
-        Math.sin(t) * 36,
-        11.2 + Math.sin(t * 1.6) * 3.0,
-        Math.cos(t) * 36 + 6
+        Math.sin(t) * 108,
+        28.0 + Math.sin(t * 1.5) * 6.5,
+        Math.cos(t) * 108 + 18
       );
-      this.camera.lookAt(0, 6.4, -8);
+      this.camera.lookAt(0, 10.0, -24);
     }
 
     // 2. First-Person & Aerial Navigation + Bio-Explorer Avatar Kinematics
@@ -3387,16 +4011,38 @@ export class CellWorldRenderer {
       rig.leftDaughterMat.opacity = frame.daughterMembraneBlend * 0.28;
       rig.rightDaughterMat.opacity = frame.daughterMembraneBlend * 0.28;
 
-      // Golden contractile cleavage ring cinches down the center furrow
+      // Golden contractile cleavage ring cinches down the center furrow + glowing midbody bridge
       rig.contractileRing.visible = frame.contractileRingOpacity > 0.01;
       rig.contractileRing.scale.setScalar(Math.max(0.1, frame.contractileRingRadius));
-      rig.contractileRing.rotation.x = this.elapsedSec * 1.4;
+      rig.contractileRing.rotation.x = this.elapsedSec * 1.1;
       rig.contractileRingMat.opacity = frame.contractileRingOpacity * 0.92;
 
-      // Parent nuclear envelope dissolves in prophase; daughter nuclei reform in telophase/cytokinesis
+      rig.midbodyBridge.visible = frame.midbodyIntensity > 0.02;
+      rig.midbodyMat.opacity = frame.midbodyIntensity * 0.88;
+      rig.midbodyBridge.scale.set(
+        1,
+        Math.max(0.2, 0.55 + frame.midbodyIntensity * 0.65),
+        1
+      );
+
+      // Parent nuclear envelope dissolves into dispersing vesicles that later re-fuse into daughter nuclei
       rig.parentNucleus.visible = frame.parentNucleusOpacity > 0.01;
-      rig.parentNucleus.rotation.y = this.elapsedSec * 0.35;
+      rig.parentNucleus.rotation.y = this.elapsedSec * 0.28;
       rig.parentNucleusMat.opacity = frame.parentNucleusOpacity * 0.48;
+
+      for (let i = 0; i < rig.nuclearEnvelopeVesicles.length; i++) {
+        const v = rig.nuclearEnvelopeVesicles[i];
+        v.mesh.visible = frame.nuclearEnvelopeFragmentation > 0.02;
+        if (!v.mesh.visible) continue;
+        const spreadR = 5.4 + frame.nuclearEnvelopeFragmentation * 4.8;
+        const targetCenterX = v.targetSide * frame.cellSeparationX;
+        const bx = THREE.MathUtils.lerp(v.dir.x * spreadR, targetCenterX + v.dir.x * 4.4, frame.organellePartitionProgress * 0.85);
+        const by = v.dir.y * spreadR * (1 - frame.daughterNucleusScale * 0.22) + Math.sin(this.elapsedSec * 1.6 + v.phase) * 0.35;
+        const bz = v.dir.z * spreadR * (1 - frame.daughterNucleusScale * 0.22);
+        v.mesh.position.set(bx, by, bz);
+        v.mesh.scale.setScalar(0.45 + frame.nuclearEnvelopeFragmentation * 0.72);
+        v.mesh.rotation.y = this.elapsedSec * 1.1 + v.phase;
+      }
 
       const nucScale = Math.max(0.001, frame.daughterNucleusScale);
       rig.leftNucleus.visible = frame.daughterNucleusScale > 0.01;
@@ -3405,18 +4051,33 @@ export class CellWorldRenderer {
       rig.rightNucleus.position.set(frame.cellSeparationX, 0, 0);
       rig.leftNucleus.scale.setScalar(nucScale);
       rig.rightNucleus.scale.setScalar(nucScale);
-      rig.leftNucleus.rotation.y = this.elapsedSec * 0.3;
-      rig.rightNucleus.rotation.y = -this.elapsedSec * 0.3;
+      rig.leftNucleus.rotation.y = this.elapsedSec * 0.25;
+      rig.rightNucleus.rotation.y = -this.elapsedSec * 0.25;
 
-      // Centrosome poles move apart and pulse
+      // Centrosome poles move apart & radiate astral microtubules
       rig.leftCentrosome.position.set(-frame.poleOffsetX, 0, 0);
       rig.rightCentrosome.position.set(frame.poleOffsetX, 0, 0);
-      rig.leftCentrosome.rotation.y = this.elapsedSec * 1.8;
-      rig.rightCentrosome.rotation.y = -this.elapsedSec * 1.8;
-      rig.leftCentrosome.visible = frame.spindleOpacity > 0.02 || rawProg < 0.78;
+      rig.leftCentrosome.rotation.y = this.elapsedSec * 1.4;
+      rig.rightCentrosome.rotation.y = -this.elapsedSec * 1.4;
+      rig.leftCentrosome.visible = frame.spindleOpacity > 0.02 || rawProg < 0.8;
       rig.rightCentrosome.visible = rig.leftCentrosome.visible;
 
-      // Sister chromatids condense, align at metaphase equator, then separate toward opposite daughter nuclei
+      for (let i = 0; i < rig.asterRays.length; i++) {
+        const ar = rig.asterRays[i];
+        ar.mesh.visible = frame.asterRaySpread > 0.02;
+        if (!ar.mesh.visible) continue;
+        const rayLen = 1.6 + frame.asterRaySpread * 4.2;
+        _beamStart.set(ar.side * frame.poleOffsetX, 0, 0);
+        _beamEnd.copy(_beamStart).addScaledVector(ar.dir, rayLen);
+        _beamMid.addVectors(_beamStart, _beamEnd).multiplyScalar(0.5);
+        _beamQuat.setFromUnitVectors(_upAxis, ar.dir);
+        ar.mesh.position.copy(_beamMid);
+        ar.mesh.quaternion.copy(_beamQuat);
+        ar.mesh.scale.set(1, rayLen, 1);
+        ar.mat.opacity = frame.asterRaySpread * 0.55;
+      }
+
+      // Sister chromatids condense, flash glowing kinetochores under metaphase tension, then separate cleanly
       for (let i = 0; i < rig.chromatidPairs.length; i++) {
         const pair = rig.chromatidPairs[i];
         const yPos = THREE.MathUtils.lerp(pair.scatterY, pair.baseY, frame.metaphaseAlignment);
@@ -3430,8 +4091,12 @@ export class CellWorldRenderer {
         pair.right.position.set(rightX, yPos * settleFactor, zPos * settleFactor);
         pair.left.scale.setScalar(frame.chromosomeScale);
         pair.right.scale.setScalar(frame.chromosomeScale);
-        pair.left.rotation.x = this.elapsedSec * 0.35 + i;
-        pair.right.rotation.x = -this.elapsedSec * 0.35 - i;
+        pair.left.rotation.x = this.elapsedSec * 0.28 + i;
+        pair.right.rotation.x = -this.elapsedSec * 0.28 - i;
+
+        const kinScale = 0.65 + frame.kinetochoreGlow * (0.75 + Math.sin(this.elapsedSec * 6 + i) * 0.18);
+        pair.leftKinetochore.scale.setScalar(kinScale);
+        pair.rightKinetochore.scale.setScalar(kinScale);
       }
 
       // Microtubule spindle fibers connect each centrosome pole to its 8 kinetochores
@@ -3451,21 +4116,36 @@ export class CellWorldRenderer {
         sf.mesh.position.copy(_beamMid);
         sf.mesh.quaternion.copy(_beamQuat);
         sf.mesh.scale.set(1, len, 1);
-        sf.mat.opacity = frame.spindleOpacity * 0.55;
+        sf.mat.opacity = frame.spindleOpacity * 0.58;
+      }
+
+      // Cytoplasmic organelles (mitochondria, ER sheets, Golgi stacks, ribosomes) visibly partition into both daughter cells
+      for (let i = 0; i < rig.partitionOrganelles.length; i++) {
+        const po = rig.partitionOrganelles[i];
+        const targetX = po.side * frame.cellSeparationX + po.endOffset.x;
+        const targetY = po.endOffset.y;
+        const targetZ = po.endOffset.z;
+        const partT = frame.organellePartitionProgress;
+        po.group.position.set(
+          THREE.MathUtils.lerp(po.startPos.x, targetX, partT),
+          THREE.MathUtils.lerp(po.startPos.y, targetY, partT) + Math.sin(this.elapsedSec * 1.1 + i) * 0.25,
+          THREE.MathUtils.lerp(po.startPos.z, targetZ, partT)
+        );
+        po.group.rotation.y = this.elapsedSec * po.rotSpeed + i * 0.5;
       }
 
       // 13 orbiting artifact sparks celebrate every collected mission relic
       for (let i = 0; i < rig.artifactOrbs.length; i++) {
         const orb = rig.artifactOrbs[i];
-        const angle = (i / rig.artifactOrbs.length) * Math.PI * 2 + this.elapsedSec * 0.45;
-        const tiltY = Math.sin(angle * 2 + i) * 5.2;
+        const angle = (i / rig.artifactOrbs.length) * Math.PI * 2 + this.elapsedSec * 0.38;
+        const tiltY = Math.sin(angle * 2 + i) * 5.4;
         orb.position.set(
           Math.cos(angle) * frame.artifactOrbitRadius,
           tiltY,
           Math.sin(angle) * (frame.artifactOrbitRadius * 0.58)
         );
-        orb.rotation.y = this.elapsedSec * 2.2 + i;
-        orb.rotation.x = this.elapsedSec * 1.4;
+        orb.rotation.y = this.elapsedSec * 1.9 + i;
+        orb.rotation.x = this.elapsedSec * 1.2;
       }
 
       // Emit throttled HUD progress updates
@@ -3689,8 +4369,9 @@ export class CellWorldRenderer {
 
       const yawTotal = this.playerYaw + this.sensorYawOffset;
       const pitchTotal = this.playerPitch + this.sensorPitchOffset;
-      const swimSpeed = (this.worldMode === 'lobby' ? 15.6 : 13.4) * this.powerUpSpeedCurrent;
-      const vertSpeed = (this.worldMode === 'lobby' ? 8.4 : 6.8) * Math.min(1.35, this.powerUpSpeedCurrent);
+      // Calibrated walking/swimming speeds for the 10x expanded playable area so traveling between stations feels substantial
+      const swimSpeed = (this.worldMode === 'lobby' ? 24.0 : 20.5) * this.powerUpSpeedCurrent;
+      const vertSpeed = (this.worldMode === 'lobby' ? 11.2 : 9.2) * Math.min(1.35, this.powerUpSpeedCurrent);
 
       const targetVel = computeSwimVelocityTarget(
         yawTotal,
@@ -3725,7 +4406,8 @@ export class CellWorldRenderer {
             desired,
             1.1,
             CELL_RADIUS,
-            this.organelleColliders
+            this.organelleColliders,
+            58
           );
         } else {
           this.playerPos = resolveLabyrinthCollision(
@@ -3733,12 +4415,13 @@ export class CellWorldRenderer {
             desired,
             this.activeMissionZones,
             1.25,
-            12.5,
+            22.0,
             this.activeMissionBiome
           );
         }
       }
 
+      this.updateGuideThreadGuidance(dt);
       this.updateCameraTransform(dt);
       this.callbacks.onCellularTick(dt);
     } else {
@@ -3855,6 +4538,13 @@ export class CellWorldRenderer {
           part.rotation.y += dt * (0.28 + i * 0.1) * motionScale * activityBoost;
         }
       }
+      // Slow fluid-mosaic lateral diffusion of membrane lipid rafts and transmembrane proteins
+      updateMembraneLateralDrift(
+        this.membraneLateralDriftItems,
+        this.elapsedSec,
+        CELL_RADIUS,
+        motionScale
+      );
       for (let i = 0; i < this.membraneAnimatedParts.length; i++) {
         const mp = this.membraneAnimatedParts[i];
         mp.rotation.y += dt * (0.65 + (i % 3) * 0.25) * motionScale;
@@ -3864,6 +4554,41 @@ export class CellWorldRenderer {
           const part = nm.animatedParts[i];
           part.rotation.y += dt * (0.38 + i * 0.14) * motionScale;
         }
+      }
+    }
+
+    // Animate 3D Problems Mode crisis actors (spinning virions, pulsing DNA breaks, rotating apoptosome wheels)
+    if (this.problemsGroup.visible) {
+      if (this.problemShieldMesh.visible) {
+        this.problemShieldMesh.position.set(this.playerPos.x, this.playerPos.y, this.playerPos.z);
+        this.problemShieldMesh.rotation.y = this.elapsedSec * 0.7;
+        this.problemShieldMesh.rotation.x = this.elapsedSec * 0.4;
+      }
+      let pIdx = 0;
+      for (const entry of this.problemActorVisuals.values()) {
+        if (entry.actor.kind !== 'radiation_beam') {
+          entry.group.rotation.y += dt * (entry.actor.kind === 'caspase_node' ? 1.8 : 0.9) * motionScale;
+          entry.group.rotation.x += dt * (entry.actor.kind === 'virion' ? 0.65 : 0.25) * motionScale;
+          const pulse = 1 + Math.sin(this.elapsedSec * 4.2 + pIdx) * 0.08;
+          entry.group.scale.setScalar(pulse);
+        }
+        pIdx++;
+      }
+    }
+
+    // Fade active Problems Mode defensive pulse beams
+    for (let i = this.crisisBeams.length - 1; i >= 0; i--) {
+      const b = this.crisisBeams[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        this.problemsGroup.remove(b.mesh);
+        b.mesh.geometry.dispose();
+        (b.mesh.material as THREE.Material).dispose();
+        this.crisisBeams.splice(i, 1);
+      } else {
+        const t = b.life / b.maxLife;
+        (b.mesh.material as THREE.MeshBasicMaterial).opacity = t * 0.92;
+        b.mesh.scale.set(0.5 + t * 0.8, 1, 0.5 + t * 0.8);
       }
     }
 
@@ -3987,6 +4712,224 @@ export class CellWorldRenderer {
     }
   }
 
+  /**
+   * Evaluates whether the player is delayed, moving away from the next station, or wandering
+   * off-path, and smoothly shifts the 3D guide thread ("hilo conductor") & beacons to vivid pulsing red.
+   */
+  private updateGuideThreadGuidance(dt: number): void {
+    const pulse = 0.5 + 0.5 * Math.sin(this.elapsedSec * 6.2);
+
+    if (this.worldMode === 'mission') {
+      if (this.activeMissionStageIndex !== this.guideLastStageIdx) {
+        this.guideLastStageIdx = this.activeMissionStageIndex;
+        this.resetGuideAlertTimers();
+      }
+      const activeStageDef = this.activeMissionStages[this.activeMissionStageIndex];
+      const target = activeStageDef
+        ? this.moleculeEntities.find((e) => e.id === activeStageDef.targetEntityId)
+        : null;
+
+      if (!target) {
+        this.guideAlertState = {
+          isRedAlert: false,
+          urgency: 0,
+          reason: 'normal',
+          distanceToTarget: 0,
+        };
+        return;
+      }
+
+      const distNow = Math.hypot(
+        target.position.x - this.playerPos.x,
+        target.position.z - this.playerPos.z
+      );
+      if (this.guidePrevDistToTarget > 0) {
+        if (distNow > this.guidePrevDistToTarget + 0.04) {
+          this.guideMovingAwaySec += dt;
+        } else if (distNow < this.guidePrevDistToTarget - 0.18) {
+          this.guideMovingAwaySec = Math.max(0, this.guideMovingAwaySec - dt * 2.2);
+        }
+      }
+      this.guidePrevDistToTarget = distNow;
+      this.guideTimeSinceProgressSec += dt;
+
+      const offPath = computeDistanceToSpine(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.activeMissionSpinePoints
+      );
+      const alert = evaluateGuideThreadAlert({
+        timeSinceProgressSec: this.guideTimeSinceProgressSec,
+        movingAwaySec: this.guideMovingAwaySec,
+        distanceToTarget: distNow,
+        offPathDistance: offPath,
+        withinArrivalRadius: distNow <= 14,
+      });
+      this.guideAlertState = alert;
+
+      const redHex = this.activeVisualAesthetic === 'ink_paper' ? 0xdc2626 : 0xef4444;
+      const redEmissive = 0xb91c1c;
+      const normalMissionHex =
+        this.activeVisualAesthetic === 'ink_paper' ? 0x0f766e : this.missionDefaultSpineColor;
+      const normalMissionEmissive =
+        this.activeVisualAesthetic === 'ink_paper' ? 0x115e59 : this.missionDefaultSpineEmissive;
+      const blend = alert.isRedAlert ? Math.min(1, 0.65 + alert.urgency * 0.35) : 0;
+
+      if (this.missionFloorRibbonMat) {
+        const baseCol = new THREE.Color(normalMissionHex);
+        const redCol = new THREE.Color(redHex);
+        this.missionFloorRibbonMat.color.copy(baseCol).lerp(redCol, blend);
+        const baseEm = new THREE.Color(normalMissionEmissive);
+        const redEm = new THREE.Color(redEmissive);
+        this.missionFloorRibbonMat.emissive.copy(baseEm).lerp(redEm, blend);
+        this.missionFloorRibbonMat.emissiveIntensity = alert.isRedAlert ? 1.05 + pulse * 0.85 : 0.65;
+      }
+      if (this.missionElevatedFilamentMat) {
+        const baseCol = new THREE.Color(normalMissionHex);
+        const redCol = new THREE.Color(redHex);
+        this.missionElevatedFilamentMat.color.copy(baseCol).lerp(redCol, blend);
+        this.missionElevatedFilamentMat.opacity = alert.isRedAlert ? 0.82 + pulse * 0.18 : 0.56;
+      }
+      if (this.missionGuideBeacon) {
+        const bMat = this.missionGuideBeacon.material as THREE.MeshBasicMaterial;
+        bMat.color.setHex(alert.isRedAlert ? redHex : this.activeVisualAesthetic === 'ink_paper' ? 0x0f766e : 0xfbbf24);
+        bMat.opacity = alert.isRedAlert ? 0.56 + pulse * 0.28 : 0.38;
+      }
+      return;
+    }
+
+    // Living Cell Lobby (or active Problems Mode inside Lobby): dynamic 3D guide thread to active target
+    let targetPos: Vec3 | null = null;
+    if (this.problemsActiveState && this.problemsActiveState.status === 'active') {
+      // Guide directly toward nearest active crisis target!
+      let bestDist = Infinity;
+      for (const actor of this.problemsActiveState.actors) {
+        if (!actor.active || actor.kind === 'radiation_beam' || actor.kind === 'cytochrome_orb') continue;
+        const d = Math.hypot(actor.position.x - this.playerPos.x, actor.position.z - this.playerPos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          targetPos = actor.position;
+        }
+      }
+    } else if (this.waypointOrganelleId) {
+      const org = ORGANELLES.find((o) => o.id === this.waypointOrganelleId);
+      if (org) targetPos = org.position;
+    }
+
+    if (!targetPos || !this.settings.showNavAssist) {
+      this.lobbyGuideThreadLine.visible = false;
+      for (const bead of this.lobbyGuideBeads) bead.visible = false;
+      for (const seg of this.lobbyGuideCordSegs) seg.visible = false;
+      this.guideAlertState = {
+        isRedAlert: false,
+        urgency: 0,
+        reason: 'normal',
+        distanceToTarget: 0,
+      };
+      return;
+    }
+
+    const distNow = Math.hypot(
+      targetPos.x - this.playerPos.x,
+      targetPos.z - this.playerPos.z
+    );
+    if (this.guidePrevDistToTarget > 0) {
+      if (distNow > this.guidePrevDistToTarget + 0.05) {
+        this.guideMovingAwaySec += dt;
+      } else if (distNow < this.guidePrevDistToTarget - 0.22) {
+        this.guideMovingAwaySec = Math.max(0, this.guideMovingAwaySec - dt * 2.0);
+      }
+    }
+    this.guidePrevDistToTarget = distNow;
+    this.guideTimeSinceProgressSec += dt;
+
+    const alert = evaluateGuideThreadAlert({
+      timeSinceProgressSec: this.guideTimeSinceProgressSec,
+      movingAwaySec: this.guideMovingAwaySec,
+      distanceToTarget: distNow,
+      offPathDistance: 0,
+      withinArrivalRadius: distNow <= 22,
+    });
+    this.guideAlertState = alert;
+
+    // Update smooth 24-segment floor-hugging 3D guide thread ("hilo conductor") + streaming pearls toward target
+    const segs = 24;
+    const posArr = this.lobbyGuideThreadPositions;
+    const sampleThreadPoint = (t: number): [number, number, number] => {
+      const wx = THREE.MathUtils.lerp(this.playerPos.x, targetPos!.x, t);
+      const wz = THREE.MathUtils.lerp(this.playerPos.z, targetPos!.z, t);
+      // Hug the sculpted cell floor cleanly so the guide cord never obstructs the player's forward sightline
+      const floorY = getLobbyFloorHeight(wx, wz) + 0.62;
+      const endLift = Math.pow(t, 3.0) * Math.max(0, targetPos!.y - floorY) * 0.55;
+      return [wx, floorY + endLift, wz];
+    };
+    for (let i = 0; i <= segs; i++) {
+      const [wx, wy, wz] = sampleThreadPoint(i / segs);
+      posArr[i * 3] = wx;
+      posArr[i * 3 + 1] = wy;
+      posArr[i * 3 + 2] = wz;
+    }
+    const attr = this.lobbyGuideThreadLine.geometry.attributes.position as THREE.BufferAttribute;
+    attr.needsUpdate = true;
+    const showThread = distNow > 10;
+    this.lobbyGuideThreadLine.visible = showThread;
+
+    const isCrisis = Boolean(this.problemsActiveState && this.problemsActiveState.status === 'active');
+    const useRed = alert.isRedAlert || isCrisis;
+    const normalLobbyHex =
+      this.activeVisualAesthetic === 'ink_paper'
+        ? 0x0f766e
+        : this.activeVisualAesthetic === 'cosmic_space'
+          ? 0x38f2ff
+          : 0x5cd6c8;
+    const redLobbyHex = this.activeVisualAesthetic === 'ink_paper' ? 0xdc2626 : 0xef4444;
+    const activeHex = useRed ? redLobbyHex : normalLobbyHex;
+
+    this.lobbyGuideThreadMat.color.setHex(activeHex);
+    this.lobbyGuideThreadMat.opacity = useRed ? 0.85 + pulse * 0.15 : 0.72;
+
+    this.lobbyGuideCordMat.color.setHex(activeHex);
+    this.lobbyGuideCordMat.opacity = useRed ? 0.82 + pulse * 0.18 : 0.68;
+    const cordThickness = useRed ? 1.35 + pulse * 0.38 : 1.0;
+    for (let s = 0; s < this.lobbyGuideCordSegs.length; s++) {
+      const segMesh = this.lobbyGuideCordSegs[s];
+      segMesh.visible = showThread && s >= 1;
+      if (!segMesh.visible) continue;
+      _beamStart.set(posArr[s * 3], posArr[s * 3 + 1], posArr[s * 3 + 2]);
+      _beamEnd.set(posArr[(s + 1) * 3], posArr[(s + 1) * 3 + 1], posArr[(s + 1) * 3 + 2]);
+      _beamMid.addVectors(_beamStart, _beamEnd).multiplyScalar(0.5);
+      _beamDir.subVectors(_beamEnd, _beamStart);
+      const segLen = Math.max(0.1, _beamDir.length());
+      _beamDir.normalize();
+      _beamQuat.setFromUnitVectors(_upAxis, _beamDir);
+      segMesh.position.copy(_beamMid);
+      segMesh.quaternion.copy(_beamQuat);
+      segMesh.scale.set(cordThickness, segLen, cordThickness);
+    }
+
+    this.lobbyGuideBeadMat.color.setHex(activeHex);
+    this.lobbyGuideBeadMat.opacity = useRed ? 0.9 + pulse * 0.1 : 0.82;
+    const flowSpeed = useRed ? 0.38 : 0.2;
+    const beadCount = this.lobbyGuideBeads.length;
+    for (let b = 0; b < beadCount; b++) {
+      const bead = this.lobbyGuideBeads[b];
+      bead.visible = showThread;
+      if (!showThread) continue;
+      const t = ((b / beadCount) + this.elapsedSec * flowSpeed) % 1;
+      const clampedT = 0.08 + t * 0.88;
+      const [bx, by, bz] = sampleThreadPoint(clampedT);
+      bead.position.set(bx, by + 0.15, bz);
+      const scalePulse = useRed ? 1.2 + pulse * 0.35 : 0.92 + Math.sin(this.elapsedSec * 3.5 + b * 0.5) * 0.15;
+      bead.scale.setScalar(scalePulse);
+    }
+
+    if (this.waypointBeam) {
+      const wMat = this.waypointBeam.material as THREE.MeshBasicMaterial;
+      wMat.color.setHex(useRed ? redLobbyHex : normalLobbyHex);
+      wMat.opacity = useRed ? 0.56 + pulse * 0.28 : 0.42;
+    }
+  }
+
   private afterDraw(cb: () => void): void {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     if (!gl || typeof gl.fenceSync !== 'function') {
@@ -4070,6 +5013,7 @@ export class CellWorldRenderer {
           nearbyPortalOrganelle: this.findNearbyPortal(),
           organelleLabels: this.screenState === 'playing' ? this.computeOrganelleLabels() : [],
           pointerLocked: this.pointerLocked,
+          guideThreadAlert: { ...this.guideAlertState },
         });
       }
 

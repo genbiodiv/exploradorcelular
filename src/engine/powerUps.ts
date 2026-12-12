@@ -28,8 +28,8 @@ export const POWERUP_SPECS: Record<PowerUpKind, PowerUpSpec> = {
       en: 'Grow larger in 3D with expanded interaction reach (+45% size & reach).',
       es: 'Aumentas de tamaño en 3D y alcanzas complejos desde más lejos (+45 %).',
     },
-    durationSec: 24,
-    maxStackSec: 36,
+    durationSec: 8,
+    maxStackSec: 12,
     accentColor: '#34d399',
     badgeText: {
       en: 'Grow Larger',
@@ -43,15 +43,15 @@ export const POWERUP_SPECS: Record<PowerUpKind, PowerUpSpec> = {
       es: 'Herramienta universal',
     },
     shortLabel: {
-      en: 'Any Tool Works',
+      en: 'Any Tool',
       es: 'Cualquier herramienta',
     },
     description: {
       en: 'Use any work tool [2–6] to complete any step or side quest!',
       es: '¡Usa cualquier herramienta de trabajo [2–6] para completar cualquier paso!',
     },
-    durationSec: 20,
-    maxStackSec: 30,
+    durationSec: 7,
+    maxStackSec: 10,
     accentColor: '#fbbf24',
     badgeText: {
       en: 'Any Tool Power-Up',
@@ -72,8 +72,8 @@ export const POWERUP_SPECS: Record<PowerUpKind, PowerUpSpec> = {
       en: 'Swim 65% faster through cellular corridors and supply routes.',
       es: 'Nadas un 65 % más rápido por los corredores celulares y suministros.',
     },
-    durationSec: 20,
-    maxStackSec: 30,
+    durationSec: 8,
+    maxStackSec: 12,
     accentColor: '#38bdf8',
     badgeText: {
       en: 'Speed Boost',

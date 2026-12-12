@@ -5,7 +5,9 @@ import {
   type CorridorZone,
   type OuterRingSpec,
 } from './collision';
-import { getLabyrinthFloorHeight } from './topology';
+import { getLabyrinthFloorHeight, TERRAIN_LINEAR_SCALE } from './topology';
+
+const S = TERRAIN_LINEAR_SCALE; // ~3.16x linear -> ~10x playable area
 
 export type MissionPathArchetype =
   | 'grand_odyssey'
@@ -54,7 +56,7 @@ export interface BuiltMissionSpatialLayout {
 interface MissionArchetypeConfig {
   archetype: MissionPathArchetype;
   handedness: 1 | -1;
-  /** Base horizontal distance between consecutive stage centers (~17–21m) */
+  /** Base horizontal distance between consecutive stage centers (~58–62m in 10x terrain) */
   stageSpacing: number;
   /** Lateral sweep amplitude across X */
   lateralScale: number;
@@ -66,91 +68,91 @@ const MISSION_PATH_CONFIGS: Record<string, MissionArchetypeConfig> = {
   'from-gene-to-signal': {
     archetype: 'grand_odyssey',
     handedness: 1,
-    stageSpacing: 19.5,
+    stageSpacing: 19.5 * S,
     lateralScale: 1.0,
     elevationScale: 1.0,
   },
   'the-silent-gene': {
     archetype: 'serpentine_s',
     handedness: 1,
-    stageSpacing: 19.0,
+    stageSpacing: 19.0 * S,
     lateralScale: 1.0,
     elevationScale: 1.0,
   },
   'the-unfinished-message': {
     archetype: 'crescent_arc',
     handedness: 1,
-    stageSpacing: 18.5,
+    stageSpacing: 18.5 * S,
     lateralScale: 1.0,
     elevationScale: 1.0,
   },
   'build-the-machine': {
     archetype: 'helical_slalom',
     handedness: 1,
-    stageSpacing: 18.5,
+    stageSpacing: 18.5 * S,
     lateralScale: 1.0,
     elevationScale: 1.0,
   },
   'the-protein-that-got-lost': {
     archetype: 'switchback_terrace',
     handedness: 1,
-    stageSpacing: 18.5,
+    stageSpacing: 18.5 * S,
     lateralScale: 1.0,
     elevationScale: 1.0,
   },
   'folding-under-pressure': {
     archetype: 'serpentine_s',
     handedness: -1,
-    stageSpacing: 19.0,
+    stageSpacing: 19.0 * S,
     lateralScale: 1.12,
     elevationScale: 1.15,
   },
   'package-outside-world': {
     archetype: 'crescent_arc',
     handedness: -1,
-    stageSpacing: 19.0,
+    stageSpacing: 19.0 * S,
     lateralScale: 1.05,
     elevationScale: 1.08,
   },
   'the-message-from-outside': {
     archetype: 'forked_canyon',
     handedness: 1,
-    stageSpacing: 19.0,
+    stageSpacing: 19.0 * S,
     lateralScale: 1.0,
     elevationScale: 1.0,
   },
   'the-disappearing-receptor': {
     archetype: 'helical_slalom',
     handedness: -1,
-    stageSpacing: 18.5,
+    stageSpacing: 18.5 * S,
     lateralScale: 1.15,
     elevationScale: 1.1,
   },
   'take-out-the-garbage': {
     archetype: 'forked_canyon',
     handedness: -1,
-    stageSpacing: 19.5,
+    stageSpacing: 19.5 * S,
     lateralScale: 1.08,
     elevationScale: 1.12,
   },
   'energy-crisis': {
     archetype: 'switchback_terrace',
     handedness: -1,
-    stageSpacing: 19.5,
+    stageSpacing: 19.5 * S,
     lateralScale: 1.06,
     elevationScale: 1.2,
   },
   'the-broken-membrane': {
     archetype: 'helical_slalom',
     handedness: 1,
-    stageSpacing: 19.0,
+    stageSpacing: 19.0 * S,
     lateralScale: 1.22,
     elevationScale: 0.95,
   },
   'should-we-divide': {
     archetype: 'serpentine_s',
     handedness: 1,
-    stageSpacing: 18.8,
+    stageSpacing: 18.8 * S,
     lateralScale: 1.18,
     elevationScale: 1.18,
   },
@@ -161,8 +163,8 @@ function round2(n: number): number {
 }
 
 /**
- * Generates spacious, non-collinear 3D stage coordinates (minimum ~16–22m between sequential stages)
- * tailored to each mission's distinct biological path archetype.
+ * Generates expansive, non-collinear 3D stage coordinates (~55–70m between sequential stages,
+ * 10× playable area) tailored to each mission's distinct biological path archetype.
  */
 function generateStageWaypoints(
   stageCount: number,
@@ -174,7 +176,7 @@ function generateStageWaypoints(
   sanctuaryCenter: Vec3 | null;
 } {
   const h = cfg.handedness;
-  const lat = cfg.lateralScale;
+  const lat = cfg.lateralScale * S;
   const elev = cfg.elevationScale;
   const waypoints: Vec3[] = [];
   let forkPoints: Vec3[] = [];
@@ -182,12 +184,10 @@ function generateStageWaypoints(
 
   const liftAboveFloor = (x: number, z: number, targetY: number): number => {
     const fl = getLabyrinthFloorHeight(x, z, biome);
-    return round2(Math.max(fl + 2.05, Math.min(8.6, targetY)));
+    return round2(Math.max(fl + 2.05, Math.min(9.6, targetY)));
   };
 
   if (cfg.archetype === 'grand_odyssey' && stageCount === 13) {
-    // 13-stage sweeping odyssey: Nucleus -> S-bend Cytosol -> Rising ER Ridge ->
-    // Sweeping Golgi Crescent -> Elevated Plasma Membrane Frontier -> Return Loop to Nuclear Feedback Vault
     const raw: Array<[number, number, number]> = [
       [0, 2.8, 0],
       [8, 3.3, -18],
@@ -205,12 +205,11 @@ function generateStageWaypoints(
     ];
     for (const [rx, ry, rz] of raw) {
       const x = round2(rx * h * lat);
-      const z = round2(rz);
+      const z = round2(rz * S);
       waypoints.push({ x, y: liftAboveFloor(x, z, ry * elev), z });
     }
-    sanctuaryCenter = { x: round2(-2 * h), y: 4.5, z: -96 };
+    sanctuaryCenter = { x: round2(-2 * h * S), y: 5.5, z: round2(-96 * S) };
   } else if (cfg.archetype === 'serpentine_s') {
-    // Organic double-S river with gentle cresting ridges & valleys
     for (let i = 0; i < stageCount; i++) {
       const u = stageCount > 1 ? i / (stageCount - 1) : 0;
       const x = round2(Math.sin(u * Math.PI * 1.95) * 23 * h * lat);
@@ -219,22 +218,19 @@ function generateStageWaypoints(
       waypoints.push({ x, y, z });
     }
   } else if (cfg.archetype === 'crescent_arc') {
-    // Sweeping grand horseshoe / C-arc curving boldly around a central organelle sanctuary
     const arcRadiusX = 33 * lat;
-    const arcRadiusZ = Math.max(46, (stageCount - 1) * 10.6);
+    const arcRadiusZ = Math.max(46 * S, (stageCount - 1) * 10.6 * S);
     const centerZ = -arcRadiusZ;
     for (let i = 0; i < stageCount; i++) {
       const u = stageCount > 1 ? i / (stageCount - 1) : 0;
-      // Angle sweeps from +PI/2 (front start at x=0, z=0) around the side to -PI/2 (far end)
       const theta = Math.PI * 0.5 - u * Math.PI * 1.04;
       const x = round2(Math.cos(theta) * arcRadiusX * h);
       const z = round2(centerZ + Math.sin(theta) * arcRadiusZ);
       const y = liftAboveFloor(x, z, 2.6 + Math.sin(u * Math.PI) * 3.4 * elev);
       waypoints.push({ x, y, z });
     }
-    sanctuaryCenter = { x: round2(6 * h), y: 4.2, z: round2(centerZ) };
+    sanctuaryCenter = { x: round2(6 * h * S), y: 5.2, z: round2(centerZ) };
   } else if (cfg.archetype === 'switchback_terrace') {
-    // Bold terraced hairpin zig-zag ascending shelf-by-shelf to an elevated summit
     for (let i = 0; i < stageCount; i++) {
       const u = stageCount > 1 ? i / (stageCount - 1) : 0;
       const side = i === 0 ? 0 : i % 2 === 1 ? 1 : -1;
@@ -245,11 +241,9 @@ function generateStageWaypoints(
       waypoints.push({ x, y: liftAboveFloor(x, z, terraceY), z });
     }
   } else if (cfg.archetype === 'forked_canyon') {
-    // Splits wide around a central organelle monolith, then sweeps across an elevated causeway
     const totalDepth = (stageCount - 1) * cfg.stageSpacing * 0.94;
     for (let i = 0; i < stageCount; i++) {
       const u = stageCount > 1 ? i / (stageCount - 1) : 0;
-      // Sweeps wide on the primary side in the first half, crosses to the opposite flank in the second half
       const curveX =
         i === 0
           ? 0
@@ -261,20 +255,18 @@ function generateStageWaypoints(
       const y = liftAboveFloor(x, z, 2.7 + Math.sin(u * Math.PI * 1.5) * 2.1 * elev + u * 1.3);
       waypoints.push({ x, y, z });
     }
-    // Scenic alternate mirror canyon branch flanking the opposite side of the central sanctuary
     const midIdx = Math.floor(stageCount * 0.5);
     const startPt = waypoints[0];
     const endPt = waypoints[Math.min(stageCount - 1, midIdx + 1)];
     const midZ = (startPt.z + endPt.z) * 0.5;
     forkPoints = [
       { ...startPt },
-      { x: round2(22 * h * lat), y: liftAboveFloor(22 * h * lat, midZ + 12, 3.8), z: round2(midZ + 12) },
-      { x: round2(24 * h * lat), y: liftAboveFloor(24 * h * lat, midZ - 12, 4.4), z: round2(midZ - 12) },
+      { x: round2(22 * h * lat), y: liftAboveFloor(22 * h * lat, midZ + 12 * S, 3.8), z: round2(midZ + 12 * S) },
+      { x: round2(24 * h * lat), y: liftAboveFloor(24 * h * lat, midZ - 12 * S, 4.4), z: round2(midZ - 12 * S) },
       { ...endPt },
     ];
-    sanctuaryCenter = { x: round2(2 * h), y: 4.0, z: round2(midZ) };
+    sanctuaryCenter = { x: round2(2 * h * S), y: 5.0, z: round2(midZ) };
   } else {
-    // helical_slalom: alternating banked curves with lively undulating crests
     for (let i = 0; i < stageCount; i++) {
       const u = stageCount > 1 ? i / (stageCount - 1) : 0;
       const x =
@@ -291,14 +283,14 @@ function generateStageWaypoints(
 }
 
 /**
- * Computes an oriented checkpoint 6.8m behind `target` along the incoming curve tangent
+ * Computes an oriented checkpoint behind `target` along the incoming curve tangent
  * so respawns and mission spawns always look straight down the curved avenue toward the target.
  */
 function computeOrientedCheckpoint(
   prevPt: Vec3,
   targetPt: Vec3,
   biome: MissionBiome,
-  standOff = 6.8
+  standOff = 9.5
 ): { pos: Vec3; yaw: number } {
   let dx = targetPt.x - prevPt.x;
   let dz = targetPt.z - prevPt.z;
@@ -313,17 +305,11 @@ function computeOrientedCheckpoint(
   const cx = round2(targetPt.x - dx * standOff);
   const cz = round2(targetPt.z - dz * standOff);
   const fl = getLabyrinthFloorHeight(cx, cz, biome);
-  const cy = round2(Math.max(fl + 1.75, Math.min(8.2, targetPt.y - 0.15)));
+  const cy = round2(Math.max(fl + 1.75, Math.min(8.8, targetPt.y - 0.15)));
   const yaw = Math.atan2(-(targetPt.x - cx), -(targetPt.z - cz));
   return { pos: { x: cx, y: cy, z: cz }, yaw };
 }
 
-/**
- * Builds the complete spacious, curved, multi-elevation spatial layout for any playable mission:
- * - Remaps all stages & checkpoints onto the mission's distinct winding 3D path
- * - Generates navigable polyline corridors, scenic branches, radial access bridges, and an enlarged Outer Supply Circle
- * - Returns an entity mapper that positions stage targets along the path and ambient nodes in clean roadside alcoves
- */
 export function buildMissionSpatialLayout(
   missionId: string,
   biome: MissionBiome,
@@ -333,7 +319,7 @@ export function buildMissionSpatialLayout(
     MISSION_PATH_CONFIGS[missionId] ?? {
       archetype: 'serpentine_s',
       handedness: 1,
-      stageSpacing: 19.0,
+      stageSpacing: 19.0 * S,
       lateralScale: 1.0,
       elevationScale: 1.0,
     };
@@ -344,14 +330,14 @@ export function buildMissionSpatialLayout(
     biome
   );
 
-  // Spawn sits 12.5m behind Stage 1 along the initial forward axis
+  // Spawn sits 16m behind Stage 1 along the initial forward axis
   const firstPt = waypoints[0];
-  const secondPt = waypoints[1] ?? { x: firstPt.x, y: firstPt.y, z: firstPt.z - 18 };
+  const secondPt = waypoints[1] ?? { x: firstPt.x, y: firstPt.y, z: firstPt.z - 56 };
   const initDirX = secondPt.x - firstPt.x;
   const initDirZ = secondPt.z - firstPt.z;
   const initLen = Math.hypot(initDirX, initDirZ) || 1;
-  const spawnX = round2(firstPt.x - (initDirX / initLen) * 11.5);
-  const spawnZ = round2(firstPt.z - (initDirZ / initLen) * 11.5);
+  const spawnX = round2(firstPt.x - (initDirX / initLen) * 16.0);
+  const spawnZ = round2(firstPt.z - (initDirZ / initLen) * 16.0);
   const spawnY = round2(
     Math.max(getLabyrinthFloorHeight(spawnX, spawnZ, biome) + 1.85, firstPt.y - 0.1)
   );
@@ -360,14 +346,13 @@ export function buildMissionSpatialLayout(
 
   const spinePoints: Vec3[] = [spawnPosition, ...waypoints];
 
-  // Map stages with oriented checkpoints
   const stages: MissionStageDef[] = rawStages.map((st, idx) => {
     const prevPt = idx === 0 ? spawnPosition : waypoints[idx - 1];
     const targetPt = waypoints[idx];
     const cp =
       idx === 0
         ? { pos: { ...spawnPosition }, yaw: spawnYaw }
-        : computeOrientedCheckpoint(prevPt, targetPt, biome, 7.0);
+        : computeOrientedCheckpoint(prevPt, targetPt, biome, 10.0);
     return {
       ...st,
       checkpointPosition: cp.pos,
@@ -375,7 +360,6 @@ export function buildMissionSpatialLayout(
     };
   });
 
-  // Compute bounding box of the entire winding spine + fork branch
   const allCorePts = [...spinePoints, ...forkPoints];
   let coreMinX = Infinity;
   let coreMaxX = -Infinity;
@@ -390,29 +374,26 @@ export function buildMissionSpatialLayout(
 
   const coreCx = round2((coreMinX + coreMaxX) * 0.5);
   const coreCz = round2((coreMinZ + coreMaxZ) * 0.5);
-  const halfSpanX = Math.max(18, (coreMaxX - coreMinX) * 0.5);
-  const halfSpanZ = Math.max(36, (coreMaxZ - coreMinZ) * 0.5);
+  const halfSpanX = Math.max(54, (coreMaxX - coreMinX) * 0.5);
+  const halfSpanZ = Math.max(96, (coreMaxZ - coreMinZ) * 0.5);
 
-  // Enlarged 360° Outer Supply Circle framing the entire winding corridor with generous breathing room
   const outerRing: OuterRingSpec = {
     cx: coreCx,
     cz: coreCz,
-    rx: round2(halfSpanX + 26),
-    rz: round2(halfSpanZ + 24),
-    halfWidth: 7.2,
+    rx: round2(halfSpanX + 58),
+    rz: round2(halfSpanZ + 52),
+    halfWidth: 16.5,
   };
 
-  // Radial access bridges connecting 3–4 distributed spine waypoints directly to East & West ring arcs
   const bridgeCount = rawStages.length >= 10 ? 4 : 3;
   const bridgePaths: Array<[Vec3, Vec3]> = [];
   const zones: CorridorZone[] = [];
 
-  // Primary winding corridor polyline (generous 12.5m half-width so swimming around bends feels open & fluid)
-  zones.push(makePolylineZone(spinePoints, 12.5));
+  // Primary winding corridor polyline (generous 24m half-width across the 10× expanded terrain)
+  zones.push(makePolylineZone(spinePoints, 24.0));
 
-  // Optional scenic alternate branch polyline
   if (forkPoints.length >= 2) {
-    zones.push(makePolylineZone(forkPoints, 10.5));
+    zones.push(makePolylineZone(forkPoints, 20.0));
   }
 
   for (let b = 0; b < bridgeCount; b++) {
@@ -438,14 +419,13 @@ export function buildMissionSpatialLayout(
 
     bridgePaths.push([anchor, eastTarget]);
     bridgePaths.push([anchor, westTarget]);
-    zones.push(makePolylineZone([anchor, eastTarget], 7.4));
-    zones.push(makePolylineZone([anchor, westTarget], 7.4));
+    zones.push(makePolylineZone([anchor, eastTarget], 15.0));
+    zones.push(makePolylineZone([anchor, westTarget], 15.0));
   }
 
-  // Continuous 360° Outer Supply Circle zone
   zones.push(makeRingZone(outerRing));
 
-  const ringMargin = outerRing.halfWidth + 16;
+  const ringMargin = outerRing.halfWidth + 28;
   const minX = round2(outerRing.cx - outerRing.rx - ringMargin);
   const maxX = round2(outerRing.cx + outerRing.rx + ringMargin);
   const minZ = round2(outerRing.cz - outerRing.rz - ringMargin);
@@ -474,14 +454,12 @@ export function buildMissionSpatialLayout(
     spawnYaw,
   };
 
-  // Lookup map from targetEntityId -> stage index
   const targetStageByEntityId = new Map<string, number>();
   stages.forEach((st) => targetStageByEntityId.set(st.targetEntityId, st.index));
 
   const applyToEntities = (baseEntities: MoleculeEntity[]): MoleculeEntity[] => {
     let ambientCounter = 0;
     return baseEntities.map((ent) => {
-      // Main stage entity -> place directly on its spacious 3D winding waypoint
       const stageIdx = targetStageByEntityId.get(ent.id);
       if (stageIdx !== undefined && waypoints[stageIdx]) {
         return {
@@ -490,7 +468,6 @@ export function buildMissionSpatialLayout(
         };
       }
 
-      // Ambient ATP / misfolded cleanup entities (stageIndex === -1) -> place in clean roadside alcoves
       if (ent.stageIndex === -1) {
         const segIdx = Math.min(
           waypoints.length - 2,
@@ -506,11 +483,10 @@ export function buildMissionSpatialLayout(
         const tLen = Math.hypot(tx, tz) || 1;
         tx /= tLen;
         tz /= tLen;
-        // Perpendicular normal to the curved segment, alternating left/right roadside alcoves
         const side = ambientCounter % 2 === 0 ? 1 : -1;
         const nx = -tz * side;
         const nz = tx * side;
-        const alcoveDist = 7.2;
+        const alcoveDist = 13.5;
         const ax = round2(midX + nx * alcoveDist);
         const az = round2(midZ + nz * alcoveDist);
         const ay = round2(

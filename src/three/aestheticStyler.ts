@@ -382,7 +382,7 @@ export class SceneAestheticStyler {
     const group = new THREE.Group();
     group.name = 'cosmic_backdrop';
 
-    const skyGeo = new THREE.SphereGeometry(210, 32, 20);
+    const skyGeo = new THREE.SphereGeometry(680, 32, 20);
     const skyMat = new THREE.MeshBasicMaterial({
       map: this.cosmicSkyTexture,
       side: THREE.BackSide,
@@ -396,8 +396,8 @@ export class SceneAestheticStyler {
     this.createdGeometries.add(skyGeo);
     this.createdMaterials.add(skyMat);
 
-    // 3D Parallax Starfield orbiting around the cell cosmos
-    const starCount = 920;
+    // 3D Parallax Starfield orbiting outside the expanded 10x cell cosmos
+    const starCount = 1100;
     const positions = new Float32Array(starCount * 3);
     const colors = new Float32Array(starCount * 3);
     const palette = [
@@ -414,11 +414,11 @@ export class SceneAestheticStyler {
       return (seed - 1) / 2147483646;
     };
     for (let i = 0; i < starCount; i++) {
-      const r = 92 + rand() * 98;
+      const r = 250 + rand() * 340;
       const theta = rand() * Math.PI * 2;
       const phi = Math.acos(2 * rand() - 1);
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = Math.max(-18, r * Math.cos(phi));
+      positions[i * 3 + 1] = Math.max(-42, r * Math.cos(phi));
       positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
       const col = palette[i % palette.length];
       colors[i * 3] = col.r;

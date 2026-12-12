@@ -1,11 +1,12 @@
 import type {
   CellularDynamicsState,
   Language,
+  LocalizedText,
   MolecularToolId,
   MoleculeEntity,
   Vec3,
 } from '../types/game';
-import { MOLECULAR_TOOLS } from '../i18n/translations';
+import { MOLECULAR_TOOLS, t } from '../i18n/translations';
 
 export type RelativeDirection = 'ahead' | 'ahead_left' | 'ahead_right' | 'left' | 'right' | 'behind';
 
@@ -18,9 +19,9 @@ export interface SpatialBearing {
 }
 
 export interface MissionStepGuidance {
-  targetName: { en: string; es: string };
+  targetName: LocalizedText;
   requiredTool: MolecularToolId;
-  requiredToolName: { en: string; es: string };
+  requiredToolName: LocalizedText;
   requiredToolKey: string;
   requiredToolColor: string;
   toolEquipped: boolean;
@@ -28,13 +29,13 @@ export interface MissionStepGuidance {
   hasEnoughAtp: boolean;
   bearing: SpatialBearing;
   isAimingAtTarget: boolean;
-  primaryCallout: { en: string; es: string };
+  primaryCallout: LocalizedText;
 }
 
 export interface ReticleCue {
   status: 'ready' | 'wrong_tool' | 'locked' | 'completed' | 'low_atp' | 'utility' | 'scanner';
-  badge: { en: string; es: string };
-  detail: { en: string; es: string };
+  badge: LocalizedText;
+  detail: LocalizedText;
   accentColor: string;
 }
 
@@ -124,12 +125,32 @@ export function computeMissionStepGuidance(
   const hasEnoughAtp = cellular.atp >= targetEntity.atpCost;
   const isAimingAtTarget = aimedEntityId === targetEntity.id;
 
-  let primaryCallout: { en: string; es: string };
+  const tNameSimpleEn = t(targetEntity.name, 'en', 'simple');
+  const tNameSimpleEs = t(targetEntity.name, 'es', 'simple');
+  const tNameProcessEn = t(targetEntity.name, 'en', 'process');
+  const tNameProcessEs = t(targetEntity.name, 'es', 'process');
+
+  const toolSimpleEn = t(toolMeta.name, 'en', 'simple');
+  const toolSimpleEs = t(toolMeta.name, 'es', 'simple');
+  const toolProcessEn = t(toolMeta.name, 'en', 'process');
+  const toolProcessEs = t(toolMeta.name, 'es', 'process');
+
+  let primaryCallout: LocalizedText;
 
   if (!hasEnoughAtp) {
+    const cur = Math.round(cellular.atp);
+    const need = targetEntity.atpCost;
     primaryCallout = {
-      en: `Low ATP (${Math.round(cellular.atp)}/${targetEntity.atpCost}). Recharge at a golden ATP Synthase with Catalyze [3].`,
-      es: `ATP bajo (${Math.round(cellular.atp)}/${targetEntity.atpCost}). Recarga en una ATP sintasa dorada con Catalizar [3].`,
+      en: `Low ATP (${cur}/${need}). Recharge at a golden ATP Synthase with Catalyze [3].`,
+      es: `ATP bajo (${cur}/${need}). Recarga en una ATP sintasa dorada con Catalizar [3].`,
+      simple: {
+        en: `Low fuel (${cur}/${need}). Recharge at a golden fuel station with Switch / Activate [3].`,
+        es: `Combustible bajo (${cur}/${need}). Recarga en una estación dorada con Activar / cambiar [3].`,
+      },
+      process: {
+        en: `Low cellular energy (${cur}/${need}). Recharge at an energy station with Run Reaction [3].`,
+        es: `Energía celular baja (${cur}/${need}). Recarga en una estación energética con Ejecutar paso [3].`,
+      },
     };
   } else if (!bearing.inInteractRange) {
     const dist = Math.round(bearing.distance);
@@ -141,16 +162,40 @@ export function computeMissionStepGuidance(
     primaryCallout = {
       en: `Press [${toolMeta.keyHint}] to equip ${toolMeta.name.en}, then aim & press [E] or Click.`,
       es: `Pulsa [${toolMeta.keyHint}] para elegir ${toolMeta.name.es}, luego apunta y pulsa [E] o haz clic.`,
+      simple: {
+        en: `Press [${toolMeta.keyHint}] to pick ${toolSimpleEn}, then aim & press [E] or Click.`,
+        es: `Pulsa [${toolMeta.keyHint}] para elegir ${toolSimpleEs}, luego apunta y pulsa [E] o haz clic.`,
+      },
+      process: {
+        en: `Press [${toolMeta.keyHint}] to equip ${toolProcessEn}, then aim & press [E] or Click.`,
+        es: `Pulsa [${toolMeta.keyHint}] para elegir ${toolProcessEs}, luego apunta y pulsa [E] o haz clic.`,
+      },
     };
   } else if (!isAimingAtTarget) {
     primaryCallout = {
       en: `Aim the center crosshair at ${targetEntity.name.en} (${bearing.arrow} ${bearing.label.en}) and press [E] or Click.`,
       es: `Apunta la mira central hacia ${targetEntity.name.es} (${bearing.arrow} ${bearing.label.es}) y pulsa [E] o haz clic.`,
+      simple: {
+        en: `Aim the center crosshair at ${tNameSimpleEn} (${bearing.arrow} ${bearing.label.en}) and press [E] or Click.`,
+        es: `Apunta la mira central hacia ${tNameSimpleEs} (${bearing.arrow} ${bearing.label.es}) y pulsa [E] o haz clic.`,
+      },
+      process: {
+        en: `Aim the center crosshair at ${tNameProcessEn} (${bearing.arrow} ${bearing.label.en}) and press [E] or Click.`,
+        es: `Apunta la mira central hacia ${tNameProcessEs} (${bearing.arrow} ${bearing.label.es}) y pulsa [E] o haz clic.`,
+      },
     };
   } else {
     primaryCallout = {
       en: `Target locked with ${toolMeta.name.en} — press [E] or Click now to advance!`,
       es: `Objetivo fijado con ${toolMeta.name.es}: ¡pulsa [E] o haz clic ahora para avanzar!`,
+      simple: {
+        en: `Target locked with ${toolSimpleEn} — press [E] or Click now to advance!`,
+        es: `Objetivo fijado con ${toolSimpleEs}: ¡pulsa [E] o haz clic ahora para avanzar!`,
+      },
+      process: {
+        en: `Target locked with ${toolProcessEn} — press [E] or Click now to advance!`,
+        es: `Objetivo fijado con ${toolProcessEs}: ¡pulsa [E] o haz clic ahora para avanzar!`,
+      },
     };
   }
 
@@ -177,7 +222,7 @@ export function evaluateReticleCue(
   selectedTool: MolecularToolId,
   currentStageIndex: number,
   cellular: CellularDynamicsState,
-  activeTargetName?: { en: string; es: string },
+  activeTargetName?: LocalizedText,
   omniToolActive = false
 ): ReticleCue {
   const reqTool =
@@ -294,6 +339,11 @@ export function evaluateReticleCue(
     };
   }
 
+  const activeSimpleEn = activeTargetName ? t(activeTargetName, 'en', 'simple') : null;
+  const activeSimpleEs = activeTargetName ? t(activeTargetName, 'es', 'simple') : null;
+  const activeProcessEn = activeTargetName ? t(activeTargetName, 'en', 'process') : null;
+  const activeProcessEs = activeTargetName ? t(activeTargetName, 'es', 'process') : null;
+
   if (entity.completed) {
     return {
       status: 'completed',
@@ -305,6 +355,22 @@ export function evaluateReticleCue(
         es: activeTargetName
           ? `Siguiente paso: sigue el faro dorado hacia ${activeTargetName.es}`
           : 'Sigue el faro dorado hasta la siguiente etapa.',
+        simple: {
+          en: activeSimpleEn
+            ? `Next: Follow the golden beacon to ${activeSimpleEn}`
+            : 'Follow the golden beacon to the next step.',
+          es: activeSimpleEs
+            ? `Siguiente paso: sigue el faro dorado hacia ${activeSimpleEs}`
+            : 'Sigue el faro dorado hasta el siguiente paso.',
+        },
+        process: {
+          en: activeProcessEn
+            ? `Next step: Follow the golden beacon to ${activeProcessEn}`
+            : 'Follow the golden beacon to the next process step.',
+          es: activeProcessEs
+            ? `Siguiente paso: sigue el faro dorado hacia ${activeProcessEs}`
+            : 'Sigue el faro dorado hasta el siguiente paso del proceso.',
+        },
       },
       accentColor: '#34d399',
     };
@@ -324,6 +390,22 @@ export function evaluateReticleCue(
         es: activeTargetName
           ? `Paso previo necesario: ${activeTargetName.es} (pulsa [R] para verlo)`
           : 'Completa primero el paso anterior del proceso.',
+        simple: {
+          en: activeSimpleEn
+            ? `First complete: ${activeSimpleEn} (press [R] to face it)`
+            : 'Complete the earlier step first.',
+          es: activeSimpleEs
+            ? `Primero completa: ${activeSimpleEs} (pulsa [R] para verlo)`
+            : 'Completa primero el paso anterior.',
+        },
+        process: {
+          en: activeProcessEn
+            ? `Earlier process step required: ${activeProcessEn} (press [R] to face it)`
+            : 'Complete the earlier step in the biological flow first.',
+          es: activeProcessEs
+            ? `Paso previo del proceso: ${activeProcessEs} (pulsa [R] para verlo)`
+            : 'Completa primero el paso anterior del proceso.',
+        },
       },
       accentColor: '#f87171',
     };
@@ -372,6 +454,14 @@ export function evaluateReticleCue(
     detail: {
       en: '[E / Click] Execute Molecular Action · [RMB] Deep Scan',
       es: '[E / Clic] Ejecutar acción molecular · [Clic der.] Ver detalles',
+      simple: {
+        en: '[E / Click] Do this step · [RMB] Look closer',
+        es: '[E / Clic] Hacer este paso · [Clic der.] Ver de cerca',
+      },
+      process: {
+        en: '[E / Click] Run process step · [RMB] Inspect process',
+        es: '[E / Clic] Ejecutar paso del proceso · [Clic der.] Inspeccionar',
+      },
     },
     accentColor: '#34d399',
   };

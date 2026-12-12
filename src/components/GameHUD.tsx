@@ -25,6 +25,7 @@ import {
   Maximize2,
   Wand2,
   Gauge,
+  ShieldAlert,
 } from 'lucide-react';
 import type {
   ActivePowerUps,
@@ -44,6 +45,7 @@ import type {
   WorldMode,
 } from '../types/game';
 import type { ProjectedLabel } from '../three/CellWorldRenderer';
+import type { GuideThreadAlertState } from '../engine/guideThread';
 import {
   LIMITING_FACTOR_COLORS,
   LIMITING_FACTOR_LABELS,
@@ -114,6 +116,12 @@ interface GameHUDProps {
   onSetZoomLevel: (level: BiologicalZoomLevel) => void;
   sideQuestMeta: MissionSideQuestMeta | null;
   activePowerUps: ActivePowerUps;
+  guideThreadAlert?: GuideThreadAlertState;
+  energyAwareCharged?: boolean;
+  problemsUnlocked?: boolean;
+  inProblemsMode?: boolean;
+  onOpenProblemsHub?: () => void;
+  onNavigateToMitochondria?: () => void;
 }
 
 function renderToolIcon(toolId: MolecularToolId, color: string) {
@@ -211,6 +219,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onSetZoomLevel,
   sideQuestMeta,
   activePowerUps,
+  guideThreadAlert,
+  energyAwareCharged = false,
+  problemsUnlocked = false,
+  inProblemsMode = false,
+  onOpenProblemsHub,
+  onNavigateToMitochondria,
 }) => {
   const lang = settings.language;
   const aesthetic = settings.visualAesthetic ?? 'ink_paper';
@@ -344,34 +358,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none ui-scaled">
-      {/* TOP-CENTER ACTIVE POWER-UPS BAR (Growth / Universal Omni-Tool / Kinetic Surge countdowns) */}
-      {activePowerUpEntries.length > 0 && (
-        <div
-          data-testid="active-powerups-bar"
-          className="fixed top-3 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-2 pointer-events-none max-w-[92vw]"
-        >
-          {activePowerUpEntries.map(({ kind, remainingSec, spec }) => (
-            <div
-              key={kind}
-              data-testid={`active-powerup-${kind}`}
-              className="px-3 py-1 rounded-full bg-[#061824]/92 border shadow-lg flex items-center gap-1.5 text-xs font-semibold text-white"
-              style={{ borderColor: `${spec.accentColor}aa` }}
-            >
-              {kind === 'growth' ? (
-                <Maximize2 className="w-3.5 h-3.5 shrink-0" style={{ color: spec.accentColor }} />
-              ) : kind === 'omni_tool' ? (
-                <Wand2 className="w-3.5 h-3.5 shrink-0" style={{ color: spec.accentColor }} />
-              ) : (
-                <Gauge className="w-3.5 h-3.5 shrink-0" style={{ color: spec.accentColor }} />
-              )}
-              <span style={{ color: spec.accentColor }}>{t(spec.shortLabel, lang)}</span>
-              <span className="font-mono-num text-[11px] text-[#e6f7fa] bg-white/10 px-1.5 py-0.5 rounded-full">
-                {Math.ceil(remainingSec)}s
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
       {/* World-projected Organelle & Non-Mission Structure Labels in Cell Lobby */}
       {worldMode === 'lobby' &&
         settings.showOrganelleLabels &&
@@ -492,9 +478,61 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   : ''}
             </div>
 
+            {/* Red Guide Thread ("Hilo conductor") alert banner when lost or delayed */}
+            {guideThreadAlert?.isRedAlert && !inProblemsMode && (
+              <div
+                data-testid="guide-thread-red-alert"
+                className="px-2.5 py-1.5 rounded-lg bg-[#3b1019]/92 border border-[#ef4444]/70 text-[11px] font-semibold text-[#fecaca] flex items-center gap-1.5"
+              >
+                <span className="inline-block w-2 h-2 rounded-full bg-[#ef4444] animate-pulse shrink-0" />
+                <span>
+                  {lang === 'en'
+                    ? 'Follow the red guide thread toward your next station!'
+                    : '¡Sigue el hilo rojo hacia tu siguiente estación!'}
+                </span>
+              </div>
+            )}
+
             {/* Lobby actionable next-step cue & overarching cell-life narrative tracker */}
             {worldMode === 'lobby' && (
               <>
+                {settings.gameMode === 'energy_aware' && !inProblemsMode && (
+                  <div
+                    data-testid="hud-energy-aware-status"
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+                      energyAwareCharged
+                        ? 'bg-[#072a23]/92 border-[#34d399]/50 text-[#a7f3d0]'
+                        : 'bg-[#2a1d08]/92 border-[#fbbf24]/55 text-[#fde68a]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium min-w-0 truncate">
+                      <Zap className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {energyAwareCharged
+                          ? lang === 'en'
+                            ? 'Mission Energy: 100% Ready'
+                            : 'Energía de misión: 100 % lista'
+                          : lang === 'en'
+                            ? 'Charge at Mitochondria first'
+                            : 'Recarga en la mitocondria'}
+                      </span>
+                    </span>
+                    {!energyAwareCharged && onNavigateToMitochondria && (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => {
+                          e.currentTarget.blur();
+                          onNavigateToMitochondria();
+                        }}
+                        className="px-2 py-0.5 rounded bg-[#fbbf24] text-[#04171d] font-bold text-[10px] cursor-pointer shrink-0"
+                      >
+                        {lang === 'en' ? 'Go' : 'Ir'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <div className="pt-1.5 border-t border-[#5cd6c8]/14 text-[11px] text-[#bfe3eb] leading-snug">
                   <span className="text-[#f5b942] font-medium mr-1">
                     {t(UI_STRINGS.howToAdvance, lang)}:
@@ -548,6 +586,22 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                         <BookOpen className="w-3 h-3" />
                         <span>{t(UI_STRINGS.replayStory, lang)}</span>
                       </button>
+
+                      {problemsUnlocked && !inProblemsMode && onOpenProblemsHub && (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          data-testid="lobby-open-problems-btn"
+                          onClick={(e) => {
+                            e.currentTarget.blur();
+                            onOpenProblemsHub();
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#e11d48] hover:bg-[#f43f5e] text-[10.5px] font-bold text-white cursor-pointer"
+                        >
+                          <ShieldAlert className="w-3 h-3 text-[#fde047]" />
+                          <span>{lang === 'en' ? 'Crisis Mode' : 'Modo Problemas'}</span>
+                        </button>
+                      )}
 
                       {allCollected && (
                         <button
@@ -1196,17 +1250,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   {ORGANELLES.map((org, idx) => (
                     <circle
                       key={org.id}
-                      cx={org.position.x * 0.62}
-                      cy={org.position.z * 0.62}
-                      r={Math.max(2.3, org.radius * 0.54)}
+                      cx={org.position.x * 0.195}
+                      cy={org.position.z * 0.195}
+                      r={Math.max(2.0, org.radius * 0.36)}
                       fill={isInk ? (idx % 2 === 0 ? '#111113' : '#fbf9f3') : org.accentColor}
                       stroke={isInk ? '#111113' : 'none'}
-                      strokeWidth={isInk ? '1.1' : '0'}
-                      opacity={org.id === 'nucleus' ? 0.95 : 0.8}
+                      strokeWidth={isInk ? '1.0' : '0'}
+                      opacity={org.id === 'nucleus' ? 0.95 : 0.82}
                     />
                   ))}
                   <g
-                    transform={`translate(${playerPos.x * 0.62}, ${playerPos.z * 0.62}) rotate(${(-playerYaw * 180) / Math.PI})`}
+                    transform={`translate(${Math.max(-44, Math.min(44, playerPos.x * 0.195))}, ${Math.max(-44, Math.min(44, playerPos.z * 0.195))}) rotate(${(-playerYaw * 180) / Math.PI})`}
                   >
                     <polygon points="0,-5 3.5,4 -3.5,4" fill={isInk ? '#111113' : '#ffffff'} />
                   </g>
@@ -1346,16 +1400,22 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </svg>
       </div>
 
-      {/* STATUS / TARGET READOUT / PORTAL PROMPT — sits cleanly above tool dock on desktop, and dynamically above joystick/touch buttons on mobile */}
+      {/* STATUS / TARGET READOUT / PORTAL PROMPT — sits cleanly above power-ups & tool dock with zero overlap */}
       {(feedback || reticleTarget || (showNearbyPortalBtn && nearbyOrg)) && (
         <div
           className="fixed left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none max-w-[calc(100vw-24px)]"
           style={{
-            bottom: showMobileControls
-              ? `${Math.round(98 + 112 * settings.touchControlSize)}px`
-              : dockCollapsed
-                ? '48px'
-                : '112px',
+            bottom: `${
+              (showMobileControls
+                ? Math.round(98 + 112 * settings.touchControlSize)
+                : inProblemsMode
+                  ? 72
+                  : dockCollapsed
+                    ? 50
+                    : 112) +
+              (!inProblemsMode && activePowerUpEntries.length > 0 ? 36 : 0) +
+              (!inProblemsMode && omniActive ? 24 : 0)
+            }px`,
           }}
         >
           {feedback ? (
@@ -1452,20 +1512,48 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
       )}
 
-      {/* BOTTOM-CENTER: Collapsible Molecular Tool Dock */}
-      <div className="fixed bottom-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none max-w-[97vw]">
-        {omniActive && (
-          <div className="mb-1 px-2.5 py-0.5 rounded-full bg-[#fbbf24] text-[#05141c] font-display font-bold text-[10px] shadow-md flex items-center gap-1">
-            <Wand2 className="w-3 h-3" />
-            <span>
-              {lang === 'en'
-                ? 'Universal Omni-Tool Active — Any Work Tool [2–6] Succeeds!'
-                : 'Herramienta universal activa — ¡Cualquier herramienta [2–6] sirve!'}
-            </span>
-          </div>
-        )}
-        {/* Collapsible Molecular Tool Dock */}
-        <div className="flex flex-col items-center pointer-events-auto">
+      {/* BOTTOM-CENTER: Non-overlapping Active Power-Ups Bar + Collapsible Molecular Tool Dock */}
+      {!inProblemsMode && (
+        <div className="fixed bottom-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none max-w-[97vw]">
+          {activePowerUpEntries.length > 0 && (
+            <div
+              data-testid="active-powerups-bar"
+              className="mb-1.5 flex flex-wrap items-center justify-center gap-1.5 pointer-events-none max-w-[92vw]"
+            >
+              {activePowerUpEntries.map(({ kind, remainingSec, spec }) => (
+                <div
+                  key={kind}
+                  data-testid={`active-powerup-${kind}`}
+                  className="px-2.5 py-0.5 rounded-md bg-[#061824]/94 border shadow-md flex items-center gap-1.5 text-[11px] font-semibold text-white"
+                  style={{ borderColor: `${spec.accentColor}aa` }}
+                >
+                  {kind === 'growth' ? (
+                    <Maximize2 className="w-3 h-3 shrink-0" style={{ color: spec.accentColor }} />
+                  ) : kind === 'omni_tool' ? (
+                    <Wand2 className="w-3 h-3 shrink-0" style={{ color: spec.accentColor }} />
+                  ) : (
+                    <Gauge className="w-3 h-3 shrink-0" style={{ color: spec.accentColor }} />
+                  )}
+                  <span style={{ color: spec.accentColor }}>{t(spec.shortLabel, lang)}</span>
+                  <span className="font-mono-num text-[10.5px] text-[#e6f7fa] bg-white/10 px-1.5 py-0.25 rounded">
+                    {Math.ceil(remainingSec)}s
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {omniActive && (
+            <div className="mb-1 px-2.5 py-0.5 rounded-md bg-[#fbbf24] text-[#05141c] font-display font-bold text-[10px] shadow-md flex items-center gap-1">
+              <Wand2 className="w-3 h-3" />
+              <span>
+                {lang === 'en'
+                  ? 'Universal Omni-Tool Active — Any Work Tool [2–6] Succeeds!'
+                  : 'Herramienta universal activa — ¡Cualquier herramienta [2–6] sirve!'}
+              </span>
+            </div>
+          )}
+          {/* Collapsible Molecular Tool Dock */}
+          <div className="flex flex-col items-center pointer-events-auto">
           <button
             type="button"
             tabIndex={-1}
@@ -1627,7 +1715,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             </div>
           )}
         </div>
-      </div>
+        </div>
+      )}
 
       {/* MAGNIFICATION WARP TRANSITION OVERLAY */}
       {transitionBanner && (

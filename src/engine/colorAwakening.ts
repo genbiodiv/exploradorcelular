@@ -38,8 +38,8 @@ export const NON_MISSION_STRUCTURES: NonMissionStructureDef[] = [
       en: 'γ-Tubulin Ring Complex · α/β-Tubulin · Dynein',
       es: 'Complejo anular de γ-tubulina · α/β-tubulina · Dineína',
     },
-    position: { x: 10.5, y: 6.0, z: -2.0 },
-    radius: 3.1,
+    position: { x: 33.2, y: 7.4, z: -6.3 },
+    radius: 3.8,
     accentColor: '#f59e0b',
   },
   {
@@ -55,8 +55,8 @@ export const NON_MISSION_STRUCTURES: NonMissionStructureDef[] = [
       en: 'Catalase · Peroxins (PEX) · Very-Long-Chain Fatty Acids',
       es: 'Catalasa · Peroxinas (PEX) · Ácidos grasos de cadena muy larga',
     },
-    position: { x: -16.0, y: 5.4, z: -2.5 },
-    radius: 3.2,
+    position: { x: -50.6, y: 6.8, z: -7.9 },
+    radius: 3.9,
     accentColor: '#10b981',
   },
   {
@@ -72,8 +72,8 @@ export const NON_MISSION_STRUCTURES: NonMissionStructureDef[] = [
       en: 'Perilipin · Triacylglycerols · Cholesteryl Esters · Lipases',
       es: 'Perilipina · Triglicéridos · Ésteres de colesterol · Lipasas',
     },
-    position: { x: -11.5, y: 5.0, z: 27.0 },
-    radius: 3.0,
+    position: { x: -36.3, y: 6.4, z: 85.3 },
+    radius: 3.7,
     accentColor: '#eab308',
   },
   {
@@ -89,8 +89,8 @@ export const NON_MISSION_STRUCTURES: NonMissionStructureDef[] = [
       en: 'Glycogenin · Glycogen Synthase · Glycogen Phosphorylase',
       es: 'Glucogenina · Glucógeno sintasa · Glucógeno fosforilasa',
     },
-    position: { x: 13.0, y: 4.8, z: 25.0 },
-    radius: 2.9,
+    position: { x: 41.1, y: 6.2, z: 79.0 },
+    radius: 3.6,
     accentColor: '#ec4899',
   },
 ];

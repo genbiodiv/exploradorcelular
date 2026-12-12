@@ -3,13 +3,16 @@ import type {
   ActivePowerUps,
   BiologicalZoomLevel,
   CellularDynamicsState,
+  GameMode,
   GameScreenState,
   GameSettings,
   InspectedTarget,
   InteractionFeedback,
   MolecularToolId,
   OrganelleId,
+  ProblemScenarioId,
   SaveData,
+  Vec3,
   WorldMode,
 } from './types/game';
 import { MOLECULAR_TOOLS, UI_STRINGS, t } from './i18n/translations';
@@ -38,6 +41,7 @@ import {
 import {
   hasCompletedAllMissions,
   hasCompletedAllMissionsAndArtifacts,
+  isProblemsModeUnlocked,
   loadSaveData,
   loadSettings,
   resetSaveData,
@@ -45,6 +49,15 @@ import {
   saveSettings,
 } from './engine/storage';
 import { bioAudio } from './engine/audio';
+import { LOBBY_SPAWN_POS } from './engine/topology';
+import {
+  PROBLEM_SCENARIOS,
+  createProblemsState,
+  interactWithProblemActor,
+  stepProblemsSimulation,
+  triggerProblemShield,
+  type ProblemsSimulationState,
+} from './engine/problemsMode';
 import {
   CellWorldRenderer,
   type RendererHudSnapshot,
@@ -72,6 +85,8 @@ import { MissionCompleteModal, PauseModal } from './components/StatusModals';
 import { MissionWelcomeModal } from './components/MissionWelcomeModal';
 import { NarrativePrologueModal } from './components/NarrativePrologueModal';
 import { ZoomTransitionOverlay } from './components/ZoomTransitionOverlay';
+import { OxidationMinigameModal } from './components/OxidationMinigameModal';
+import { ProblemsModeOverlay } from './components/ProblemsModeOverlay';
 import { getMissionReward } from './data/rewardsTrove';
 import { getMissionWelcome } from './data/missionWelcomes';
 import { getMissionSideQuestMeta } from './data/missionSideQuests';
@@ -98,7 +113,9 @@ type ActiveOverlay =
   | 'trove'
   | 'settings'
   | 'calibration'
-  | 'portal';
+  | 'portal'
+  | 'oxidation'
+  | 'problems';
 
 export default function App() {
   const initialSettings = useRef<GameSettings>(loadSettings()).current;
@@ -158,16 +175,25 @@ export default function App() {
     createInitialCellularState(initialSave.completedMissions.length > 0)
   );
   const [activePowerUps, setActivePowerUps] = useState<ActivePowerUps>(() => createEmptyPowerUps());
+  const [energyAwareCharged, setEnergyAwareCharged] = useState<boolean>(false);
+  const [pendingEnergyMissionId, setPendingEnergyMissionId] = useState<string | null>(null);
+  const [problemsState, setProblemsState] = useState<ProblemsSimulationState | null>(null);
 
   const [hudSnap, setHudSnap] = useState<RendererHudSnapshot>({
     fps: 60,
     effectiveScale: initialSettings.resolutionScale,
-    playerPos: { x: 0, y: 5.4, z: 25.5 },
+    playerPos: { ...LOBBY_SPAWN_POS },
     playerYaw: 0,
     reticleTarget: null,
     nearbyPortalOrganelle: null,
     organelleLabels: [],
     pointerLocked: false,
+    guideThreadAlert: {
+      isRedAlert: false,
+      urgency: 0,
+      reason: 'normal',
+      distanceToTarget: 0,
+    },
   });
 
   // Mobile touch & sensor state
@@ -204,10 +230,14 @@ export default function App() {
   const toolRef = useRef(selectedTool);
   const cellularRef = useRef(cellular);
   const activePowerUpsRef = useRef<ActivePowerUps>(activePowerUps);
+  const energyAwareChargedRef = useRef<boolean>(energyAwareCharged);
+  const problemsStateRef = useRef<ProblemsSimulationState | null>(problemsState);
+  const playerPosRef = useRef<Vec3>({ ...LOBBY_SPAWN_POS });
   const zoomLevelRef = useRef<BiologicalZoomLevel>(zoomLevel);
   const nearbyPortalRef = useRef<OrganelleId | null>(null);
   const feedbackTimerRef = useRef<number>(0);
   const cellularSyncAccumRef = useRef<number>(0);
+  const problemsSyncAccumRef = useRef<number>(0);
   const victoryCompleteFnRef = useRef<(() => void) | null>(null);
   const victoryFallbackTimerRef = useRef<number>(0);
 
@@ -235,6 +265,8 @@ export default function App() {
   toolRef.current = selectedTool;
   cellularRef.current = cellular;
   activePowerUpsRef.current = activePowerUps;
+  energyAwareChargedRef.current = energyAwareCharged;
+  problemsStateRef.current = problemsState;
   zoomLevelRef.current = zoomLevel;
   calibrationRef.current = calibration;
 
@@ -274,7 +306,33 @@ export default function App() {
       bioAudio.configure(next.masterVolume, next.muted);
       rendererRef.current?.updateSettings(next);
       document.documentElement.style.setProperty('--ui-scale', String(next.uiScale));
+      if (partial.gameMode === 'energy_aware' && !energyAwareChargedRef.current) {
+        setWaypointOrganelleId('mitochondria');
+        rendererRef.current?.setWaypointOrganelle('mitochondria');
+      }
       return next;
+    });
+  }, []);
+
+  const markCellDivisionCompleted = useCallback(() => {
+    setSaveData((prev) => {
+      if (prev.hasCompletedDivision) return prev;
+      const updated: SaveData = { ...prev, hasCompletedDivision: true };
+      saveProgressData(updated);
+      return updated;
+    });
+  }, []);
+
+  const recordCompletedProblemScenario = useCallback((scenarioId: ProblemScenarioId) => {
+    setSaveData((prev) => {
+      const existing = prev.completedProblemIds ?? [];
+      if (existing.includes(scenarioId)) return prev;
+      const updated: SaveData = {
+        ...prev,
+        completedProblemIds: [...existing, scenarioId],
+      };
+      saveProgressData(updated);
+      return updated;
     });
   }, []);
 
@@ -412,6 +470,33 @@ export default function App() {
   // Handle interact (E / Left-Click / Mobile Hand)
   const handleInteractTarget = useCallback(
     (target: InspectedTarget | null) => {
+      // Active Problems Mode 3D Crisis Interaction (shoot viruses / mend DNA / trigger apoptosis)
+      if (problemsStateRef.current?.status === 'active') {
+        const curProb = problemsStateRef.current;
+        const targetActorId = target?.kind === 'problem_actor' ? target.id : null;
+        const { nextState, hitActor } = interactWithProblemActor(
+          curProb,
+          targetActorId,
+          playerPosRef.current
+        );
+        if (hitActor) {
+          problemsStateRef.current = nextState;
+          setProblemsState(nextState);
+          rendererRef.current?.syncProblemsState(nextState);
+          rendererRef.current?.spawnCrisisBeam(hitActor.position, hitActor.color);
+          rendererRef.current?.spawnInteractionBurst(hitActor.position, true, 'catalyst');
+          if (nextState.status === 'victory') {
+            bioAudio.playMissionComplete();
+            recordCompletedProblemScenario(nextState.scenarioId);
+          } else {
+            bioAudio.playSuccess(nextState.score);
+          }
+        } else {
+          bioAudio.playError();
+        }
+        return;
+      }
+
       if (worldModeRef.current === 'lobby') {
         if (target && (target.kind === 'structure' || target.isNonMissionStructure)) {
           handleInspectTarget(target);
@@ -601,7 +686,12 @@ export default function App() {
               if (rendererRef.current) {
                 rendererRef.current.startCellDivisionAnimation((divSnap) => {
                   setCellDivisionState(divSnap);
+                  if (divSnap.showCompletionCard) {
+                    markCellDivisionCompleted();
+                  }
                 });
+              } else {
+                markCellDivisionCompleted();
               }
             } else {
               setScreenState('gameover');
@@ -651,7 +741,13 @@ export default function App() {
         });
       }
     },
-    [handleInspectTarget, showTransientFeedback, unlockAtlasMolecules]
+    [
+      handleInspectTarget,
+      markCellDivisionCompleted,
+      recordCompletedProblemScenario,
+      showTransientFeedback,
+      unlockAtlasMolecules,
+    ]
   );
 
   // Mount Three.js CellWorldRenderer ONCE (or when user clicks Retry after a WebGL failure)
@@ -668,6 +764,7 @@ export default function App() {
         {
           onHudUpdate: (snap) => {
             nearbyPortalRef.current = snap.nearbyPortalOrganelle;
+            playerPosRef.current = snap.playerPos;
             setHudSnap(snap);
           },
           onInteractRequest: (target) => {
@@ -699,6 +796,21 @@ export default function App() {
               rendererRef.current?.setPowerUpMultipliers(getPlayerPowerUpMultipliers(nextPwr));
             }
 
+            // Advance active Problems Mode simulation at full simulation cadence
+            if (problemsStateRef.current && problemsStateRef.current.status === 'active') {
+              const nextProb = stepProblemsSimulation(problemsStateRef.current, dt);
+              problemsStateRef.current = nextProb;
+              rendererRef.current?.syncProblemsState(nextProb);
+              problemsSyncAccumRef.current += dt;
+              if (nextProb.status !== 'active' || problemsSyncAccumRef.current >= 0.12) {
+                problemsSyncAccumRef.current = 0;
+                setProblemsState(nextProb);
+                if (nextProb.status === 'defeat') {
+                  bioAudio.playError();
+                }
+              }
+            }
+
             cellularSyncAccumRef.current += dt;
             if (cellularSyncAccumRef.current >= 0.45) {
               cellularSyncAccumRef.current = 0;
@@ -710,7 +822,9 @@ export default function App() {
         saveRef.current.inspectedStructures ?? []
       );
 
-      renderer.setWaypointOrganelle('nucleus');
+      renderer.setWaypointOrganelle(
+        settingsRef.current.gameMode === 'energy_aware' ? 'mitochondria' : 'nucleus'
+      );
       renderer.setSelectedTool(toolRef.current);
       renderer.setZoomLevel(zoomLevelRef.current);
       renderer.setScreenState(screenStateRef.current);
@@ -880,7 +994,7 @@ export default function App() {
     (document.activeElement as HTMLElement | null)?.blur?.();
     window.clearTimeout(victoryFallbackTimerRef.current);
     victoryCompleteFnRef.current = null;
-    const freshSave = resetSaveData();
+    const freshSave = resetSaveData(true);
     saveRef.current = freshSave;
     setSaveData(freshSave);
     setPrologueIsRevisit(false);
@@ -888,7 +1002,14 @@ export default function App() {
     setScannedTarget(null);
     setFeedback(null);
     setTransitionBanner(null);
-    setWaypointOrganelleId('nucleus');
+    setEnergyAwareCharged(false);
+    setPendingEnergyMissionId(null);
+    problemsStateRef.current = null;
+    setProblemsState(null);
+    rendererRef.current?.syncProblemsState(null);
+    const defaultWp: OrganelleId =
+      settingsRef.current.gameMode === 'energy_aware' ? 'mitochondria' : 'nucleus';
+    setWaypointOrganelleId(defaultWp);
 
     const bp = getMissionBlueprint('from-gene-to-signal');
     const freshLobbyCell = createInitialCellularState(false);
@@ -908,8 +1029,8 @@ export default function App() {
     rendererRef.current?.clearCellDivisionVisuals();
     rendererRef.current?.setCompletedMissions([]);
     rendererRef.current?.setInspectedStructures([]);
-    rendererRef.current?.setWaypointOrganelle('nucleus');
-    rendererRef.current?.setWorldMode('lobby', { x: 0, y: 5.4, z: 25.5 }, 0);
+    rendererRef.current?.setWaypointOrganelle(defaultWp);
+    rendererRef.current?.setWorldMode('lobby', { ...LOBBY_SPAWN_POS }, 0);
     setWorldMode('lobby');
     document.body.dataset.state = 'playing';
     setScreenState('playing');
@@ -919,6 +1040,9 @@ export default function App() {
   // Launch the Grand Finale 3D Cell Division (Mitosis & Cytokinesis) animation
   const handleStartCellDivision = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
+    problemsStateRef.current = null;
+    setProblemsState(null);
+    rendererRef.current?.syncProblemsState(null);
     setActiveOverlay('none');
     setScannedTarget(null);
     setFeedback(null);
@@ -926,14 +1050,80 @@ export default function App() {
     setCellDivisionState({
       phase: 'prophase',
       progress: 0,
-      showCompletionCard: false,
+      showCompletionCard: !rendererRef.current,
     });
     document.body.dataset.state = 'cell_division';
     setScreenState('cell_division');
     bioAudio.playMissionComplete();
-    rendererRef.current?.startCellDivisionAnimation((snap) => {
-      setCellDivisionState(snap);
-    });
+    if (rendererRef.current) {
+      rendererRef.current.startCellDivisionAnimation((snap) => {
+        setCellDivisionState(snap);
+        if (snap.showCompletionCard) {
+          markCellDivisionCompleted();
+        }
+      });
+    } else {
+      markCellDivisionCompleted();
+    }
+  }, [markCellDivisionCompleted]);
+
+  const handleOpenProblemsHub = useCallback(() => {
+    rendererRef.current?.clearCellDivisionVisuals();
+    problemsStateRef.current = null;
+    setProblemsState(null);
+    rendererRef.current?.syncProblemsState(null);
+    setWorldMode('lobby');
+    rendererRef.current?.setWorldMode('lobby', { ...LOBBY_SPAWN_POS }, 0);
+    setScreenState('playing');
+    setActiveOverlay('problems');
+  }, []);
+
+  const handleStartProblemScenario = useCallback((scenarioId: ProblemScenarioId) => {
+    const meta = PROBLEM_SCENARIOS[scenarioId];
+    const nextState = createProblemsState(scenarioId);
+    problemsStateRef.current = nextState;
+    setProblemsState(nextState);
+    setActiveOverlay('none');
+    setScannedTarget(null);
+    setFeedback(null);
+    setHudDrawerOpen(false);
+    setWorldMode('lobby');
+    setScreenState('playing');
+    rendererRef.current?.clearCellDivisionVisuals();
+    rendererRef.current?.setWorldMode('lobby', { ...meta.spawnPos }, meta.spawnYaw);
+    rendererRef.current?.syncProblemsState(nextState);
+    rendererRef.current?.setScreenState('playing');
+    bioAudio.playScan();
+  }, []);
+
+  const handleExitProblemScenario = useCallback(() => {
+    problemsStateRef.current = null;
+    setProblemsState(null);
+    rendererRef.current?.syncProblemsState(null);
+    setActiveOverlay('none');
+    if (!detectTouchViewport()) {
+      setHudDrawerOpen(true);
+    }
+    rendererRef.current?.setWorldMode('lobby', { ...LOBBY_SPAWN_POS }, 0);
+  }, []);
+
+  const handleTriggerProblemShield = useCallback(() => {
+    if (!problemsStateRef.current || problemsStateRef.current.status !== 'active') return;
+    const nextState = triggerProblemShield(problemsStateRef.current);
+    if (nextState !== problemsStateRef.current) {
+      problemsStateRef.current = nextState;
+      setProblemsState(nextState);
+      rendererRef.current?.syncProblemsState(nextState);
+      bioAudio.playScan();
+    }
+  }, []);
+
+  const handleNavigateToMitochondria = useCallback(() => {
+    setWaypointOrganelleId('mitochondria');
+    rendererRef.current?.setWaypointOrganelle('mitochondria');
+    rendererRef.current?.navigateNearOrganelle('mitochondria');
+    setActiveOverlay('none');
+    bioAudio.playScan();
   }, []);
 
   // Replay the 3-Act 3D Mission Victory Celebration from the Mission Summary modal
@@ -1016,6 +1206,22 @@ export default function App() {
         : 0;
       const stageDef = blueprint.stages[startIdx];
 
+      const isTutorial = missionId === TUTORIAL_MISSION_ID;
+      if (!isTutorial && settingsRef.current.gameMode === 'energy_aware') {
+        if (!energyAwareChargedRef.current) {
+          setPendingEnergyMissionId(missionId);
+          setWaypointOrganelleId('mitochondria');
+          rendererRef.current?.setWaypointOrganelle('mitochondria');
+          rendererRef.current?.navigateNearOrganelle('mitochondria');
+          setActiveOverlay('oxidation');
+          return;
+        }
+        // Consume the mitochondrial energy charge for this mission so the next mission requires recharging
+        energyAwareChargedRef.current = false;
+        setEnergyAwareCharged(false);
+        setPendingEnergyMissionId(null);
+      }
+
       setActiveOverlay('none');
       setScannedTarget(null);
       setFeedback(null);
@@ -1069,6 +1275,9 @@ export default function App() {
 
   // Return to Living Cell Lobby
   const handleReturnToLobby = useCallback(() => {
+    problemsStateRef.current = null;
+    setProblemsState(null);
+    rendererRef.current?.syncProblemsState(null);
     setActiveOverlay('none');
     setScannedTarget(null);
     setFeedback(null);
@@ -1084,16 +1293,23 @@ export default function App() {
     const lobbyCell = createInitialCellularState(anyCompleted);
     setCellular(lobbyCell);
 
+    const nextWp: OrganelleId =
+      settingsRef.current.gameMode === 'energy_aware' && !energyAwareChargedRef.current
+        ? 'mitochondria'
+        : waypointOrganelleId ?? 'nucleus';
+    setWaypointOrganelleId(nextWp);
+
     window.setTimeout(() => {
       rendererRef.current?.setCompletedMissions(saveRef.current.completedMissions);
-      rendererRef.current?.setWorldMode('lobby', { x: 0, y: 5.4, z: 25.5 }, 0);
+      rendererRef.current?.setWaypointOrganelle(nextWp);
+      rendererRef.current?.setWorldMode('lobby', { ...LOBBY_SPAWN_POS }, 0);
       setWorldMode('lobby');
       setScreenState('playing');
       window.setTimeout(() => {
         setTransitionBanner(null);
       }, settingsRef.current.reducedMotion ? 80 : 280);
     }, settingsRef.current.reducedMotion ? 60 : 360);
-  }, []);
+  }, [waypointOrganelleId]);
 
   const handleJumpToCheckpoint = useCallback(() => {
     const bp = getMissionBlueprint(missionRuntimeRef.current.missionId);
@@ -1202,6 +1418,11 @@ export default function App() {
         rendererRef.current?.triggerInteract();
         return;
       }
+      if (e.code === 'KeyF' && overlayRef.current === 'none' && problemsStateRef.current?.status === 'active') {
+        e.preventDefault();
+        handleTriggerProblemShield();
+        return;
+      }
       if (e.code === 'KeyV' && overlayRef.current === 'none') {
         e.preventDefault();
         handleToggleCameraMode();
@@ -1240,13 +1461,22 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleCompletePrologue, handleSetZoomLevel, handleStartGame, handleToggleCameraMode, scannedTarget]);
+  }, [
+    handleCompletePrologue,
+    handleSetZoomLevel,
+    handleStartGame,
+    handleToggleCameraMode,
+    handleTriggerProblemShield,
+    scannedTarget,
+  ]);
 
   const lang = settings.language;
   const activeBlueprint = getMissionBlueprint(activeMissionId);
   const anyMissionDone = saveData.completedMissions.length > 0;
   const allMissionsCompleted = hasCompletedAllMissions(saveData);
   const allCollected = hasCompletedAllMissionsAndArtifacts(saveData) || allMissionsCompleted;
+  const problemsUnlocked = isProblemsModeUnlocked(saveData);
+  const gameMode: GameMode = settings.gameMode ?? 'standard';
   const hasAnyCheckpoint =
     saveData.geneToSignalCheckpoint > 0 ||
     Object.values(saveData.missionCheckpoints ?? {}).some((cp) => cp > 0) ||
@@ -1318,6 +1548,8 @@ export default function App() {
           lang={lang}
           terminologyMode={settings.terminologyMode}
           visualAesthetic={settings.visualAesthetic ?? 'ink_paper'}
+          gameMode={gameMode}
+          problemsUnlocked={problemsUnlocked}
           hasProgress={hasAnyCheckpoint || anyMissionDone}
           completedCount={saveData.completedMissions.length}
           collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
@@ -1326,8 +1558,10 @@ export default function App() {
           onStartTutorial={() => handleStartMission(TUTORIAL_MISSION_ID, false)}
           onStartOver={handleStartOver}
           onWatchCellDivision={handleStartCellDivision}
+          onOpenProblemsMode={handleOpenProblemsHub}
           onOpenStory={handleOpenStory}
           onChangeTerminologyMode={(mode) => handleUpdateSettings({ terminologyMode: mode })}
+          onChangeGameMode={(mode) => handleUpdateSettings({ gameMode: mode })}
           onOpenSettings={() => setActiveOverlay('settings')}
           onOpenCalibration={() => setActiveOverlay('calibration')}
           onToggleLanguage={() =>
@@ -1397,6 +1631,12 @@ export default function App() {
           onSetZoomLevel={handleSetZoomLevel}
           sideQuestMeta={worldMode === 'mission' ? getMissionSideQuestMeta(activeMissionId) : null}
           activePowerUps={activePowerUps}
+          guideThreadAlert={hudSnap.guideThreadAlert}
+          energyAwareCharged={energyAwareCharged}
+          problemsUnlocked={problemsUnlocked}
+          inProblemsMode={Boolean(problemsState)}
+          onOpenProblemsHub={handleOpenProblemsHub}
+          onNavigateToMitochondria={handleNavigateToMitochondria}
         />
       )}
 
@@ -1470,6 +1710,45 @@ export default function App() {
           rendererRef.current?.clearCellDivisionVisuals();
           handleReturnToLobby();
         }}
+        onOpenProblemsMode={handleOpenProblemsHub}
+      />
+
+      {/* ENERGY-AWARE MODE: MITOCHONDRIAL OXIDATION MINI-GAME */}
+      <OxidationMinigameModal
+        open={activeOverlay === 'oxidation'}
+        lang={lang}
+        pendingMissionTitle={
+          pendingEnergyMissionId && isPlayableMissionId(pendingEnergyMissionId)
+            ? getMissionBlueprint(pendingEnergyMissionId).title
+            : null
+        }
+        onComplete={() => {
+          energyAwareChargedRef.current = true;
+          setEnergyAwareCharged(true);
+          setActiveOverlay('none');
+          if (pendingEnergyMissionId && isPlayableMissionId(pendingEnergyMissionId)) {
+            const targetMission = pendingEnergyMissionId;
+            setPendingEnergyMissionId(null);
+            handleStartMission(targetMission, false);
+          }
+        }}
+        onClose={() => {
+          setPendingEnergyMissionId(null);
+          setActiveOverlay('none');
+        }}
+      />
+
+      {/* PROBLEMS / CRISIS MODE: SCENARIO SELECTOR & LIVE 3D CRISIS HUD */}
+      <ProblemsModeOverlay
+        selectorOpen={activeOverlay === 'problems'}
+        activeState={screenState === 'playing' && activeOverlay === 'none' ? problemsState : null}
+        lang={lang}
+        completedProblemIds={saveData.completedProblemIds ?? []}
+        onStartScenario={handleStartProblemScenario}
+        onCloseSelector={() => setActiveOverlay('none')}
+        onFireAction={() => rendererRef.current?.triggerInteract()}
+        onTriggerShield={handleTriggerProblemShield}
+        onExitScenario={handleExitProblemScenario}
       />
 
       {/* MULTITOUCH MOBILE CONTROLS */}
@@ -1517,9 +1796,16 @@ export default function App() {
       <OrganellePortalModal
         organelleId={activeOverlay === 'portal' ? portalOrganelleId : null}
         lang={lang}
+        gameMode={gameMode}
+        energyAwareCharged={energyAwareCharged}
         completedMissions={saveData.completedMissions}
         missionCheckpoints={saveData.missionCheckpoints ?? {}}
         onStartMission={handleStartMission}
+        onStartOxidationMinigame={(pendingMissionId) => {
+          setPendingEnergyMissionId(pendingMissionId ?? null);
+          setActiveOverlay('oxidation');
+        }}
+        onNavigateToMitochondria={handleNavigateToMitochondria}
         onClose={() => setActiveOverlay('none')}
       />
 
@@ -1560,6 +1846,7 @@ export default function App() {
       <SettingsModal
         open={activeOverlay === 'settings'}
         settings={settings}
+        problemsUnlocked={problemsUnlocked}
         forceShowTouch={forceShowTouch}
         onUpdate={handleUpdateSettings}
         onToggleForceTouch={setForceShowTouch}

@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Maximize2, Compass } from 'lucide-react';
+import { X, Maximize2, Compass, Lock } from 'lucide-react';
 import type {
+  GameMode,
   GameSettings,
   GraphicsPreset,
   ResolutionScale,
@@ -13,6 +14,7 @@ import { VISUAL_AESTHETICS, VISUAL_AESTHETIC_ORDER } from '../three/aestheticCon
 interface SettingsModalProps {
   open: boolean;
   settings: GameSettings;
+  problemsUnlocked: boolean;
   forceShowTouch: boolean;
   onUpdate: (partial: Partial<GameSettings>) => void;
   onToggleForceTouch: (val: boolean) => void;
@@ -32,6 +34,7 @@ const RES_SCALES: ResolutionScale[] = [0.5, 0.75, 1.0, 1.25, 1.5];
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
+  problemsUnlocked,
   forceShowTouch,
   onUpdate,
   onToggleForceTouch,
@@ -173,6 +176,59 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <p className="text-xs text-[#95bec9]">
                 {VISUAL_AESTHETICS[settings.visualAesthetic ?? 'ink_paper'].description[lang]}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{lang === 'en' ? 'Game Mode' : 'Modo de juego'}</span>
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      { id: 'standard' as GameMode, label: { en: 'Standard', es: 'Estándar' }, locked: false },
+                      { id: 'energy_aware' as GameMode, label: { en: 'Energy-Aware', es: 'Energía' }, locked: false },
+                      { id: 'problems' as GameMode, label: { en: 'Crisis Mode', es: 'Problemas' }, locked: !problemsUnlocked },
+                    ] as const
+                  ).map((opt) => {
+                    const active = (settings.gameMode ?? 'standard') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={opt.locked}
+                        data-testid={`settings-gamemode-${opt.id}`}
+                        onClick={() => !opt.locked && onUpdate({ gameMode: opt.id })}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                          opt.locked
+                            ? 'bg-[#091822] text-[#5e7f8c] border-[#5cd6c8]/15 cursor-not-allowed'
+                            : active
+                              ? opt.id === 'problems'
+                                ? 'bg-[#f43f5e] text-white border-[#fda4af] cursor-pointer'
+                                : opt.id === 'energy_aware'
+                                  ? 'bg-[#fbbf24] text-[#04171d] border-[#fde68a] cursor-pointer'
+                                  : 'bg-[#2db5a3] text-[#04171d] border-[#2db5a3] cursor-pointer'
+                              : 'bg-[#0e2635] text-[#bddae0] border-[#5cd6c8]/20 hover:border-[#5cd6c8]/45 cursor-pointer'
+                        }`}
+                      >
+                        {opt.locked && <Lock className="w-3 h-3" />}
+                        <span>{opt.label[lang]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="text-xs text-[#95bec9]">
+                {(settings.gameMode ?? 'standard') === 'energy_aware'
+                  ? lang === 'en'
+                    ? 'Before each mission, visit the Mitochondria to run the oxidation mini-game and charge mission energy.'
+                    : 'Antes de cada misión debes ir a la mitocondria y completar el minijuego de oxidación para reunir energía.'
+                  : !problemsUnlocked
+                    ? lang === 'en'
+                      ? 'Complete one Cell Division to unlock Crisis Mode (viral invasion, radiation DNA repair, apoptosis).'
+                      : 'Completa una división celular para desbloquear el Modo Problemas (virus, radiación al ADN y apoptosis).'
+                    : lang === 'en'
+                      ? 'Switch freely between Standard, Energy-Aware, and Crisis Mode.'
+                      : 'Cambia libremente entre Estándar, Consciente de energía y Modo Problemas.'}
               </p>
             </div>
 

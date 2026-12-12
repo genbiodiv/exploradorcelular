@@ -60,6 +60,8 @@ export type SensorNavigationMode = 'touch_only' | 'touch_assisted' | 'gyro_immer
 export type LocalizedText = {
   en: string;
   es: string;
+  simple?: { en: string; es: string };
+  process?: { en: string; es: string };
 };
 
 export interface Vec3 {
@@ -339,6 +341,13 @@ export interface AtlasEntry {
   symbol: string;
 }
 
+export type GameMode = 'standard' | 'energy_aware' | 'problems';
+
+export type ProblemScenarioId =
+  | 'viral_invasion'
+  | 'radiation_attack'
+  | 'apoptosis_protocol';
+
 export interface GameSettings {
   graphicsPreset: GraphicsPreset;
   resolutionScale: ResolutionScale;
@@ -355,6 +364,7 @@ export interface GameSettings {
   language: Language;
   terminologyMode: TerminologyMode;
   visualAesthetic: VisualAestheticMode;
+  gameMode: GameMode;
   showMinimap: boolean;
   showOrganelleLabels: boolean;
   showNavAssist: boolean;
@@ -379,10 +389,12 @@ export interface SaveData {
   validInteractions: number;
   lastPlayedAt: number;
   hasSeenPrologue?: boolean;
+  hasCompletedDivision?: boolean;
+  completedProblemIds?: ProblemScenarioId[];
 }
 
 export interface InspectedTarget {
-  kind: 'organelle' | 'molecule' | 'structure';
+  kind: 'organelle' | 'molecule' | 'structure' | 'problem_actor';
   id: string;
   name: LocalizedText;
   compartment: LocalizedText;

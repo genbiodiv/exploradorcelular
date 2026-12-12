@@ -1,4 +1,5 @@
 import type { MissionCatalogItem, OrganelleDef } from '../types/game';
+import { applyCatalogModeCopy } from './missionModeCopy';
 
 export const ORGANELLES: OrganelleDef[] = [
   {
@@ -9,8 +10,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Enclosed by a double nuclear envelope perforated by octagonal Nuclear Pore Complexes. Houses chromatin fibers where gene accessibility, transcription, and RNA maturation begin.',
       es: 'Rodeado por una doble envoltura nuclear perforada por complejos de poro nuclear octagonales. Protege la cromatina donde comienzan la activación génica, la transcripción y la maduración del ARN.',
     },
-    position: { x: 0, y: 7.4, z: -14.0 },
-    radius: 7.2,
+    position: { x: 0, y: 9.2, z: -44.2 },
+    radius: 9.2,
     accentColor: '#8b7cf6',
     hexColor: 0x5c46b8,
     missionIds: ['from-gene-to-signal', 'the-silent-gene', 'the-unfinished-message', 'should-we-divide'],
@@ -24,8 +25,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Folded membrane cisternae continuous with the nuclear envelope, studded with cytosolic ribosomes. Secretory and membrane proteins enter through Sec61 translocons to fold with ER chaperones.',
       es: 'Cisternas membranosas plegadas conectadas a la envoltura nuclear y tapizadas de ribosomas. Las proteínas secretoras y de membrana entran por canales Sec61 para plegarse con ayuda de chaperonas.',
     },
-    position: { x: 25.5, y: 6.8, z: -13.5 },
-    radius: 5.8,
+    position: { x: 80.6, y: 8.6, z: -42.7 },
+    radius: 7.4,
     accentColor: '#e07a5f',
     hexColor: 0xc45b47,
     missionIds: ['from-gene-to-signal', 'the-protein-that-got-lost', 'folding-under-pressure'],
@@ -39,8 +40,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Anastomosing tubular membranes devoid of ribosomes. Synthesizes membrane phospholipids and steroids, detoxifies lipophilic compounds, and stores intracellular Ca²⁺ ions.',
       es: 'Red de túbulos membranosos sin ribosomas. Fabrica fosfolípidos y esteroides, neutraliza compuestos lipofílicos y almacena iones Ca²⁺ en el interior celular.',
     },
-    position: { x: 38.0, y: 12.6, z: 7.5 },
-    radius: 4.5,
+    position: { x: 120.0, y: 15.0, z: 23.7 },
+    radius: 5.8,
     accentColor: '#e8a26a',
     hexColor: 0xd4865a,
     missionIds: ['the-broken-membrane'],
@@ -54,8 +55,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Ribonucleoprotein machines composed of large (60S) and small (40S) subunits that decode mRNA codons into polypeptide chains—initiating translation in the cytosol before SRP targeting.',
       es: 'Complejos ribonucleoproteicos formados por una subunidad mayor (60S) y una menor (40S) que leen los codones del ARNm para ensamblar cadenas polipeptídicas antes de su envío al RE.',
     },
-    position: { x: 18.0, y: 4.8, z: 14.5 },
-    radius: 3.8,
+    position: { x: 56.9, y: 6.4, z: 45.8 },
+    radius: 4.9,
     accentColor: '#38b29a',
     hexColor: 0x38b29a,
     missionIds: ['from-gene-to-signal', 'build-the-machine'],
@@ -69,8 +70,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Polarized stacks of flattened cisternae (cis, medial, trans) that remodel ER-initiated N-linked oligosaccharides, add O-linked glycans, and package finished proteins into destination-tagged transport vesicles.',
       es: 'Pilas ordenadas de cisternas aplanadas (cis, medial y trans) que remodelan los oligosacáridos N-ligados iniciados en el RE, añaden glicanos O-ligados y empaquetan las proteínas en vesículas con destino asignado.',
     },
-    position: { x: 22.0, y: 10.6, z: 33.5 },
-    radius: 5.2,
+    position: { x: 69.5, y: 12.8, z: 105.9 },
+    radius: 6.7,
     accentColor: '#34d399',
     hexColor: 0x2a8f7a,
     missionIds: ['from-gene-to-signal', 'package-outside-world'],
@@ -84,8 +85,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Double-membrane bioenergetic organelles whose folded inner cristae house the electron transport chain and rotary ATP synthases fueling every energy-dependent molecular mechanism.',
       es: 'Orgánulos bioenergéticos de doble membrana cuyas crestas internas albergan la cadena respiratoria y las ATP sintasas rotatorias que suministran energía a toda la célula.',
     },
-    position: { x: -31.0, y: 12.2, z: 8.5 },
-    radius: 5.0,
+    position: { x: -98.0, y: 14.5, z: 26.9 },
+    radius: 6.6,
     accentColor: '#f5b942',
     hexColor: 0xd97724,
     missionIds: ['energy-crisis'],
@@ -99,8 +100,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Membrane-bound acidic organelles (pH ~4.5–5.0) packed with acid hydrolases that dismantle worn-out organelles via autophagy and digest endocytosed macromolecules back into raw substrates.',
       es: 'Orgánulos ácidos rodeados de membrana (pH ~4,5–5,0) llenos de hidrolasas que desmontan orgánulos deteriorados por autofagia y reciclan macromoléculas en materiales reutilizables.',
     },
-    position: { x: -30.5, y: 5.4, z: -22.5 },
-    radius: 4.0,
+    position: { x: -96.4, y: 7.2, z: -71.1 },
+    radius: 5.2,
     accentColor: '#e85d75',
     hexColor: 0xb9384f,
     missionIds: ['take-out-the-garbage'],
@@ -114,8 +115,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Barrel-shaped ATP-dependent protease complexes that recognize polyubiquitin chains on misfolded or obsolete proteins, threading and cleaving them into short peptides.',
       es: 'Complejos proteásicos con forma de barril que, usando ATP, reconocen cadenas de poliubiquitina en proteínas dañadas u obsoletas y las fragmentan en péptidos cortos.',
     },
-    position: { x: -16.5, y: 14.4, z: -38.0 },
-    radius: 3.5,
+    position: { x: -52.1, y: 16.5, z: -120.1 },
+    radius: 4.6,
     accentColor: '#f97316',
     hexColor: 0xe07a5f,
     missionIds: ['take-out-the-garbage'],
@@ -129,8 +130,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Sorting compartments that receive internalized plasma membrane receptors and route them either back to the cell surface or onward toward lysosomal degradation.',
       es: 'Compartimentos de clasificación que reciben receptores retirados de la membrana plasmática y deciden si devolverlos a la superficie o enviarlos al lisosoma.',
     },
-    position: { x: -25.0, y: 9.2, z: 34.5 },
-    radius: 4.0,
+    position: { x: -79.0, y: 11.4, z: 109.0 },
+    radius: 5.2,
     accentColor: '#38bdf8',
     hexColor: 0x2b9ed8,
     missionIds: ['the-disappearing-receptor'],
@@ -144,8 +145,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'Polarized microtubules and actin filaments serve as directional railways for kinesin, dynein, and myosin motors, while apolar intermediate filaments reinforce mechanical tensile strength.',
       es: 'Los microtúbulos y filamentos de actina actúan como rieles direccionales para los motores quinesina, dineína y miosina, mientras que los filamentos intermedios aportan resistencia mecánica.',
     },
-    position: { x: -9.5, y: 6.2, z: 14.0 },
-    radius: 3.2,
+    position: { x: -30.0, y: 7.8, z: 44.2 },
+    radius: 4.3,
     accentColor: '#5cd6c8',
     hexColor: 0x2b7a8c,
     missionIds: ['package-outside-world'],
@@ -159,8 +160,8 @@ export const ORGANELLES: OrganelleDef[] = [
       en: 'The semi-permeable phospholipid bilayer separating cytosol from the extracellular world. Embedded transmembrane receptors sense external ligands and relay biochemical signals inside.',
       es: 'La bicapa fosfolipídica semipermeable que separa el interior celular del exterior. Sus receptores transmembrana detectan ligandos externos y transmiten la señal hacia dentro.',
     },
-    position: { x: 0, y: 9.2, z: 47.0 },
-    radius: 6.2,
+    position: { x: 0, y: 11.4, z: 148.5 },
+    radius: 7.8,
     accentColor: '#38bdf8',
     hexColor: 0x1d7ea8,
     missionIds: ['from-gene-to-signal', 'the-message-from-outside', 'the-broken-membrane'],
@@ -168,7 +169,7 @@ export const ORGANELLES: OrganelleDef[] = [
   },
 ];
 
-export const MISSION_CATALOG: MissionCatalogItem[] = [
+const RAW_MISSION_CATALOG: MissionCatalogItem[] = [
   {
     id: 'from-gene-to-signal',
     title: { en: 'From Gene to Signal', es: 'Del gen a la señal' },
@@ -335,6 +336,9 @@ export const MISSION_CATALOG: MissionCatalogItem[] = [
     stageCount: 6,
   },
 ];
+
+export const MISSION_CATALOG: MissionCatalogItem[] =
+  RAW_MISSION_CATALOG.map(applyCatalogModeCopy);
 
 export function getOrganelleById(id: string): OrganelleDef | undefined {
   return ORGANELLES.find((o) => o.id === id);

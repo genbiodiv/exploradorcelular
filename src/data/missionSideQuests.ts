@@ -13,6 +13,7 @@ import {
   type OuterRingSpec,
 } from './../engine/collision';
 import { TUTORIAL_MISSION_ID, TUTORIAL_SIDE_QUEST_META } from './missionTutorial';
+import { applySideQuestMetaModeCopy } from './entitySupplyModeCopy';
 
 export interface MissionSideQuestMeta {
   missionId: string;
@@ -1756,13 +1757,12 @@ const SIDE_QUEST_CONFIGS: Record<string, SideQuestRingConfig> = {
 };
 
 export function getMissionSideQuestMeta(missionId: string): MissionSideQuestMeta {
-  if (missionId === TUTORIAL_MISSION_ID) {
-    return TUTORIAL_SIDE_QUEST_META;
-  }
-  return (
-    SIDE_QUEST_CONFIGS[missionId]?.meta ??
-    SIDE_QUEST_CONFIGS['from-gene-to-signal'].meta
-  );
+  const raw =
+    missionId === TUTORIAL_MISSION_ID
+      ? TUTORIAL_SIDE_QUEST_META
+      : (SIDE_QUEST_CONFIGS[missionId]?.meta ??
+        SIDE_QUEST_CONFIGS['from-gene-to-signal'].meta);
+  return applySideQuestMetaModeCopy(raw);
 }
 
 export function createMissionSideQuestEntities(

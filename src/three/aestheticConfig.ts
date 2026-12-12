@@ -94,8 +94,8 @@ export const AESTHETIC_ATMOSPHERE: Record<VisualAestheticMode, SceneAtmospherePr
   scientific: {
     lobbyBackground: 0x07141d,
     lobbyFog: 0x07141d,
-    lobbyFogDensity: 0.0065,
-    missionFogDensity: 0.0078,
+    lobbyFogDensity: 0.0021,
+    missionFogDensity: 0.0025,
     hemiSky: 0x5ad4e8,
     hemiGround: 0x0b1f2e,
     hemiIntensity: 1.15,
@@ -109,8 +109,8 @@ export const AESTHETIC_ATMOSPHERE: Record<VisualAestheticMode, SceneAtmospherePr
   ink_paper: {
     lobbyBackground: 0xf6f3ea,
     lobbyFog: 0xf6f3ea,
-    lobbyFogDensity: 0.0052,
-    missionFogDensity: 0.0056,
+    lobbyFogDensity: 0.0017,
+    missionFogDensity: 0.0019,
     hemiSky: 0xffffff,
     hemiGround: 0xd9d4c7,
     hemiIntensity: 1.48,
@@ -124,8 +124,8 @@ export const AESTHETIC_ATMOSPHERE: Record<VisualAestheticMode, SceneAtmospherePr
   cosmic_space: {
     lobbyBackground: 0x040214,
     lobbyFog: 0x08031f,
-    lobbyFogDensity: 0.0042,
-    missionFogDensity: 0.0050,
+    lobbyFogDensity: 0.0015,
+    missionFogDensity: 0.0018,
     hemiSky: 0x50d8ff,
     hemiGround: 0x2a0845,
     hemiIntensity: 1.08,

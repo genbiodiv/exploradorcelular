@@ -48,12 +48,12 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
     const project = (p: Vec3) => {
       const rx = p.x * cosY - p.z * sinY;
       const rz1 = p.x * sinY + p.z * cosY;
-      const ry = (p.y - 7.5) * cosX - rz1 * sinX;
-      const rz = (p.y - 7.5) * sinX + rz1 * cosX;
-      const persp = 310 / (305 - rz * 1.85);
+      const ry = (p.y - 10.5) * cosX - rz1 * sinX;
+      const rz = (p.y - 10.5) * sinX + rz1 * cosX;
+      const persp = 310 / (305 - rz * 0.58);
       return {
-        sx: 180 + rx * 2.88 * persp,
-        sy: 162 - ry * 2.88 * persp,
+        sx: 180 + rx * 0.9 * persp,
+        sy: 162 - ry * 0.9 * persp,
         depth: rz,
         scale: persp,
       };

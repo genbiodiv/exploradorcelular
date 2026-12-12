@@ -1,9 +1,15 @@
-import type { GameSettings, SaveData } from '../types/game';
+import type { GameSettings, ProblemScenarioId, SaveData } from '../types/game';
 import { MISSION_REWARDS, getMissionReward } from '../data/rewardsTrove';
 import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 
 const SETTINGS_KEY = 'cell_labyrinth_settings_v1';
 const SAVE_KEY = 'cell_labyrinth_save_v1';
+
+const VALID_PROBLEM_IDS = new Set<ProblemScenarioId>([
+  'viral_invasion',
+  'radiation_attack',
+  'apoptosis_protocol',
+]);
 
 export const DEFAULT_SETTINGS: GameSettings = {
   graphicsPreset: 'high',
@@ -21,6 +27,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   language: 'en',
   terminologyMode: 'molecular',
   visualAesthetic: 'ink_paper',
+  gameMode: 'standard',
   showMinimap: true,
   showOrganelleLabels: true,
   showNavAssist: true,
@@ -45,6 +52,8 @@ export const DEFAULT_SAVE: SaveData = {
   validInteractions: 0,
   lastPlayedAt: 0,
   hasSeenPrologue: false,
+  hasCompletedDivision: false,
+  completedProblemIds: [],
 };
 
 export function loadSettings(): GameSettings {
@@ -69,7 +78,7 @@ export function saveSettings(settings: GameSettings): void {
 export function loadSaveData(): SaveData {
   try {
     const raw = window.localStorage.getItem(SAVE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE, missionCheckpoints: {} };
+    if (!raw) return { ...DEFAULT_SAVE, missionCheckpoints: {}, completedProblemIds: [] };
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     const legacyG2s = typeof parsed.geneToSignalCheckpoint === 'number' ? parsed.geneToSignalCheckpoint : 0;
     const rawMap =
@@ -100,6 +109,16 @@ export function loadSaveData(): SaveData {
       relicSet.add(bundle.relic.id);
       conceptSet.add(bundle.concept.id);
     }
+    const completedProblemIds = Array.isArray(parsed.completedProblemIds)
+      ? Array.from(
+          new Set(
+            parsed.completedProblemIds.filter((id): id is ProblemScenarioId =>
+              VALID_PROBLEM_IDS.has(id as ProblemScenarioId)
+            )
+          )
+        )
+      : [];
+
     return {
       ...DEFAULT_SAVE,
       ...parsed,
@@ -117,9 +136,11 @@ export function loadSaveData(): SaveData {
         typeof parsed.hasSeenPrologue === 'boolean'
           ? parsed.hasSeenPrologue
           : completedMissions.length > 0 || Object.keys(rawMap).length > 0,
+      hasCompletedDivision: Boolean(parsed.hasCompletedDivision),
+      completedProblemIds,
     };
   } catch {
-    return { ...DEFAULT_SAVE, missionCheckpoints: {} };
+    return { ...DEFAULT_SAVE, missionCheckpoints: {}, completedProblemIds: [] };
   }
 }
 
@@ -131,13 +152,14 @@ export function saveProgressData(data: SaveData): void {
   }
 }
 
-export function resetSaveData(): SaveData {
+export function resetSaveData(preserveDivisionUnlock = false): SaveData {
+  const prev = preserveDivisionUnlock ? loadSaveData() : null;
   try {
     window.localStorage.removeItem(SAVE_KEY);
   } catch {
     // Ignore
   }
-  return {
+  const fresh: SaveData = {
     ...DEFAULT_SAVE,
     completedMissions: [],
     discoveredAtlasIds: [...DEFAULT_SAVE.discoveredAtlasIds],
@@ -146,7 +168,13 @@ export function resetSaveData(): SaveData {
     inspectedStructures: [],
     missionCheckpoints: {},
     hasSeenPrologue: false,
+    hasCompletedDivision: Boolean(prev?.hasCompletedDivision),
+    completedProblemIds: prev?.completedProblemIds ? [...prev.completedProblemIds] : [],
   };
+  if (fresh.hasCompletedDivision) {
+    saveProgressData(fresh);
+  }
+  return fresh;
 }
 
 /**
@@ -165,4 +193,12 @@ export function hasCompletedAllMissionsAndArtifacts(save: SaveData): boolean {
   const allMissionsDone = hasCompletedAllMissions(save);
   const allArtifactsCollected = MISSION_REWARDS.every((r) => relicSet.has(r.relic.id));
   return allMissionsDone && allArtifactsCollected;
+}
+
+/**
+ * Problems / Crisis Mode unlocks once the player has completed a Cell Division
+ * (finishing a full cell cycle at least once).
+ */
+export function isProblemsModeUnlocked(save: SaveData): boolean {
+  return Boolean(save.hasCompletedDivision);
 }

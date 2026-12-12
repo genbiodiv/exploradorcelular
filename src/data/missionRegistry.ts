@@ -70,6 +70,8 @@ import {
   TUTORIAL_MISSION_ID,
   TUTORIAL_STAGES,
 } from './missionTutorial';
+import { applyMissionModeCopy } from './missionModeCopy';
+import { applyEntityModeCopy } from './entitySupplyModeCopy';
 
 export interface PlayableMissionBlueprint {
   id: string;
@@ -103,23 +105,30 @@ interface RawMissionBlueprintInput {
 
 function createSpaciousBlueprint(input: RawMissionBlueprintInput): PlayableMissionBlueprint {
   const layout = buildMissionSpatialLayout(input.id, input.biome, input.rawStages);
-  return {
-    id: input.id,
-    title: input.title,
+  const tiered = applyMissionModeCopy(input.id, {
     shortTitle: input.shortTitle,
     subtitle: input.subtitle,
     completionSummary: input.completionSummary,
+    stages: layout.stages,
+  });
+  return {
+    id: input.id,
+    title: input.title,
+    shortTitle: tiered.shortTitle,
+    subtitle: tiered.subtitle,
+    completionSummary: tiered.completionSummary,
     organelleIds: input.organelleIds,
     biome: input.biome,
     accentColor: input.accentColor,
-    stages: layout.stages,
+    stages: tiered.stages,
     zones: layout.zones,
     pathProfile: layout.pathProfile,
-    createEntities: () => [
-      ...layout.applyToEntities(input.createRawEntities()),
-      ...createMissionSideQuestEntities(input.id, layout.pathProfile.outerRing),
-      ...createMissionChallengeEntities(input.id, layout.stages, layout.zones),
-    ],
+    createEntities: () =>
+      applyEntityModeCopy([
+        ...layout.applyToEntities(input.createRawEntities()),
+        ...createMissionSideQuestEntities(input.id, layout.pathProfile.outerRing),
+        ...createMissionChallengeEntities(input.id, tiered.stages, layout.zones),
+      ]),
     createInitialCellular: input.createInitialCellular,
   };
 }

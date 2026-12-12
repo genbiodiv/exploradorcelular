@@ -45,6 +45,7 @@ import {
 import {
   PLAYABLE_MISSIONS,
   PLAYABLE_MISSION_LIST,
+  TUTORIAL_MISSION_BLUEPRINT,
   getMissionBlueprint,
   isPlayableMissionId,
 } from '../data/missionRegistry';
@@ -61,7 +62,9 @@ import {
   getLabyrinthFloorHeight,
   getLobbyFloorHeight,
   LOBBY_CELL_RADIUS,
+  LOBBY_SPAWN_POS,
   resolveKeyboardSwimAndRotate,
+  TERRAIN_LINEAR_SCALE,
 } from './topology';
 import { TUTORIAL_MISSION_ID } from '../data/missionTutorial';
 import {
@@ -84,20 +87,46 @@ import {
 import { MISSION_WELCOMES, getMissionWelcome } from '../data/missionWelcomes';
 import {
   adaptTextForMode,
+  METAPHOR_EQUIVALENCE_TABLE,
   TERMINOLOGY_MODE_ORDER,
 } from '../i18n/terminology';
-import { UI_STRINGS } from '../i18n/translations';
+import { UI_STRINGS, formatTargetingSignal, t } from '../i18n/translations';
 import {
   DEFAULT_SAVE,
   DEFAULT_SETTINGS,
   hasCompletedAllMissions,
   hasCompletedAllMissionsAndArtifacts,
+  isProblemsModeUnlocked,
   resetSaveData,
 } from './storage';
 import {
+  CELL_DIVISION_DURATION_SEC,
   CELL_DIVISION_PHASES,
+  CELL_DIVISION_REDUCED_SEC,
   computeCellDivisionFrame,
 } from './cellDivisionCinematics';
+import {
+  GUIDE_DELAY_THRESHOLD_SEC,
+  GUIDE_MOVING_AWAY_THRESHOLD_SEC,
+  GUIDE_OFF_PATH_THRESHOLD_M,
+  computeDistanceToSpine,
+  evaluateGuideThreadAlert,
+} from './guideThread';
+import { computeMembraneDriftAngles } from '../three/membraneBuilder';
+import {
+  OXIDATION_MODAL_COPY,
+  OXIDATION_STEPS,
+  advanceOxidationMinigame,
+  createOxidationMinigameState,
+} from './oxidationMinigame';
+import {
+  PROBLEM_SCENARIOS,
+  PROBLEM_SCENARIO_LIST,
+  createProblemsState,
+  interactWithProblemActor,
+  stepProblemsSimulation,
+  triggerProblemShield,
+} from './problemsMode';
 import {
   BIOLOGICAL_ZOOM_ORDER,
   BIOLOGICAL_ZOOM_SPECS,
@@ -645,10 +674,10 @@ test('all 10 newly implemented missions enforce biological signal prerequisites 
 
 test('sculpted 3D lobby and labyrinth topography vary non-trivially instead of flat discs', () => {
   const lobbyHeights = [
-    getLobbyFloorHeight(0, -10), // nuclear canyon
-    getLobbyFloorHeight(0, 15),  // front entry basin
-    getLobbyFloorHeight(22, 10), // mid-cytosol undulation
-    getLobbyFloorHeight(38, 0),  // raised outer cortical rim
+    getLobbyFloorHeight(0, -44), // nuclear canyon
+    getLobbyFloorHeight(0, 50),  // front entry basin
+    getLobbyFloorHeight(80, 35), // mid-cytosol undulation
+    getLobbyFloorHeight(185, 0), // raised outer cortical rim
   ];
   const minLobby = Math.min(...lobbyHeights);
   const maxLobby = Math.max(...lobbyHeights);
@@ -1785,5 +1814,395 @@ test('hasCompletedAllMissions unlocks Watch Cell Division once all 13 missions a
   assert.equal(hasCompletedAllMissions(allDoneMissionsOnly), true);
   assert.equal(hasCompletedAllMissionsAndArtifacts(allDoneMissionsOnly), false);
 });
+
+test('three-tier pedagogical contract: metaphor table exists, curated simple/process copy covers all 14 missions, and zero gene/complex names leak outside molecular mode', () => {
+  // 1. Metaphor & equivalence table spans all key biological domains in both languages
+  assert.ok(METAPHOR_EQUIVALENCE_TABLE.length >= 16, 'Equivalence table should cover all major biological systems');
+  for (const row of METAPHOR_EQUIVALENCE_TABLE) {
+    assert.ok(row.domain.es.length > 3 && row.domain.en.length > 3);
+    assert.ok(row.simple.es.length > 5 && row.simple.en.length > 5);
+    assert.ok(row.process.es.length > 5 && row.process.en.length > 5);
+    assert.ok(row.molecular.es.length > 5 && row.molecular.en.length > 5);
+    assert.notEqual(row.simple.es, row.molecular.es, `Simple ES must differ from molecular for ${row.id}`);
+    assert.notEqual(row.process.es, row.molecular.es, `Process ES must differ from molecular for ${row.id}`);
+  }
+
+  // 2. Comprehensive forbidden gene / protein-complex / biochemical acronym pattern for Simple & Process modes
+  const FORBIDDEN_GENE_OR_COMPLEX =
+    /(?<!\p{L})(?:H3K9me3|H3K27ac|HP1|KDM|SWI\/SNF|FACT|ACLY|ASF1|CAF-1|TFIID|TBP|TFIIB|TFIIH|CTD|Ser5|TATA|m7G|CBC|snRNPs?|U1\/U2|U1|U2|U6|EJC|CPSF|PABP|TREX|NXF1|NXT1|Dbp5|aaRS|40S|43S|60S|80S|28S|AUG|UGA|eIF2α?|eIF5B|eEF2|eRF1|LAT1|TRPM7|BiP|Hsp70|Hsc70|Auxilin|Auxilina|Calnexin|Calnexina|mtHsp70|PDI|Ero1|IRE1|XBP1s?|PERK|ATF4|Hrd1|SERCA|NLS|Importin|Importina|Ran-GTP|MTS|TOM20|TIM23|TOM-TIM|KDEL|SRP|Sec61|Sar1|Sec23|Sec24|COPII|Arf1|COPI|Kinesin|Quinesina|SNAREs?|Synaptotagmin|Sinaptotagmina|GPCR|Gαs|Gβγ|cAMP|AMPc|PKA|PDE|NDPK|PP2A|RTK|Grb2|SOS|SH2|Ras|Raf|MEK|ERK|MAPK|CREB|Ser133|Elk-1|CBP\/p300|β-Arrestin|β-Arrestina|GRK|AP2|PI\(4,5\)P2|PIP₂|Dynamin|Dinamina|Clathrin|Clatrina|Rab5|Rab11|K48|19S|20S|26S|DUB|SOD|ATG9|PINK1|Parkin|LC3-II|V-ATPase|V-ATPasa|MPC|PDH|NADH|FADH2?|CoQ|QH₂|F₀F₁|ANT|PiC|Cardiolipin|Cardiolipina|Cytochrome|Citocromo|Dehydrogenase|Deshidrogenasa|Translocase|Translocasa|Translocon|Translocón|UDP-GlcNAc|Annexin|Anexina|Dysferlin|Disferlina|ALG-2|PMCA|Profilin|Profilina|ESCRT-III|ESCRT|VPS4|MRN|ATM|ATR|Chk2|p53|TP53|p21|CDK2|Rb|NHEJ|Ku70|Ku80|DNA-PKcs|Ligase IV|Ligasa IV|MDM2|APC\/C|HAT|ERAD|UPR|α-Ketoglutarate|α-Cetoglutarato|Ribonucleotide Reductase|Ribonucleótido Reductasa)(?!\p{L})|Pol\s*II/iu;
+
+  // Catch duplicate-word regex-substitution collisions like "equipo X y equipo X" or "X / X"
+  const DUPLICATE_PHRASE = /\b([a-záéíóúñ]{4,}(?:\s+[a-záéíóúñ]{3,}){1,3})\s+(?:y|and|\/)\s+\1\b/iu;
+
+  const allMissions = [...PLAYABLE_MISSION_LIST, TUTORIAL_MISSION_BLUEPRINT];
+  const entries: Array<[string, { en: string; es: string; simple?: { en: string; es: string }; process?: { en: string; es: string } }]> = [];
+
+  for (const m of allMissions) {
+    // Every mission must have curated simple & process subtitle, summary, and stages
+    assert.ok(m.subtitle.simple && m.subtitle.process, `Mission ${m.id} subtitle missing curated simple/process`);
+    assert.ok(
+      m.completionSummary.simple && m.completionSummary.process,
+      `Mission ${m.id} completionSummary missing curated simple/process`
+    );
+
+    entries.push([`mission.${m.id}.shortTitle`, m.shortTitle]);
+    entries.push([`mission.${m.id}.subtitle`, m.subtitle]);
+    entries.push([`mission.${m.id}.summary`, m.completionSummary]);
+
+    for (const st of m.stages) {
+      assert.ok(st.title.simple && st.title.process, `${m.id} stage ${st.index} title missing curated tiers`);
+      assert.ok(st.objective.simple && st.objective.process, `${m.id} stage ${st.index} objective missing curated tiers`);
+      assert.ok(st.biologyNote.simple && st.biologyNote.process, `${m.id} stage ${st.index} biologyNote missing curated tiers`);
+
+      // Verify all 3 modes yield distinct strings for stage objectives in ES & EN
+      assert.notEqual(t(st.objective, 'es', 'simple'), t(st.objective, 'es', 'process'), `${m.id} st${st.index} ES simple vs process`);
+      assert.notEqual(t(st.objective, 'es', 'process'), t(st.objective, 'es', 'molecular'), `${m.id} st${st.index} ES process vs molecular`);
+
+      entries.push([`mission.${m.id}.st${st.index}.title`, st.title]);
+      entries.push([`mission.${m.id}.st${st.index}.objective`, st.objective]);
+      entries.push([`mission.${m.id}.st${st.index}.compartment`, st.compartment]);
+      entries.push([`mission.${m.id}.st${st.index}.hint`, st.hint]);
+      entries.push([`mission.${m.id}.st${st.index}.bio`, st.biologyNote]);
+    }
+
+    for (const e of m.createEntities()) {
+      if (e.stageIndex >= -2) {
+        assert.ok(e.name.simple && e.name.process, `Entity ${m.id}/${e.id} missing curated simple/process name`);
+        assert.ok(e.functionDesc.simple && e.functionDesc.process, `Entity ${m.id}/${e.id} missing curated simple/process desc`);
+      }
+      entries.push([`mission.${m.id}.ent.${e.id}.name`, e.name]);
+      entries.push([`mission.${m.id}.ent.${e.id}.comp`, e.compartment]);
+      entries.push([`mission.${m.id}.ent.${e.id}.desc`, e.functionDesc]);
+      entries.push([`mission.${m.id}.ent.${e.id}.partners`, e.partners]);
+      entries.push([`mission.${m.id}.ent.${e.id}.wrong`, e.wrongToolHint]);
+      entries.push([`mission.${m.id}.ent.${e.id}.ok`, e.successMessage]);
+      if (e.sideQuestTitle) entries.push([`mission.${m.id}.ent.${e.id}.sqt`, e.sideQuestTitle]);
+      if (e.sideQuestWhy) entries.push([`mission.${m.id}.ent.${e.id}.sqw`, e.sideQuestWhy]);
+
+      // Scanner targeting signal must never leak raw gene/complex tokens in simple or process
+      for (const lang of ['es', 'en'] as const) {
+        for (const mode of ['simple', 'process'] as const) {
+          const sigText = formatTargetingSignal(e.targetingSignal, lang, mode);
+          assert.equal(
+            FORBIDDEN_GENE_OR_COMPLEX.test(sigText),
+            false,
+            `Targeting signal leak (${mode}/${lang}) for ${e.targetingSignal}: ${sigText}`
+          );
+        }
+      }
+    }
+
+    const w = getMissionWelcome(m.id);
+    assert.ok(w.proteinName.simple && w.proteinName.process, `Welcome ${m.id} missing curated tiers`);
+    entries.push([`welcome.${m.id}.name`, w.proteinName]);
+    entries.push([`welcome.${m.id}.role`, w.proteinRole]);
+    entries.push([`welcome.${m.id}.greeting`, w.greeting]);
+    entries.push([`welcome.${m.id}.problem`, w.problem]);
+    entries.push([`welcome.${m.id}.why`, w.whyItMatters]);
+    entries.push([`welcome.${m.id}.fail`, w.ifItFails]);
+
+    const sq = getMissionSideQuestMeta(m.id);
+    entries.push([`sidequest.${m.id}.title`, sq.title]);
+    entries.push([`sidequest.${m.id}.demand`, sq.demandSummary]);
+    entries.push([`sidequest.${m.id}.energy`, sq.energyNote]);
+  }
+
+  for (const cat of MISSION_CATALOG) {
+    assert.ok(cat.concepts.simple && cat.concepts.process, `Catalog ${cat.id} missing curated tiers`);
+    entries.push([`catalog.${cat.id}.concepts`, cat.concepts]);
+    entries.push([`catalog.${cat.id}.summary`, cat.summary]);
+  }
+
+  for (const org of ORGANELLES) {
+    entries.push([`organelle.${org.id}.name`, org.name]);
+    entries.push([`organelle.${org.id}.subtitle`, org.subtitle]);
+    entries.push([`organelle.${org.id}.desc`, org.description]);
+  }
+
+  for (const r of MISSION_REWARDS) {
+    entries.push([`reward.${r.missionId}.relic.name`, r.relic.name]);
+    entries.push([`reward.${r.missionId}.relic.desc`, r.relic.description]);
+    entries.push([`reward.${r.missionId}.relic.power`, r.relic.biologicalPower]);
+    entries.push([`reward.${r.missionId}.concept.title`, r.concept.title]);
+    entries.push([`reward.${r.missionId}.concept.principle`, r.concept.corePrinciple]);
+    entries.push([`reward.${r.missionId}.concept.mechanism`, r.concept.keyMechanism]);
+    entries.push([`reward.${r.missionId}.concept.realworld`, r.concept.realWorldConnection]);
+  }
+
+  const leaks: string[] = [];
+  for (const [key, loc] of entries) {
+    for (const lang of ['es', 'en'] as const) {
+      for (const mode of ['simple', 'process'] as const) {
+        const rendered = t(loc, lang, mode);
+        const match = rendered.match(FORBIDDEN_GENE_OR_COMPLEX);
+        if (match) {
+          leaks.push(`[${mode}/${lang}] ${key} matched "${match[0]}": ${rendered}`);
+        }
+        const dup = rendered.match(DUPLICATE_PHRASE);
+        if (dup) {
+          leaks.push(`[${mode}/${lang}] ${key} duplicate phrase "${dup[0]}": ${rendered}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    leaks,
+    [],
+    `Gene or molecular-complex names leaked outside molecular mode (${leaks.length} found):\n${leaks.slice(0, 40).join('\n')}`
+  );
+
+  // 3. Molecular mode MUST retain genuine molecular specificity across key missions
+  const silentMol = t(PLAYABLE_MISSIONS['the-silent-gene'].subtitle, 'es', 'molecular');
+  const divideMol = t(PLAYABLE_MISSIONS['should-we-divide'].subtitle, 'es', 'molecular');
+  const energyMol = t(PLAYABLE_MISSIONS['energy-crisis'].subtitle, 'es', 'molecular');
+  assert.match(silentMol, /H3K9me3|HAT|TFIIH/);
+  assert.match(divideMol, /ATM|p53|p21|NHEJ/);
+  assert.match(energyMol, /F₀F₁|ANT/);
+});
+
+test('10x expanded playable terrain scales Lobby dome, spawn, organelles, and mission inter-stage walking distances', () => {
+  assert.ok(TERRAIN_LINEAR_SCALE >= 3.1, `Expected linear scale >= 3.1 for ~10x area, got ${TERRAIN_LINEAR_SCALE}`);
+  assert.ok(LOBBY_CELL_RADIUS >= 220, `Expected expanded lobby radius >= 220, got ${LOBBY_CELL_RADIUS}`);
+  assert.ok(LOBBY_SPAWN_POS.z >= 70, `Expected expanded lobby spawn Z >= 70, got ${LOBBY_SPAWN_POS.z}`);
+
+  // Neighboring organelles in the Lobby require genuine traversal distance
+  const nucleus = ORGANELLES.find((o) => o.id === 'nucleus')!;
+  const mito = ORGANELLES.find((o) => o.id === 'mitochondria')!;
+  const nucToMito = Math.hypot(nucleus.position.x - mito.position.x, nucleus.position.z - mito.position.z);
+  assert.ok(nucToMito >= 100, `Expected nucleus->mitochondria distance >= 100m, got ${nucToMito.toFixed(1)}m`);
+
+  // Every playable mission & tutorial scales stage spacing ~3x linearly
+  for (const bp of [...PLAYABLE_MISSION_LIST, TUTORIAL_MISSION_BLUEPRINT]) {
+    const ents = bp.createEntities();
+    const s0 = ents.find((e) => e.id === bp.stages[0].targetEntityId)!;
+    const s1 = ents.find((e) => e.id === bp.stages[1].targetEntityId)!;
+    const d = Math.hypot(s1.position.x - s0.position.x, s1.position.z - s0.position.z);
+    assert.ok(d >= 45, `${bp.id} stage 1->2 distance should be >= 45m after 10x expansion, got ${d.toFixed(1)}m`);
+  }
+});
+
+test('guide thread (hilo conductor) turns red when player is delayed, moving away, or off-path', () => {
+  const normal = evaluateGuideThreadAlert({
+    timeSinceProgressSec: 4,
+    movingAwaySec: 0,
+    distanceToTarget: 55,
+    offPathDistance: 5,
+    withinArrivalRadius: false,
+  });
+  assert.equal(normal.isRedAlert, false);
+  assert.equal(normal.reason, 'normal');
+
+  const delayed = evaluateGuideThreadAlert({
+    timeSinceProgressSec: GUIDE_DELAY_THRESHOLD_SEC + 4,
+    movingAwaySec: 0,
+    distanceToTarget: 65,
+    offPathDistance: 4,
+    withinArrivalRadius: false,
+  });
+  assert.equal(delayed.isRedAlert, true);
+  assert.equal(delayed.reason, 'delayed');
+  assert.ok(delayed.urgency >= 0.55);
+
+  const walkingAway = evaluateGuideThreadAlert({
+    timeSinceProgressSec: 6,
+    movingAwaySec: GUIDE_MOVING_AWAY_THRESHOLD_SEC + 1,
+    distanceToTarget: 90,
+    offPathDistance: 8,
+    withinArrivalRadius: false,
+  });
+  assert.equal(walkingAway.isRedAlert, true);
+  assert.equal(walkingAway.reason, 'lost');
+
+  const offPath = evaluateGuideThreadAlert({
+    timeSinceProgressSec: 2,
+    movingAwaySec: 0,
+    distanceToTarget: 70,
+    offPathDistance: GUIDE_OFF_PATH_THRESHOLD_M + 5,
+    withinArrivalRadius: false,
+  });
+  assert.equal(offPath.isRedAlert, true);
+  assert.equal(offPath.reason, 'lost');
+
+  // Already arrived at target never triggers red alert
+  const arrived = evaluateGuideThreadAlert({
+    timeSinceProgressSec: 40,
+    movingAwaySec: 10,
+    distanceToTarget: 6,
+    offPathDistance: 40,
+    withinArrivalRadius: true,
+  });
+  assert.equal(arrived.isRedAlert, false);
+
+  // Spine distance computation
+  const spineDist = computeDistanceToSpine(10, 20, [
+    { x: 0, y: 0, z: 0 },
+    { x: 0, y: 0, z: 40 },
+  ]);
+  assert.ok(Math.abs(spineDist - 10) < 0.001);
+});
+
+test('plasma membrane components exhibit slow organic lateral fluid-mosaic drift over time', () => {
+  const base = {
+    baseTheta: 1.1,
+    baseElevDeg: 28,
+    thetaSpeed: 0.018,
+    thetaOscAmp: 0.14,
+    thetaOscFreq: 0.12,
+    elevOscAmpDeg: 3.5,
+    elevOscFreq: 0.09,
+    phaseOffset: 0.5,
+  };
+  const a0 = computeMembraneDriftAngles(base, 0);
+  const a1 = computeMembraneDriftAngles(base, 12);
+  const a2 = computeMembraneDriftAngles(base, 40);
+  assert.notEqual(a0.theta, a1.theta);
+  assert.notEqual(a1.theta, a2.theta);
+  // Slow drift stays bounded within smooth physiological limits
+  assert.ok(Math.abs(a1.elevDeg - base.baseElevDeg) <= base.elevOscAmpDeg + 0.001);
+  assert.ok(Number.isFinite(a2.theta) && Number.isFinite(a2.elevDeg));
+});
+
+test('Energy-Aware Mitochondrial Oxidation mini-game enforces redox sequence and charges to 100% over 2 cycles', () => {
+  let state = createOxidationMinigameState(2);
+  assert.equal(state.energyChargePct, 0);
+  assert.equal(state.isComplete, false);
+
+  // Wrong step is rejected gently with coaching feedback
+  const wrong = advanceOxidationMinigame(state, 'spin_turbine');
+  assert.equal(wrong.lastActionWasCorrect, false);
+  assert.equal(wrong.mistakes, 1);
+  assert.equal(wrong.stepIndex, 0);
+
+  // Run 2 full oxidation cycles: 1 -> 2 -> 3 -> 4 twice
+  const order = OXIDATION_STEPS.map((s) => s.id);
+  for (let cycle = 0; cycle < 2; cycle++) {
+    for (const id of order) {
+      state = advanceOxidationMinigame(state, id);
+      assert.equal(state.lastActionWasCorrect, true);
+    }
+  }
+  assert.equal(state.isComplete, true);
+  assert.equal(state.energyChargePct, 100);
+  assert.equal(state.cyclesCompleted, 2);
+});
+
+test('Problems Mode unlocks after completing Cell Division and all 3 crises (Viral, Radiation, Apoptosis) play to victory', () => {
+  assert.equal(isProblemsModeUnlocked(DEFAULT_SAVE), false);
+  assert.equal(isProblemsModeUnlocked({ ...DEFAULT_SAVE, hasCompletedDivision: true }), true);
+  assert.equal(PROBLEM_SCENARIO_LIST.length, 3);
+
+  // 1) Viral Invasion: shoot 10 virions before colonization hits 100%
+  let viral = createProblemsState('viral_invasion');
+  assert.equal(viral.status, 'active');
+  let guard = 0;
+  while (viral.status === 'active' && guard < 40) {
+    guard++;
+    const target = viral.actors.find((a) => a.kind === 'virion');
+    if (target) {
+      viral = interactWithProblemActor(viral, target.id).nextState;
+    } else {
+      viral = stepProblemsSimulation(viral, 0.1);
+      // Fast-forward spawn timer to spawn next wave
+      for (let k = 0; k < 35 && viral.actors.length === 0; k++) {
+        viral = stepProblemsSimulation(viral, 0.1);
+      }
+    }
+  }
+  assert.equal(viral.status, 'victory');
+
+  // 2) Radiation DNA Attack: shield pulse + repair 8 DNA breaks
+  let rad = createProblemsState('radiation_attack');
+  rad = triggerProblemShield(rad);
+  assert.ok(rad.shieldActiveSec > 3.5);
+  guard = 0;
+  while (rad.status === 'active' && guard < 40) {
+    guard++;
+    const brk = rad.actors.find((a) => a.kind === 'dna_break');
+    if (brk) {
+      rad = interactWithProblemActor(rad, brk.id).nextState;
+    } else {
+      rad = stepProblemsSimulation(rad, 0.1);
+    }
+  }
+  assert.equal(rad.status, 'victory');
+
+  // 3) Programmed Apoptosis: 4 mito pores -> 4 caspase complexes -> 4 disassembly targets
+  let apop = createProblemsState('apoptosis_protocol');
+  assert.equal(apop.subPhase, 0);
+  assert.equal(apop.actors.filter((a) => a.kind === 'mito_pore').length, 4);
+  for (let i = 0; i < 4; i++) {
+    const pore = apop.actors.find((a) => a.kind === 'mito_pore')!;
+    apop = interactWithProblemActor(apop, pore.id).nextState;
+  }
+  assert.equal(apop.subPhase, 1);
+  assert.equal(apop.actors.filter((a) => a.kind === 'caspase_node').length, 4);
+  assert.ok(apop.actors.some((a) => a.kind === 'cytochrome_orb'), 'Opening pores must release cytochrome c orbs');
+  for (let i = 0; i < 4; i++) {
+    const casp = apop.actors.find((a) => a.kind === 'caspase_node')!;
+    apop = interactWithProblemActor(apop, casp.id).nextState;
+  }
+  assert.equal(apop.subPhase, 2);
+  assert.equal(apop.actors.filter((a) => a.kind === 'disassembly_node').length, 4);
+  for (let i = 0; i < 4; i++) {
+    const dis = apop.actors.find((a) => a.kind === 'disassembly_node')!;
+    apop = interactWithProblemActor(apop, dis.id).nextState;
+  }
+  assert.equal(apop.status, 'victory');
+});
+
+test('Cell Division animation is slower and drives enriched cellular components, while power-ups have shorter crisp durations', () => {
+  assert.ok(CELL_DIVISION_DURATION_SEC >= 30, `Expected slower Cell Division >= 30s, got ${CELL_DIVISION_DURATION_SEC}`);
+  assert.ok(CELL_DIVISION_REDUCED_SEC >= 10);
+
+  const pro = computeCellDivisionFrame(0.12);
+  const meta = computeCellDivisionFrame(0.36);
+  const ana = computeCellDivisionFrame(0.58);
+  const cyto = computeCellDivisionFrame(0.80);
+
+  assert.ok(pro.nuclearEnvelopeFragmentation > 0.1, 'Nuclear envelope should fragment in prophase');
+  assert.ok(meta.kinetochoreGlow > 0.7, 'Kinetochores should illuminate brightly at metaphase');
+  assert.ok(meta.asterRaySpread > 0.5, 'Astral microtubules should radiate from centrosomes');
+  assert.ok(ana.organellePartitionProgress > 0.15, 'Organelles should begin partitioning toward both poles in anaphase');
+  assert.ok(cyto.organellePartitionProgress > 0.65, 'Organelles should finish partitioning during cytokinesis');
+  assert.ok(cyto.midbodyIntensity > 0.5, 'Midbody bridge should glow during cytokinesis');
+
+  // Power-ups have shorter durations (<= 10s base) so counters clear briskly
+  for (const kind of POWERUP_ORDER) {
+    assert.ok(
+      POWERUP_SPECS[kind].durationSec <= 10,
+      `Power-up ${kind} duration (${POWERUP_SPECS[kind].durationSec}s) should be <= 10s`
+    );
+  }
+
+  // New Oxidation & Problems Mode copy stays clean in simple/process modes (no raw gene/complex leaks)
+  const FORBIDDEN_NEW = /(?<!\p{L})(?:NADH|FADH₂|FADH2|F₀F₁|Cytochrome|Citocromo|Apoptosome|Apoptosoma)(?!\p{L})/iu;
+  const newTexts = [
+    OXIDATION_MODAL_COPY.eyebrow,
+    OXIDATION_MODAL_COPY.title,
+    OXIDATION_MODAL_COPY.intro,
+    ...OXIDATION_STEPS.flatMap((s) => [s.buttonLabel, s.shortTitle, s.explanation, s.reactionTag]),
+    ...Object.values(PROBLEM_SCENARIOS).flatMap((sc) => [
+      sc.title,
+      sc.briefing,
+      sc.objectiveHint,
+      sc.victoryMessage,
+      sc.defeatMessage,
+    ]),
+  ];
+  for (const loc of newTexts) {
+    for (const lang of ['es', 'en'] as const) {
+      for (const mode of ['simple', 'process'] as const) {
+        const rendered = t(loc, lang, mode);
+        assert.equal(
+          FORBIDDEN_NEW.test(rendered),
+          false,
+          `Unexpected molecular jargon in ${mode}/${lang}: ${rendered}`
+        );
+      }
+    }
+  }
+});
+
+
 
 

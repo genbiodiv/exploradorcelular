@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, RefreshCw, Compass, FastForward, Sparkles } from 'lucide-react';
+import { RotateCcw, RefreshCw, Compass, FastForward, Sparkles, ShieldAlert } from 'lucide-react';
 import type { Language, TerminologyMode } from '../types/game';
 import {
   CELL_DIVISION_PHASES,
@@ -28,6 +28,7 @@ interface CellDivisionOverlayProps {
   onReplay: () => void;
   onStartOver: () => void;
   onKeepExploring: () => void;
+  onOpenProblemsMode?: () => void;
 }
 
 const PHASE_ORDER: CellDivisionPhase[] = [
@@ -50,6 +51,7 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
   onReplay,
   onStartOver,
   onKeepExploring,
+  onOpenProblemsMode,
 }) => {
   if (!visible) return null;
 
@@ -176,7 +178,28 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
             {NARRATIVE_DIVISION_CLOSURE[terminologyMode][lang]}
           </p>
 
+          <div className="rounded-lg bg-[#240e1d]/90 border border-[#f43f5e]/45 px-3.5 py-2.5 text-xs text-[#ffe4e6] flex items-center gap-2.5">
+            <ShieldAlert className="w-4 h-4 text-[#fb7185] shrink-0" />
+            <span>
+              {lang === 'en'
+                ? 'Crisis Mode Unlocked! Defend your cell from viral invasion, external radiation DNA damage, and execute apoptosis to prevent cancer.'
+                : '¡Modo Problemas desbloqueado! Defiende la célula de invasiones virales, ataques de radiación al ADN y coordina la apoptosis para evitar cáncer.'}
+            </span>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2.5">
+            {onOpenProblemsMode && (
+              <button
+                type="button"
+                data-testid="division-problems-mode-btn"
+                onClick={onOpenProblemsMode}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#e11d48] hover:bg-[#f43f5e] text-white font-display font-bold text-sm transition-colors cursor-pointer shadow-lg"
+              >
+                <ShieldAlert className="w-4 h-4 text-[#fde047]" />
+                <span>{lang === 'en' ? 'Enter Crisis Mode' : 'Entrar al Modo Problemas'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="division-start-over-btn"

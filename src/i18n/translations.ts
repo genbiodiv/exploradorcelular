@@ -626,10 +626,378 @@ export const MOLECULAR_TOOLS: ToolMetadata[] = [
 ];
 
 export function t(
-  obj: { en: string; es: string },
+  obj: {
+    en: string;
+    es: string;
+    simple?: { en: string; es: string };
+    process?: { en: string; es: string };
+  },
   lang: Language,
   modeOverride?: TerminologyMode
 ): string {
   const mode = modeOverride ?? getActiveTerminologyMode();
+  if (mode === 'simple' && obj.simple) {
+    return obj.simple[lang];
+  }
+  if (mode === 'process' && obj.process) {
+    return obj.process[lang];
+  }
   return adaptTextForMode(obj[lang], mode, lang);
 }
+
+const TARGETING_SIGNAL_LABELS: Record<
+  string,
+  {
+    simple: { en: string; es: string };
+    process: { en: string; es: string };
+    molecular: { en: string; es: string };
+  }
+> = {
+  ER_Signal_Peptide: {
+    simple: { en: 'Workshop delivery tag', es: 'Etiqueta de destino al taller' },
+    process: { en: 'Workshop-routing address tag', es: 'Señal de direccionamiento al retículo' },
+    molecular: { en: 'ER Signal Peptide', es: 'Péptido señal del RE' },
+  },
+  Plasma_Membrane_Tag: {
+    simple: { en: 'Outer-wall shipping tag', es: 'Etiqueta hacia la envoltura exterior' },
+    process: { en: 'Cell-surface sorting tag', es: 'Señal de destino a la membrana externa' },
+    molecular: { en: 'Plasma Membrane Tag', es: 'Etiqueta de membrana plasmática' },
+  },
+  Heterochromatin_Cleared: {
+    simple: { en: 'Locks removed', es: 'Candados retirados' },
+    process: { en: 'Repressive chromatin marks cleared', es: 'Marcas represivas retiradas' },
+    molecular: { en: 'Heterochromatin Cleared (H3K9me3⁻)', es: 'Heterocromatina despejada (H3K9me3⁻)' },
+  },
+  Euchromatin_Open: {
+    simple: { en: 'Recipe book open', es: 'Manual abierto' },
+    process: { en: 'Accessible DNA region open', es: 'Región genética abierta para lectura' },
+    molecular: { en: 'Euchromatin Open (Acetylated)', es: 'Eucromatina abierta (acetilada)' },
+  },
+  Enhancer_Looped: {
+    simple: { en: 'Power booster connected', es: 'Refuerzo de lectura conectado' },
+    process: { en: 'Regulatory loop linked to start site', es: 'Bucle regulador conectado al punto de inicio' },
+    molecular: { en: 'Enhancer Looped (Mediator)', es: 'Potenciador acoplado (Mediador)' },
+  },
+  PIC_Assembled: {
+    simple: { en: 'Reading team ready', es: 'Equipo lector listo' },
+    process: { en: 'Transcription start team assembled', es: 'Equipo de inicio de transcripción listo' },
+    molecular: { en: 'Pre-Initiation Complex (TFIID/Pol II)', es: 'Complejo de preiniciación (TFIID/Pol II)' },
+  },
+  PolII_Released: {
+    simple: { en: 'Copier unlocked and moving', es: 'Copiadora liberada y en marcha' },
+    process: { en: 'Copying complex released into elongation', es: 'Complejo copiador liberado para avanzar' },
+    molecular: { en: 'Pol II CTD Phosphorylated (TFIIH)', es: 'Pol II liberada (CTD fosforilada por TFIIH)' },
+  },
+  Cap5_Protected: {
+    simple: { en: 'Front safety cap on', es: 'Tapa protectora puesta' },
+    process: { en: 'Leading end protected against breakdown', es: 'Extremo inicial protegido contra degradación' },
+    molecular: { en: '5′ m7G Cap Protected', es: 'Caperuza protectora 5′ m7G' },
+  },
+  Spliceosome_Docked: {
+    simple: { en: 'Cut marks placed', es: 'Marcas de recorte colocadas' },
+    process: { en: 'Message-editing borders marked', es: 'Bordes de corte y empalme identificados' },
+    molecular: { en: 'U1/U2 snRNPs Docked', es: 'snRNP U1/U2 acoplados' },
+  },
+  Exons_Spliced: {
+    simple: { en: 'Extra parts cut out', es: 'Partes sobrantes recortadas' },
+    process: { en: 'Useful message segments stitched together', es: 'Tramos útiles unidos tras el empalme' },
+    molecular: { en: 'Introns Excised / Exons Spliced', es: 'Intrones cortados y exones empalmados' },
+  },
+  PolyA_Stabilized: {
+    simple: { en: 'Back shield added', es: 'Escudo trasero añadido' },
+    process: { en: 'Trailing end stabilized for travel', es: 'Extremo final estabilizado para el viaje' },
+    molecular: { en: '3′ Poly-A Tail Stabilized', es: 'Cola 3′ poli-A estabilizada' },
+  },
+  Export_Competent_mRNP: {
+    simple: { en: 'Exit pass approved', es: 'Pase de salida aprobado' },
+    process: { en: 'Export clearance granted for nuclear gate', es: 'Permiso de exportación nuclear activado' },
+    molecular: { en: 'NXF1/NXT1 Export-Competent mRNP', es: 'ARNm con permiso NXF1/NXT1' },
+  },
+  Charged_tRNA_Pool: {
+    simple: { en: 'Carriers loaded with parts', es: 'Portadores cargados con piezas' },
+    process: { en: 'Amino-acid carriers loaded for synthesis', es: 'Transportadores cargados con aminoácidos' },
+    molecular: { en: 'Charged Aminoacyl-tRNA Pool', es: 'Reserva de aminoacil-ARNt cargados' },
+  },
+  Start_Codon_Scanned: {
+    simple: { en: 'Start line found', es: 'Línea de inicio encontrada' },
+    process: { en: 'Reading frame locked onto start point', es: 'Marco de lectura fijado en el inicio' },
+    molecular: { en: '43S Locked on AUG Start Codon', es: 'Complejo 43S fijado en el codón AUG' },
+  },
+  Ribosome_80S_Active: {
+    simple: { en: 'Builder fully assembled', es: 'Máquina constructora ensamblada' },
+    process: { en: 'Full protein-assembly unit active', es: 'Unidad completa de traducción activa' },
+    molecular: { en: '80S Ribosome Active', es: 'Ribosoma 80S activo' },
+  },
+  Polypeptide_Elongating: {
+    simple: { en: 'Protein chain growing', es: 'Cadena de proteína creciendo' },
+    process: { en: 'Peptide bonds forming along the chain', es: 'Enlaces proteicos en alargamiento' },
+    molecular: { en: 'Polypeptide Elongating (28S rRNA)', es: 'Elongación polipeptídica (ARNr 28S)' },
+  },
+  Stop_Codon_Reached: {
+    simple: { en: 'End of recipe reached', es: 'Final de la receta alcanzado' },
+    process: { en: 'End signal reached — ready for release', es: 'Señal de finalización alcanzada' },
+    molecular: { en: 'UGA Stop Codon Reached (eEF2)', es: 'Codón de parada alcanzado (eEF2)' },
+  },
+  Mutant_Tag_Cleared: {
+    simple: { en: 'Broken address label removed', es: 'Etiqueta dañada retirada' },
+    process: { en: 'Faulty localization tag excised', es: 'Etiqueta de destino defectuosa eliminada' },
+    molecular: { en: 'Mutant Misrouting Patch Cleared', es: 'Parche hidrofóbico mutado eliminado' },
+  },
+  NLS_Restored: {
+    simple: { en: 'Control-center address restored', es: 'Dirección al centro de control restaurada' },
+    process: { en: 'Nuclear import address tag restored', es: 'Señal de importación nuclear restaurada' },
+    molecular: { en: 'NLS Restored (Importin-α/β)', es: 'Señal NLS restaurada (Importina-α/β)' },
+  },
+  Nuclear_Cargo_Delivered: {
+    simple: { en: 'Delivered inside control center', es: 'Entregada en el centro de control' },
+    process: { en: 'Nuclear protein delivered through gate', es: 'Proteína nuclear entregada por la compuerta' },
+    molecular: { en: 'Nuclear Cargo Delivered (Ran-GTP)', es: 'Carga nuclear entregada (Ran-GTP)' },
+  },
+  MTS_Targeted: {
+    simple: { en: 'Powerhouse address matched', es: 'Dirección a la central de energía reconocida' },
+    process: { en: 'Mitochondrial import channel docked', es: 'Acoplada al canal de entrada energética' },
+    molecular: { en: 'MTS Targeted (TOM/TIM23)', es: 'Secuencia MTS acoplada (TOM/TIM23)' },
+  },
+  Mito_Cargo_Folded: {
+    simple: { en: 'Shaped inside powerhouse', es: 'Con forma lista en la central de energía' },
+    process: { en: 'Imported enzyme refolded in matrix', es: 'Enzima importada replegada en la matriz' },
+    molecular: { en: 'Mitochondrial Cargo Folded (mtHsp70)', es: 'Carga mitocondrial plegada (mtHsp70)' },
+  },
+  UPR_Triggered: {
+    simple: { en: 'Overload alarm on', es: 'Alarma de sobrecarga encendida' },
+    process: { en: 'Folding-stress response activated', es: 'Respuesta al estrés de plegamiento activada' },
+    molecular: { en: 'UPR Triggered (IRE1 Dimer)', es: 'UPR activada (dímero IRE1)' },
+  },
+  Chaperones_Upregulated: {
+    simple: { en: 'More helpers on the way', es: 'Más asistentes en camino' },
+    process: { en: 'Folding-helper production boosted', es: 'Producción de guías de plegado aumentada' },
+    molecular: { en: 'Chaperones Upregulated (XBP1s)', es: 'Chaperonas aumentadas (XBP1s)' },
+  },
+  Load_Attenuated: {
+    simple: { en: 'New arrivals paused', es: 'Llegada de piezas pausada' },
+    process: { en: 'Incoming protein load slowed down', es: 'Flujo de proteínas nuevas frenado' },
+    molecular: { en: 'Influx Attenuated (PERK/eIF2α)', es: 'Carga frenada (PERK/eIF2α)' },
+  },
+  Aggregates_Resolved: {
+    simple: { en: 'Tangled clumps freed', es: 'Grumos desenredados' },
+    process: { en: 'Misfolded clumps untangled for refolding', es: 'Agregados disueltos para replegado' },
+    molecular: { en: 'Aggregates Resolved (BiP/Calnexin)', es: 'Agregados disueltos (BiP/Calnexina)' },
+  },
+  Native_Structure_Restored: {
+    simple: { en: 'Final shape locked in', es: 'Forma final asegurada' },
+    process: { en: 'Internal structural bridges stabilized', es: 'Puentes estructurales estabilizados' },
+    molecular: { en: 'Native Disulfides Restored (PDI)', es: 'Puentes disulfuro nativos (PDI)' },
+  },
+  COPII_Budded: {
+    simple: { en: 'Packed in export bubble', es: 'Empacada en burbuja de salida' },
+    process: { en: 'Forward transport vesicle budded', es: 'Vesícula de envío anterógrado formada' },
+    molecular: { en: 'COPII Vesicle Budded', es: 'Vesícula COPII formada' },
+  },
+  COPI_Retrieved: {
+    simple: { en: 'Stray helpers returned', es: 'Asistentes extraviados devueltos' },
+    process: { en: 'Retrograde return vesicle dispatched', es: 'Vesícula de retorno retrógrado enviada' },
+    molecular: { en: 'COPI Retrograde Retrieval', es: 'Retorno retrógrado COPI' },
+  },
+  Golgi_Sorted: {
+    simple: { en: 'Shipping labels finished', es: 'Etiquetas de envío terminadas' },
+    process: { en: 'Secretory cargo matured and sorted', es: 'Carga secretora madurada y clasificada' },
+    molecular: { en: 'Golgi Glycans Matured & Sorted', es: 'Glicanos madurados y clasificados en Golgi' },
+  },
+  Kinesin_Hauling: {
+    simple: { en: 'Carried along cell road', es: 'Llevada por la autopista celular' },
+    process: { en: 'Transported along structural tracks', es: 'Transportada por rieles internos' },
+    molecular: { en: 'Kinesin-1 Microtubule Hauling', es: 'Transporte por Quinesina-1 en microtúbulo' },
+  },
+  SNARE_Docked: {
+    simple: { en: 'Delivery latches locked', es: 'Cierres de entrega acoplados' },
+    process: { en: 'Membrane-fusion latches docked', es: 'Anclajes de fusión de membrana acoplados' },
+    molecular: { en: 'v/t-SNARE Complex Docked', es: 'Complejo v/t-SNARE acoplado' },
+  },
+  NES_mRNA_Cap_PolyA: {
+    simple: { en: 'Protected recipe with exit pass', es: 'Receta protegida con pase de salida' },
+    process: { en: 'Mature message licensed for nuclear export', es: 'Mensaje maduro autorizado para salida nuclear' },
+    molecular: { en: '5′ Cap / 3′ Poly-A / NES Export Signal', es: 'Caperuza 5′ / Poli-A 3′ / Señal NES' },
+  },
+  COPII_Export: {
+    simple: { en: 'Packed for shipping hub', es: 'Empacada hacia el centro de envíos' },
+    process: { en: 'Packaged for forward secretory export', es: 'Empaquetada para envío hacia clasificación' },
+    molecular: { en: 'COPII ER-to-Golgi Export', es: 'Exportación COPII del RE al Golgi' },
+  },
+  Plasma_Membrane_Sorting: {
+    simple: { en: 'Addressed to outer cell skin', es: 'Dirigida a la envoltura exterior' },
+    process: { en: 'Sorted for outer-boundary delivery', es: 'Clasificada hacia la frontera celular' },
+    molecular: { en: 'Plasma Membrane Sorting Signal', es: 'Señal de destino a membrana plasmática' },
+  },
+  Nuclear_Translocation: {
+    simple: { en: 'Heading back to control center', es: 'Rumbo al centro de control' },
+    process: { en: 'Routed into the control center to update genes', es: 'Dirigida al centro de control para regular genes' },
+    molecular: { en: 'Nuclear Translocation Signal', es: 'Señal de translocación nuclear' },
+  },
+  Gas_Activated: {
+    simple: { en: 'First relay runner off', es: 'Primer relevo en marcha' },
+    process: { en: 'Surface receptor signal switched on', es: 'Señal del receptor de superficie activada' },
+    molecular: { en: 'Gαs-GTP Activated', es: 'Gαs-GTP activada' },
+  },
+  cAMP_Surge: {
+    simple: { en: 'Fast alert wave spreading', es: 'Ola de aviso extendiéndose' },
+    process: { en: 'Internal messenger wave amplified', es: 'Oleada de mensajero interno amplificada' },
+    molecular: { en: 'cAMP Second-Messenger Surge', es: 'Pulso de segundo mensajero AMPc' },
+  },
+  PKA_Active: {
+    simple: { en: 'Signal activators awake', es: 'Activadores de señal despiertos' },
+    process: { en: 'Primary signal-relay pathway active', es: 'Primera ruta de relevo activada' },
+    molecular: { en: 'PKA Catalytic Subunits Active', es: 'Subunidades catalíticas de PKA activas' },
+  },
+  RTK_CrossTalk: {
+    simple: { en: 'Second message joined in', es: 'Segunda señal acoplada' },
+    process: { en: 'Parallel growth pathway linked in', es: 'Ruta paralela de crecimiento integrada' },
+    molecular: { en: 'RTK / Grb2-SOS Crosstalk', es: 'Cruce RTK / Grb2-SOS' },
+  },
+  Balanced_Signal: {
+    simple: { en: 'Both alerts combined', es: 'Ambas alertas combinadas' },
+    process: { en: 'Dual pathways harmonized for control center', es: 'Ambas vías coordinadas hacia el centro de control' },
+    molecular: { en: 'MAPK / CREB Signal Harmonized', es: 'Señal MAPK / CREB armonizada' },
+  },
+  Arrestin_Tagged: {
+    simple: { en: 'Rest tag placed on antenna', es: 'Etiqueta de descanso puesta' },
+    process: { en: 'Overstimulated receptor silenced', es: 'Receptor saturado silenciado' },
+    molecular: { en: 'β-Arrestin Tagged', es: 'Marcado por β-Arrestina' },
+  },
+  Clathrin_Pit_Formed: {
+    simple: { en: 'Pickup basket built', es: 'Canasta de entrada formada' },
+    process: { en: 'Intake coat pocket curved inward', es: 'Bolsillo endocítico invaginado' },
+    molecular: { en: 'AP2 / Clathrin Pit Formed', es: 'Fosa AP2 / Clatrina formada' },
+  },
+  Vesicle_Scissioned: {
+    simple: { en: 'Bubble pinched free', es: 'Burbuja separada limpiamente' },
+    process: { en: 'Internalized vesicle released inside', es: 'Vesícula endocítica separada hacia el interior' },
+    molecular: { en: 'Dynamin-Scissioned Vesicle', es: 'Vesícula escindida por Dinamina' },
+  },
+  Endosome_Sorted: {
+    simple: { en: 'Sorted for reuse', es: 'Clasificada para reutilizar' },
+    process: { en: 'Routed to recycling compartment', es: 'Clasificada hacia la ruta de reciclaje' },
+    molecular: { en: 'Rab5 Early Endosome Sorted', es: 'Clasificada en endosoma Rab5' },
+  },
+  Receptor_Resensitized: {
+    simple: { en: 'Antenna cleaned and refreshed', es: 'Antena limpia y renovada' },
+    process: { en: 'Old signal cleared — receptor reset', es: 'Señal antigua liberada y receptor reiniciado' },
+    molecular: { en: 'Receptor Dephosphorylated & Reset', es: 'Receptor desfosforilado y reiniciado' },
+  },
+  ERAD_Marked: {
+    simple: { en: 'Marked as irreparable waste', es: 'Separada como pieza sin arreglo' },
+    process: { en: 'Committed to quality-control removal', es: 'Separada para retiro por control de calidad' },
+    molecular: { en: 'ERAD Retrotranslocation Marked', es: 'Marcada para extracción ERAD' },
+  },
+  K48_PolyUbiquitin: {
+    simple: { en: 'Shredder recycle tag attached', es: 'Etiqueta de trituración puesta' },
+    process: { en: 'Tagged for protein-shredder breakdown', es: 'Marcada para degradación proteica' },
+    molecular: { en: 'K48 Poly-Ubiquitin Chain', es: 'Cadena poli-ubiquitina K48' },
+  },
+  Mitophagy_Tagged: {
+    simple: { en: 'Failing powerhouse flagged', es: 'Central averiada marcada' },
+    process: { en: 'Damaged energy generator flagged for recycling', es: 'Generador energético dañado marcado para autofagia' },
+    molecular: { en: 'PINK1 / Parkin Mitophagy Flag', es: 'Señal de mitofagia PINK1 / Parkin' },
+  },
+  Lysosome_Acidified: {
+    simple: { en: 'Recycling bath turned acidic', es: 'Baño de reciclaje activado con ácido' },
+    process: { en: 'Digestive chamber acidified to active pH', es: 'Cámara digestiva acidificada para reciclaje' },
+    molecular: { en: 'V-ATPase Lysosome pH 4.5', es: 'Lisosoma acidificado por V-ATPasa (pH 4,5)' },
+  },
+  Matrix_Pyruvate: {
+    simple: { en: 'Fuel packet brought inside', es: 'Paquete de combustible dentro' },
+    process: { en: 'Sugar-derived fuel imported to core', es: 'Combustible importado al núcleo energético' },
+    molecular: { en: 'Matrix Pyruvate (MPC)', es: 'Piruvato en matriz (MPC)' },
+  },
+  NADH_Electrons: {
+    simple: { en: 'Energy carriers charged up', es: 'Portadores de energía cargados' },
+    process: { en: 'High-energy electron carriers loaded', es: 'Portadores de electrones cargados en el ciclo' },
+    molecular: { en: 'NADH / FADH₂ Electrons (TCA)', es: 'Electrones NADH / FADH₂ (Ciclo de Krebs)' },
+  },
+  Ubiquinol_QH2: {
+    simple: { en: 'First energy push done', es: 'Primer impulso de energía listo' },
+    process: { en: 'First respiratory stage pumping pressure', es: 'Primera estación bombeando presión interna' },
+    molecular: { en: 'Ubiquinol QH₂ Reduced (Complex I)', es: 'Ubiquinol QH₂ reducido (Complejo I)' },
+  },
+  Reduced_CytC: {
+    simple: { en: 'Energy passed down the line', es: 'Energía pasada al siguiente tramo' },
+    process: { en: 'Energy relay shifted toward final stage', es: 'Relevo energético transferido a la estación final' },
+    molecular: { en: 'Reduced Cytochrome c (Complex III)', es: 'Citocromo c reducido (Complejo III)' },
+  },
+  Proton_Motive_Force: {
+    simple: { en: 'Power pressure full', es: 'Presión de energía al máximo' },
+    process: { en: 'Electrochemical gradient ready to drive turbine', es: 'Gradiente electroquímico listo para la turbina' },
+    molecular: { en: 'Proton-Motive Force Δp (Complex IV)', es: 'Fuerza protón-motriz Δp (Complejo IV)' },
+  },
+  Matrix_ATP_Pool: {
+    simple: { en: 'Fresh fuel made', es: 'Combustible fresco fabricado' },
+    process: { en: 'Cell energy synthesized by rotary turbine', es: 'Energía celular sintetizada en la turbina' },
+    molecular: { en: 'Matrix ATP Pool (F₀F₁)', es: 'Reserva de ATP en matriz (F₀F₁)' },
+  },
+  Ca2_Alarm_Sensed: {
+    simple: { en: 'Tear alarm triggered', es: 'Alarma de rotura encendida' },
+    process: { en: 'Calcium breach alarm detected at boundary', es: 'Alarma de calcio detectada en la rotura' },
+    molecular: { en: 'Ca²⁺ / Annexin Alarm Sensed', es: 'Alarma Ca²⁺ / Anexina detectada' },
+  },
+  Patch_Lipids_Ready: {
+    simple: { en: 'Fresh patch material ready', es: 'Material de parche listo' },
+    process: { en: 'Replacement boundary lipids synthesized', es: 'Lípidos de reposición sintetizados' },
+    molecular: { en: 'Smooth ER Phospholipids Ready', es: 'Fosfolípidos del RE liso listos' },
+  },
+  Patch_Vesicles_Arrived: {
+    simple: { en: 'Repair bubbles at the rip', es: 'Burbujas de parche en la grieta' },
+    process: { en: 'Emergency repair vesicles clustered at tear', es: 'Vesículas de reparación reunidas en la brecha' },
+    molecular: { en: 'Patch Vesicles Arrived', es: 'Vesículas de parche reunidas' },
+  },
+  Patch_Fused: {
+    simple: { en: 'Hole plugged tight', es: 'Agujero sellado' },
+    process: { en: 'Lipid patch fused across boundary breach', es: 'Parche lipídico fusionado sobre la rotura' },
+    molecular: { en: 'Patch Fused (Synaptotagmin VII)', es: 'Parche fusionado (Sinaptotagmina VII)' },
+  },
+  Lesion_Excised: {
+    simple: { en: 'Torn edge trimmed clean', es: 'Borde rasgado recortado' },
+    process: { en: 'Damaged rim trimmed and shed cleanly', es: 'Borde lesionado recortado y eliminado' },
+    molecular: { en: 'Scarred Rim Excised (ESCRT-III)', es: 'Borde lesionado cortado (ESCRT-III)' },
+  },
+  Damage_Detected: {
+    simple: { en: 'Snapped DNA spotted', es: 'Rotura del ADN detectada' },
+    process: { en: 'Chromosome break detected by damage sensor', es: 'Rotura cromosómica detectada por el sensor' },
+    molecular: { en: 'DSB Detected (MRN / ATM)', es: 'Rotura doble detectada (MRN / ATM)' },
+  },
+  p53_Stabilized: {
+    simple: { en: 'Safety guard alerted', es: 'Guardián de seguridad en alerta' },
+    process: { en: 'DNA-damage checkpoint guardian stabilized', es: 'Guardián del punto de control estabilizado' },
+    molecular: { en: 'p53 Stabilized (Chk2)', es: 'p53 estabilizado (Chk2)' },
+  },
+  Cell_Cycle_Arrested: {
+    simple: { en: 'Division paused for safety', es: 'División pausada por seguridad' },
+    process: { en: 'Cell cycle paused before copying DNA', es: 'Ciclo celular pausado antes de replicar ADN' },
+    molecular: { en: 'G1/S Arrested (p21 / CDK2)', es: 'Freno G1/S activado (p21 / CDK2)' },
+  },
+  DNA_Repaired: {
+    simple: { en: 'DNA mended whole', es: 'ADN reparado por completo' },
+    process: { en: 'Broken DNA strands rejoined cleanly', es: 'Hebras de ADN reparadas y selladas' },
+    molecular: { en: 'DNA Repaired (NHEJ Ligase IV)', es: 'ADN reparado (NHEJ Ligasa IV)' },
+  },
+  Checkpoint_Cleared: {
+    simple: { en: 'Safety brake lifted', es: 'Freno de seguridad levantado' },
+    process: { en: 'Checkpoint brake reset after repair', es: 'Freno del ciclo celular retirado tras reparar' },
+    molecular: { en: 'Checkpoint Cleared (MDM2 Feedback)', es: 'Control liberado (retroalimentación MDM2)' },
+  },
+};
+
+export function formatTargetingSignal(
+  signal: string,
+  lang: Language,
+  modeOverride?: TerminologyMode
+): string {
+  if (!signal || signal === 'none') {
+    return lang === 'en' ? 'None attached' : 'Sin señal asignada';
+  }
+  const mode = modeOverride ?? getActiveTerminologyMode();
+  const entry = TARGETING_SIGNAL_LABELS[signal];
+  if (entry) {
+    return entry[mode][lang];
+  }
+  return adaptTextForMode(signal.replace(/_/g, ' '), mode, lang);
+}
+

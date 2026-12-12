@@ -1,5 +1,6 @@
 import type { LocalizedText } from '../types/game';
 import { TUTORIAL_MISSION_ID, TUTORIAL_WELCOME } from './missionTutorial';
+import { applyWelcomeModeCopy } from './missionModeCopy';
 
 export type ProteinPortraitKind =
   | 'polymerase'
@@ -29,7 +30,7 @@ export interface MissionWelcomeBriefing {
   symbol: string;
 }
 
-export const MISSION_WELCOMES: MissionWelcomeBriefing[] = [
+const RAW_MISSION_WELCOMES: MissionWelcomeBriefing[] = [
   {
     missionId: 'from-gene-to-signal',
     proteinName: { en: 'RNA Polymerase II', es: 'ARN polimerasa II' },
@@ -344,9 +345,16 @@ export const MISSION_WELCOMES: MissionWelcomeBriefing[] = [
   },
 ];
 
+export const MISSION_WELCOMES: MissionWelcomeBriefing[] = RAW_MISSION_WELCOMES.map(
+  applyWelcomeModeCopy
+);
+
+const TIERED_TUTORIAL_WELCOME: MissionWelcomeBriefing =
+  applyWelcomeModeCopy(TUTORIAL_WELCOME);
+
 export function getMissionWelcome(missionId: string): MissionWelcomeBriefing {
   if (missionId === TUTORIAL_MISSION_ID) {
-    return TUTORIAL_WELCOME;
+    return TIERED_TUTORIAL_WELCOME;
   }
   return (
     MISSION_WELCOMES.find((w) => w.missionId === missionId) ?? MISSION_WELCOMES[0]

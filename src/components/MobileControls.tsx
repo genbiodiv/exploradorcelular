@@ -48,6 +48,8 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 
   const onLookDeltaRef = useRef(onLookDelta);
   onLookDeltaRef.current = onLookDelta;
+  const onMoveVectorRef = useRef(onMoveVector);
+  onMoveVectorRef.current = onMoveVector;
 
   // Drive continuous smooth look turning while the right circular control is deflected
   useEffect(() => {
@@ -71,11 +73,63 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
     rafId = window.requestAnimationFrame(loop);
     return () => {
       window.cancelAnimationFrame(rafId);
+      joyPointerId.current = null;
+      rightStickPointerId.current = null;
       rightStickVec.current = { x: 0, y: 0 };
+      setKnobOffset({ x: 0, y: 0 });
+      setRightKnobOffset({ x: 0, y: 0 });
+      onMoveVectorRef.current(0, 0);
+    };
+  }, [visible]);
+
+  // Safety fallback if a browser rejects setPointerCapture (e.g., iOS/iframe InvalidStateError)
+  useEffect(() => {
+    if (!visible) return;
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (e.pointerId === joyPointerId.current) {
+        joyPointerId.current = null;
+        setKnobOffset({ x: 0, y: 0 });
+        onMoveVectorRef.current(0, 0);
+      }
+      if (e.pointerId === rightStickPointerId.current) {
+        rightStickPointerId.current = null;
+        rightStickVec.current = { x: 0, y: 0 };
+        setRightKnobOffset({ x: 0, y: 0 });
+      }
+    };
+    window.addEventListener('pointerup', handleWindowPointerEnd);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
+    return () => {
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
     };
   }, [visible]);
 
   if (!visible) return null;
+
+  const safeSetPointerCapture = (el: HTMLElement, pointerId: number) => {
+    try {
+      if (typeof el.setPointerCapture === 'function' && el.isConnected) {
+        el.setPointerCapture(pointerId);
+      }
+    } catch {
+      // Ignore InvalidStateError / NotFoundError when pointer is synthetic, already inactive, or blocked by iframe/browser
+    }
+  };
+
+  const safeReleasePointerCapture = (el: HTMLElement, pointerId: number) => {
+    try {
+      if (
+        typeof el.releasePointerCapture === 'function' &&
+        typeof el.hasPointerCapture === 'function' &&
+        el.hasPointerCapture(pointerId)
+      ) {
+        el.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Ignore already-released pointer capture
+    }
+  };
 
   const scale = settings.touchControlSize;
   const opacity = Math.max(0.15, Math.min(1, settings.touchControlOpacity));
@@ -101,7 +155,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     joyPointerId.current = e.pointerId;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     joyCenter.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     updateLeftJoy(e.clientX, e.clientY);
   };
@@ -115,6 +169,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   const handleLeftPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerId !== joyPointerId.current) return;
     e.stopPropagation();
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     joyPointerId.current = null;
     setKnobOffset({ x: 0, y: 0 });
     onMoveVector(0, 0);
@@ -138,7 +193,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     rightStickPointerId.current = e.pointerId;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     rightStickCenter.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     updateRightJoy(e.clientX, e.clientY);
   };
@@ -152,6 +207,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   const handleRightPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerId !== rightStickPointerId.current) return;
     e.stopPropagation();
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     rightStickPointerId.current = null;
     rightStickVec.current = { x: 0, y: 0 };
     setRightKnobOffset({ x: 0, y: 0 });
@@ -215,6 +271,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           onPointerMove={handleLeftPointerMove}
           onPointerUp={handleLeftPointerEnd}
           onPointerCancel={handleLeftPointerEnd}
+          onLostPointerCapture={handleLeftPointerEnd}
         >
           {/* Subtle inner ring & cardinal notches */}
           <div className="absolute inset-2.5 rounded-full border border-[#5cd6c8]/22 pointer-events-none" />
@@ -293,6 +350,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           onPointerMove={handleRightPointerMove}
           onPointerUp={handleRightPointerEnd}
           onPointerCancel={handleRightPointerEnd}
+          onLostPointerCapture={handleRightPointerEnd}
         >
           {/* Matching inner ring & cardinal notches */}
           <div className="absolute inset-2.5 rounded-full border border-[#5cd6c8]/22 pointer-events-none" />

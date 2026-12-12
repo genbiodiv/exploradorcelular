@@ -1,24 +1,32 @@
 import React from 'react';
-import { X, Play, RotateCcw, Lock, CheckCircle2 } from 'lucide-react';
-import type { Language, OrganelleId } from '../types/game';
+import { X, Play, RotateCcw, Lock, CheckCircle2, Zap, Navigation } from 'lucide-react';
+import type { GameMode, Language, OrganelleId } from '../types/game';
 import { MISSION_CATALOG, getOrganelleById } from '../data/organelles';
 import { UI_STRINGS, t } from '../i18n/translations';
 
 interface OrganellePortalModalProps {
   organelleId: OrganelleId | null;
   lang: Language;
+  gameMode: GameMode;
+  energyAwareCharged: boolean;
   completedMissions: string[];
   missionCheckpoints: Record<string, number>;
   onStartMission: (missionId: string, fromCheckpoint: boolean) => void;
+  onStartOxidationMinigame: (pendingMissionId?: string) => void;
+  onNavigateToMitochondria: () => void;
   onClose: () => void;
 }
 
 export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
   organelleId,
   lang,
+  gameMode,
+  energyAwareCharged,
   completedMissions,
   missionCheckpoints,
   onStartMission,
+  onStartOxidationMinigame,
+  onNavigateToMitochondria,
   onClose,
 }) => {
   if (!organelleId) return null;
@@ -57,6 +65,87 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
           <p className="text-sm text-[#bddae0] leading-relaxed">
             {t(org.description, lang)}
           </p>
+
+          {/* Energy-Aware Mode: Mitochondrial Oxidation Chamber or Navigation Prompt */}
+          {gameMode === 'energy_aware' && (
+            <div
+              data-testid="energy-aware-portal-banner"
+              className={`rounded-xl p-4 border space-y-2.5 ${
+                energyAwareCharged
+                  ? 'bg-[#072a23] border-[#34d399]/50'
+                  : 'bg-[#261c0a] border-[#fbbf24]/50'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 font-display font-bold text-sm text-white">
+                  <Zap
+                    className={`w-4 h-4 ${
+                      energyAwareCharged ? 'text-[#34d399]' : 'text-[#fbbf24]'
+                    }`}
+                  />
+                  <span>
+                    {energyAwareCharged
+                      ? lang === 'en'
+                        ? 'Energy-Aware Reserve: 100% Charged!'
+                        : 'Reserva consciente de energía: ¡100 % cargada!'
+                      : lang === 'en'
+                        ? 'Energy-Aware Mode: Charge at the Mitochondria First'
+                        : 'Modo consciente de energía: recarga primero en la mitocondria'}
+                  </span>
+                </div>
+              </div>
+              <p className="text-xs text-[#d7e9ee] leading-relaxed">
+                {organelleId === 'mitochondria'
+                  ? energyAwareCharged
+                    ? lang === 'en'
+                      ? 'Your oxidation cycles are complete! You can now launch any cellular mission—or replay the oxidation mini-game anytime.'
+                      : '¡Completaste los ciclos de oxidación! Ya puedes iniciar cualquier misión celular o volver a jugar el minijuego.'
+                    : lang === 'en'
+                      ? 'You are at the Mitochondria! Complete the cellular oxidation mini-game to charge enough energy for your next mission.'
+                      : '¡Estás en la mitocondria! Completa el minijuego de oxidación celular para reunir energía suficiente para tu próxima misión.'
+                  : energyAwareCharged
+                    ? lang === 'en'
+                      ? 'Mitochondrial oxidation complete — you have enough energy to launch a mission here.'
+                      : 'Oxidación mitocondrial lista: tienes energía suficiente para iniciar una misión aquí.'
+                    : lang === 'en'
+                      ? 'Every mission needs fresh energy from oxidation. Travel to the Mitochondria and complete the oxidation mini-game before starting.'
+                      : 'Cada misión necesita energía fresca producida por oxidación. Ve a la mitocondria y completa el minijuego de oxidación antes de empezar.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {organelleId === 'mitochondria' ? (
+                  <button
+                    type="button"
+                    data-testid="open-oxidation-minigame-btn"
+                    onClick={() => onStartOxidationMinigame()}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#fbbf24] hover:bg-[#fcd34d] text-[#04171d] font-display font-bold text-xs cursor-pointer shadow-md"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>
+                      {energyAwareCharged
+                        ? lang === 'en'
+                          ? 'Replay Oxidation Mini-Game'
+                          : 'Volver a jugar oxidación'
+                        : lang === 'en'
+                          ? 'Play Cellular Oxidation Mini-Game'
+                          : 'Jugar minijuego de oxidación'}
+                    </span>
+                  </button>
+                ) : !energyAwareCharged ? (
+                  <button
+                    type="button"
+                    data-testid="goto-mitochondria-btn"
+                    onClick={onNavigateToMitochondria}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#fbbf24] hover:bg-[#fcd34d] text-[#04171d] font-display font-bold text-xs cursor-pointer shadow-md"
+                  >
+                    <Navigation className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'en' ? 'Go to Mitochondria' : 'Ir a la mitocondria'}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          )}
 
           <div className="space-y-3">
             {missions.map((mission) => {
@@ -109,38 +198,63 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
 
                   {isPlayable ? (
                     <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                      {hasCheckpoint && (
+                      {gameMode === 'energy_aware' && !energyAwareCharged ? (
                         <button
                           type="button"
-                          onClick={() => onStartMission(mission.id, true)}
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-bold text-xs cursor-pointer whitespace-nowrap"
+                          onClick={() =>
+                            organelleId === 'mitochondria'
+                              ? onStartOxidationMinigame(mission.id)
+                              : onNavigateToMitochondria()
+                          }
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#fbbf24] hover:bg-[#fcd34d] text-[#04171d] font-bold text-xs cursor-pointer whitespace-nowrap"
                         >
-                          <Play className="w-3.5 h-3.5" />
+                          <Zap className="w-3.5 h-3.5" />
                           <span>
-                            {t(UI_STRINGS.resumeCheckpoint, lang)} ({savedCheckpoint + 1}/{totalStages})
+                            {organelleId === 'mitochondria'
+                              ? lang === 'en'
+                                ? 'Charge Energy via Oxidation First'
+                                : 'Recargar energía con oxidación primero'
+                              : lang === 'en'
+                                ? 'Visit Mitochondria to Charge Energy'
+                                : 'Ir a la mitocondria para cargar energía'}
                           </span>
                         </button>
+                      ) : (
+                        <>
+                          {hasCheckpoint && (
+                            <button
+                              type="button"
+                              onClick={() => onStartMission(mission.id, true)}
+                              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d] font-bold text-xs cursor-pointer whitespace-nowrap"
+                            >
+                              <Play className="w-3.5 h-3.5" />
+                              <span>
+                                {t(UI_STRINGS.resumeCheckpoint, lang)} ({savedCheckpoint + 1}/{totalStages})
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onStartMission(mission.id, false)}
+                            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-bold text-xs cursor-pointer whitespace-nowrap ${
+                              hasCheckpoint
+                                ? 'bg-[#123244] hover:bg-[#19445c] text-[#dff4f7] border border-[#5cd6c8]/25'
+                                : 'bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d]'
+                            }`}
+                          >
+                            {hasCheckpoint ? (
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            ) : (
+                              <Play className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {hasCheckpoint
+                                ? t(UI_STRINGS.restartMission, lang)
+                                : t(UI_STRINGS.launchMission, lang)}
+                            </span>
+                          </button>
+                        </>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => onStartMission(mission.id, false)}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-bold text-xs cursor-pointer whitespace-nowrap ${
-                          hasCheckpoint
-                            ? 'bg-[#123244] hover:bg-[#19445c] text-[#dff4f7] border border-[#5cd6c8]/25'
-                            : 'bg-[#2db5a3] hover:bg-[#38cbb8] text-[#04171d]'
-                        }`}
-                      >
-                        {hasCheckpoint ? (
-                          <RotateCcw className="w-3.5 h-3.5" />
-                        ) : (
-                          <Play className="w-3.5 h-3.5" />
-                        )}
-                        <span>
-                          {hasCheckpoint
-                            ? t(UI_STRINGS.restartMission, lang)
-                            : t(UI_STRINGS.launchMission, lang)}
-                        </span>
-                      </button>
                     </div>
                   ) : (
                     <div className="mt-3 text-[11px] text-[#7ea4b0]">

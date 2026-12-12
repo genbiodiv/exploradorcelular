@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Scan, Sparkles } from 'lucide-react';
 import type { InspectedTarget, Language, VisualAestheticMode } from '../types/game';
-import { UI_STRINGS, t } from '../i18n/translations';
+import { UI_STRINGS, formatTargetingSignal, t } from '../i18n/translations';
 
 interface ScannerPanelProps {
   target: InspectedTarget | null;
@@ -144,11 +144,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
               <span
                 className={`font-mono-num ${isInk ? 'text-[#92400e] font-semibold' : 'text-[#fbbf24]'}`}
               >
-                {target.targetingSignal === 'none'
-                  ? lang === 'en'
-                    ? 'None attached'
-                    : 'Sin señal asignada'
-                  : target.targetingSignal.replace(/_/g, ' ')}
+                {formatTargetingSignal(target.targetingSignal, lang)}
               </span>
             </div>
           )}

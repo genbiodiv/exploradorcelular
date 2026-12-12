@@ -1,38 +1,43 @@
 import type { MissionBiome, Vec3 } from '../types/game';
 
-export const LOBBY_CELL_RADIUS = 72;
+/** Linear scaling factor (~3.16x -> ~10x playable area across the Lobby & Missions) */
+export const TERRAIN_LINEAR_SCALE = 3.16;
+
+export const LOBBY_CELL_RADIUS = 228;
+
+export const LOBBY_SPAWN_POS: Vec3 = { x: 0, y: 6.4, z: 78 };
 
 /**
  * Deterministic 3D sculpted cortical terrain elevation for the Living Cell Lobby.
- * Transforms the former flat disc into an organic curved cellular floor basin with
- * undulating actin ridges, a recessed nuclear canyon, and raised peripheral organelle shelves.
+ * Expands smoothly across the 10× cellular floor basin with undulating actin ridges,
+ * a recessed nuclear canyon, and raised peripheral organelle terraces.
  */
 export function getLobbyFloorHeight(x: number, z: number): number {
   const r = Math.hypot(x, z);
   const normR = Math.min(1, r / LOBBY_CELL_RADIUS);
 
   // Curved organic cortical basin: gently scooped in the center, rising smoothly toward the plasma membrane rim
-  const bowlLift = Math.pow(normR, 1.8) * 5.6;
+  const bowlLift = Math.pow(normR, 1.8) * 7.8;
 
-  // Soft depression cradling the central Nucleus vault at (0, -14)
-  const distNucleus = Math.hypot(x, z + 14);
-  const nuclearBasin = -1.45 * Math.exp(-(distNucleus * distNucleus) / 220);
+  // Soft depression cradling the central Nucleus vault at (0, -44)
+  const distNucleus = Math.hypot(x, z + 44);
+  const nuclearBasin = -1.65 * Math.exp(-(distNucleus * distNucleus) / 1800);
 
-  // Sculpted organic undulating cytoskeletal ridges & valleys across the spacious cytosol
+  // Sculpted organic undulating cytoskeletal ridges & valleys across the vast cytosol
   const organicWaves =
-    Math.sin(x * 0.095 + z * 0.065) * 0.78 +
-    Math.cos(x * 0.055 - z * 0.105) * 0.62 +
-    Math.sin((x + z) * 0.145) * 0.28;
+    Math.sin(x * 0.032 + z * 0.022) * 1.15 +
+    Math.cos(x * 0.019 - z * 0.036) * 0.88 +
+    Math.sin((x + z) * 0.052) * 0.36;
 
-  // Gently sculpted terraces around major peripheral organelle hubs
-  const erShelf = 0.9 * Math.exp(-((x - 25.5) ** 2 + (z + 13.5) ** 2) / 180);
-  const mitoRidge = 1.0 * Math.exp(-((x + 31.0) ** 2 + (z - 8.5) ** 2) / 170);
-  const golgiShelf = 0.85 * Math.exp(-((x - 22.0) ** 2 + (z - 33.5) ** 2) / 180);
-  const endosomeShelf = 0.75 * Math.exp(-((x + 25.0) ** 2 + (z - 34.5) ** 2) / 170);
+  // Gently sculpted terraces around major peripheral organelle hubs (scaled 3.16×)
+  const erShelf = 1.1 * Math.exp(-((x - 80.6) ** 2 + (z + 42.7) ** 2) / 1600);
+  const mitoRidge = 1.25 * Math.exp(-((x + 98.0) ** 2 + (z - 26.9) ** 2) / 1500);
+  const golgiShelf = 1.05 * Math.exp(-((x - 69.5) ** 2 + (z - 105.9) ** 2) / 1600);
+  const endosomeShelf = 0.95 * Math.exp(-((x + 79.0) ** 2 + (z - 109.0) ** 2) / 1500);
 
   return Math.max(
-    -1.7,
-    Math.min(6.2, bowlLift + nuclearBasin + organicWaves + erShelf + mitoRidge + golgiShelf + endosomeShelf)
+    -1.9,
+    Math.min(8.6, bowlLift + nuclearBasin + organicWaves + erShelf + mitoRidge + golgiShelf + endosomeShelf)
   );
 }
 

@@ -1,6 +1,18 @@
 import React, { useState } from 'react';
-import { Sliders, Globe, Compass, RotateCcw, Play, Sparkles, BookOpen, GraduationCap } from 'lucide-react';
-import type { Language, TerminologyMode, VisualAestheticMode } from '../types/game';
+import {
+  Sliders,
+  Globe,
+  Compass,
+  RotateCcw,
+  Play,
+  Sparkles,
+  BookOpen,
+  GraduationCap,
+  Zap,
+  ShieldAlert,
+  Lock,
+} from 'lucide-react';
+import type { GameMode, Language, TerminologyMode, VisualAestheticMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { TERMINOLOGY_MODES, TERMINOLOGY_MODE_ORDER } from '../i18n/terminology';
 import { PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
@@ -11,6 +23,8 @@ interface TitleScreenProps {
   lang: Language;
   terminologyMode: TerminologyMode;
   visualAesthetic: VisualAestheticMode;
+  gameMode: GameMode;
+  problemsUnlocked: boolean;
   hasProgress: boolean;
   completedCount: number;
   collectedRelicCount: number;
@@ -19,8 +33,10 @@ interface TitleScreenProps {
   onStartTutorial: () => void;
   onStartOver: () => void;
   onWatchCellDivision: () => void;
+  onOpenProblemsMode: () => void;
   onOpenStory: () => void;
   onChangeTerminologyMode: (mode: TerminologyMode) => void;
+  onChangeGameMode: (mode: GameMode) => void;
   onOpenSettings: () => void;
   onOpenCalibration: () => void;
   onToggleLanguage: () => void;
@@ -30,6 +46,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   lang,
   terminologyMode,
   visualAesthetic,
+  gameMode,
+  problemsUnlocked,
   hasProgress,
   completedCount,
   collectedRelicCount,
@@ -38,8 +56,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartTutorial,
   onStartOver,
   onWatchCellDivision,
+  onOpenProblemsMode,
   onOpenStory,
   onChangeTerminologyMode,
+  onChangeGameMode,
   onOpenSettings,
   onOpenCalibration,
   onToggleLanguage,
@@ -304,6 +324,131 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </p>
         </div>
 
+        {/* Game Mode Selector (Standard · Energy-Aware · Problems Mode) */}
+        <div
+          data-testid="game-mode-selector"
+          className={`mb-5 ${selectorCardClass}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div
+              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                isInk ? 'text-[#111113]' : isCosmic ? 'text-[#fde047]' : 'text-[#fbbf24]'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>{lang === 'en' ? 'Game Mode' : 'Modo de juego'}</span>
+            </div>
+            <span
+              className={`text-[11px] font-semibold ${
+                isInk ? 'text-[#2c2c30]' : 'text-[#7ddcd1]'
+              }`}
+            >
+              {gameMode === 'energy_aware'
+                ? lang === 'en'
+                  ? 'Energy-Aware'
+                  : 'Consciente de energía'
+                : gameMode === 'problems'
+                  ? lang === 'en'
+                    ? 'Crisis Mode'
+                    : 'Modo Problemas'
+                  : lang === 'en'
+                    ? 'Standard'
+                    : 'Estándar'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                {
+                  id: 'standard' as GameMode,
+                  label: { en: 'Standard', es: 'Estándar' },
+                  locked: false,
+                },
+                {
+                  id: 'energy_aware' as GameMode,
+                  label: { en: 'Energy-Aware', es: 'Energía' },
+                  locked: false,
+                },
+                {
+                  id: 'problems' as GameMode,
+                  label: { en: 'Crisis Mode', es: 'Problemas' },
+                  locked: !problemsUnlocked,
+                },
+              ] as const
+            ).map((opt) => {
+              const active = gameMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`game-mode-btn-${opt.id}`}
+                  disabled={opt.locked}
+                  aria-pressed={active}
+                  title={
+                    opt.locked
+                      ? lang === 'en'
+                        ? 'Complete one Cell Division to unlock Crisis Mode'
+                        : 'Completa una división celular para desbloquear el Modo Problemas'
+                      : undefined
+                  }
+                  onClick={() => {
+                    if (opt.locked) return;
+                    onChangeGameMode(opt.id);
+                    if (opt.id === 'problems') {
+                      onOpenProblemsMode();
+                    }
+                  }}
+                  className={`px-2 py-2 rounded-lg text-xs font-display font-bold transition-colors text-center inline-flex items-center justify-center gap-1 ${
+                    opt.locked
+                      ? isInk
+                        ? 'bg-[#ece8dc] text-[#7a7a82] border border-[#111113]/35 cursor-not-allowed'
+                        : 'bg-[#091722] text-[#5e7f8c] border border-[#5cd6c8]/15 cursor-not-allowed'
+                      : isInk
+                        ? active
+                          ? 'bg-[#111113] text-[#fbf9f3] border-2 border-[#111113] cursor-pointer'
+                          : 'bg-[#f4f0e4] text-[#111113] border border-[#111113] hover:bg-[#e7e2d3] cursor-pointer'
+                        : active
+                          ? opt.id === 'problems'
+                            ? 'bg-[#f43f5e] text-white border border-[#fda4af] cursor-pointer'
+                            : opt.id === 'energy_aware'
+                              ? 'bg-[#fbbf24] text-[#04171d] border border-[#fde68a] cursor-pointer'
+                              : 'bg-[#2db5a3] text-[#04171d] border border-[#5cd6c8] cursor-pointer'
+                          : isCosmic
+                            ? 'bg-[#130838] text-[#e9d5ff] border border-[#d946ef]/30 hover:border-[#38f2ff]/60 cursor-pointer'
+                            : 'bg-[#0b2333] text-[#c7e2e8] border border-[#5cd6c8]/20 hover:border-[#5cd6c8]/45 cursor-pointer'
+                  }`}
+                >
+                  {opt.locked && <Lock className="w-3 h-3 shrink-0" />}
+                  <span>{opt.label[lang]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p
+            className={`text-[11px] leading-snug ${
+              isInk ? 'text-[#35353a]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9cfd8]'
+            }`}
+          >
+            {gameMode === 'energy_aware'
+              ? lang === 'en'
+                ? 'Visit the Mitochondria before each mission to run the cellular oxidation mini-game and charge enough energy.'
+                : 'Antes de cada misión deberás ir a la mitocondria y jugar el minijuego de oxidación para reunir energía suficiente.'
+              : gameMode === 'problems'
+                ? lang === 'en'
+                  ? 'Defend the cell against viral invasion, external radiation DNA breaks, and trigger apoptosis to stop cancer.'
+                  : 'Defiende la célula ante invasión viral, ataques de radiación al ADN y coordina la apoptosis para evitar cáncer.'
+                : !problemsUnlocked
+                  ? lang === 'en'
+                    ? 'Explore freely and launch missions directly. Complete one Cell Division to unlock Crisis Mode.'
+                    : 'Explora libremente e inicia misiones al instante. Completa una división celular para desbloquear el Modo Problemas.'
+                  : lang === 'en'
+                    ? 'Explore freely and launch missions directly, or switch to Energy-Aware or Crisis Mode anytime.'
+                    : 'Explora libremente o cambia al modo Consciente de energía o Modo Problemas cuando quieras.'}
+          </p>
+        </div>
+
         {/* Primary Play / Resume / Start Over / Cell Division Actions */}
         {!confirmingReset ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -341,6 +486,22 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               >
                 <Sparkles className={`w-4 h-4 ${isCosmic ? 'text-[#08021c]' : 'text-[#fde047]'}`} />
                 <span>{t(UI_STRINGS.watchCellDivision, lang)}</span>
+              </button>
+            )}
+
+            {problemsUnlocked && (
+              <button
+                type="button"
+                data-testid="title-problems-mode-btn"
+                onClick={onOpenProblemsMode}
+                className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-lg font-display font-bold text-sm sm:text-base transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+                  isInk
+                    ? 'bg-[#e11d48] hover:bg-[#be123c] text-white border-2 border-[#111113] shadow-[4px_4px_0_#111113]'
+                    : 'bg-[#e11d48] hover:bg-[#f43f5e] text-white border border-[#fda4af]/55'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4 text-[#fde047]" />
+                <span>{lang === 'en' ? 'Crisis Mode' : 'Modo Problemas'}</span>
               </button>
             )}
 
