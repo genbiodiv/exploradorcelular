@@ -437,7 +437,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           {/* Drawer Body */}
           <div
             aria-hidden={!hudDrawerOpen}
-            className={`w-[min(340px,82vw)] flex flex-col gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-r-xl shadow-xl ${
+            className={`w-[min(340px,82vw)] max-h-[calc(100vh-8rem)] overflow-y-auto bio-scroll flex flex-col gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-r-xl shadow-xl ${
               isInk
                 ? 'bg-[#141418]/96 border-2 border-l-0 border-[#111113] text-[#f6f3ea] shadow-[4px_4px_0_rgba(17,17,19,0.28)]'
                 : isCosmic

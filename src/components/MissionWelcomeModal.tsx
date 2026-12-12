@@ -288,11 +288,11 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
       {/* Bottom-Anchored RPG Character Dialogue Box */}
       <div className="w-full max-w-2xl mx-auto">
         <div
-          className="rounded-xl bg-[#071620]/95 border shadow-2xl overflow-hidden"
+          className="max-h-[78vh] flex flex-col rounded-xl bg-[#071620]/95 border shadow-2xl overflow-hidden"
           style={{ borderColor: `${briefing.accentColor}66` }}
         >
           {/* RPG Speaker Nameplate Header */}
-          <div className="px-4 sm:px-6 pt-3.5 sm:pt-4 pb-2.5 border-b border-[#5cd6c8]/15 flex items-center justify-between gap-3">
+          <div className="shrink-0 px-4 sm:px-6 pt-3.5 sm:pt-4 pb-2.5 border-b border-[#5cd6c8]/15 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                 <h2
@@ -342,7 +342,7 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
           {/* Active Spoken RPG Dialogue Beat */}
           <div
             data-testid="rpg-dialogue-body"
-            className="px-4 sm:px-6 py-3.5 sm:py-4 min-h-[118px] sm:min-h-[130px] flex flex-col justify-center space-y-2.5"
+            className="flex-1 min-h-0 overflow-y-auto bio-scroll px-4 sm:px-6 py-3.5 sm:py-4 space-y-2.5"
           >
             <div
               className="text-xs font-semibold inline-flex items-center gap-1.5"
@@ -430,7 +430,7 @@ export const MissionWelcomeModal: React.FC<MissionWelcomeModalProps> = ({
           </div>
 
           {/* RPG Dialogue Actions Footer */}
-          <div className="px-4 sm:px-6 py-3 border-t border-[#5cd6c8]/15 bg-[#05111a] flex flex-wrap items-center justify-between gap-2">
+          <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-[#5cd6c8]/15 bg-[#05111a] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"

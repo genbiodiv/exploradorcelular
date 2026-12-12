@@ -60,7 +60,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       className="fixed inset-0 z-40 bg-[#040e16]/86 flex items-center justify-center p-4 pointer-events-auto"
     >
       <div className="w-full max-w-2xl max-h-[88vh] rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between">
+        <div className="shrink-0 px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between">
           <h2 className="font-display text-xl font-bold text-white">
             {t(UI_STRINGS.settings, lang)}
           </h2>
@@ -74,7 +74,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto bio-scroll space-y-6 text-sm text-[#dff4f7]">
+        <div className="flex-1 min-h-0 p-6 overflow-y-auto bio-scroll space-y-6 text-sm text-[#dff4f7]">
           {/* Language & Display */}
           <section className="space-y-3">
             <h3 className="font-display text-base font-semibold text-[#7ddcd1]">

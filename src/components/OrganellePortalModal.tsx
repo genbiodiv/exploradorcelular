@@ -34,7 +34,7 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
       className="fixed inset-0 z-30 bg-[#040e16]/85 flex items-center justify-center p-4 pointer-events-auto"
     >
       <div className="w-full max-w-2xl max-h-[88vh] rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#5cd6c8]/18 flex items-start justify-between gap-4">
+        <div className="shrink-0 px-6 py-4 border-b border-[#5cd6c8]/18 flex items-start justify-between gap-4">
           <div>
             <div className="text-xs font-medium" style={{ color: org.accentColor }}>
               {t(org.subtitle, lang)}
@@ -53,7 +53,7 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto bio-scroll space-y-5">
+        <div className="flex-1 min-h-0 p-6 overflow-y-auto bio-scroll space-y-5">
           <p className="text-sm text-[#bddae0] leading-relaxed">
             {t(org.description, lang)}
           </p>

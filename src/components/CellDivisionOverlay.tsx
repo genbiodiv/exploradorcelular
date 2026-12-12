@@ -134,7 +134,7 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
       {state.showCompletionCard ? (
         <div
           data-testid="cell-division-complete-card"
-          className="w-full max-w-2xl mx-auto pointer-events-auto rounded-xl bg-[#061724]/92 border border-[#34d399]/45 px-5 py-4 sm:px-6 sm:py-5 shadow-2xl space-y-4"
+          className="w-full max-w-2xl max-h-[54vh] overflow-y-auto bio-scroll mx-auto pointer-events-auto rounded-xl bg-[#061724]/92 border border-[#34d399]/45 px-5 py-4 sm:px-6 sm:py-5 shadow-2xl space-y-4"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

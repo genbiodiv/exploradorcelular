@@ -27,7 +27,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       role="dialog"
       data-testid="structure-reader-panel"
       aria-label={t(UI_STRINGS.scannerTitle, lang)}
-      className={`fixed bottom-28 right-4 z-30 w-[min(370px,92vw)] rounded-xl overflow-hidden shadow-2xl pointer-events-auto ${
+      className={`fixed bottom-28 right-4 z-30 w-[min(370px,92vw)] max-h-[calc(100vh-10rem)] flex flex-col rounded-xl overflow-hidden shadow-2xl pointer-events-auto ${
         isInk
           ? 'bg-[#fbf9f3] border-2 border-[#111113] text-[#111113] shadow-[4px_4px_0_#111113]'
           : isCosmic
@@ -37,14 +37,14 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
     >
       {showColorAwakened && (
         <div
-          className="h-1.5 w-full"
+          className="shrink-0 h-1.5 w-full"
           style={{
             background:
               'linear-gradient(90deg, #ec4899 0%, #f59e0b 25%, #10b981 50%, #06b6d4 75%, #8b5cf6 100%)',
           }}
         />
       )}
-      <div className="p-4">
+      <div className="flex-1 min-h-0 overflow-y-auto bio-scroll p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
             <Scan

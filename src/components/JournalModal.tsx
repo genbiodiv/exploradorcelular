@@ -52,7 +52,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
       className="fixed inset-0 z-30 bg-[#040e16]/85 flex items-center justify-center p-4 pointer-events-auto"
     >
       <div className="w-full max-w-3xl max-h-[88vh] rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between gap-4">
+        <div className="shrink-0 px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between gap-4">
           <h2 className="font-display text-xl font-bold text-white">
             {t(UI_STRINGS.journal, lang)}
           </h2>
@@ -67,7 +67,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
         </div>
 
         {/* Compact Single-Row Scrollable Mission Selector + All 13 Missions Overview */}
-        <div className="px-6 py-2.5 border-b border-[#5cd6c8]/15 flex items-center gap-2 overflow-x-auto bio-scroll">
+        <div className="shrink-0 px-6 py-2.5 border-b border-[#5cd6c8]/15 flex items-center gap-2 overflow-x-auto bio-scroll">
           <button
             type="button"
             onClick={() => setTab('curriculum')}
@@ -107,7 +107,7 @@ export const JournalModal: React.FC<JournalModalProps> = ({
           })}
         </div>
 
-        <div className="p-6 overflow-y-auto bio-scroll space-y-3">
+        <div className="flex-1 min-h-0 p-6 overflow-y-auto bio-scroll space-y-3">
           {selectedBp
             ? selectedBp.stages.map((stage) => {
                 const done = selectedDone || stage.index < selectedProgressIdx;

@@ -30,7 +30,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
       className="fixed inset-0 z-30 bg-[#040e16]/85 flex items-center justify-center p-4 pointer-events-auto"
     >
       <div className="w-full max-w-4xl max-h-[88vh] rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between">
+        <div className="shrink-0 px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between">
           <div>
             <h2 className="font-display text-xl font-bold text-white">
               {t(UI_STRINGS.atlas, lang)}
@@ -49,8 +49,8 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 flex-1 overflow-hidden">
-          <div className="md:col-span-5 border-b md:border-b-0 md:border-r border-[#5cd6c8]/15 overflow-y-auto bio-scroll p-3 space-y-1.5 max-h-56 md:max-h-none">
+        <div className="flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 overflow-y-auto md:overflow-hidden bio-scroll">
+          <div className="md:col-span-5 md:min-h-0 shrink-0 md:shrink border-b md:border-b-0 md:border-r border-[#5cd6c8]/15 overflow-y-auto bio-scroll p-3 space-y-1.5 max-h-56 md:max-h-none">
             {MOLECULAR_ATLAS.map((item) => {
               const unlocked = discoveredIds.includes(item.id);
               const active = item.id === selectedId;
@@ -85,7 +85,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
             })}
           </div>
 
-          <div className="md:col-span-7 p-6 overflow-y-auto bio-scroll">
+          <div className="md:col-span-7 md:min-h-0 p-6 overflow-y-auto bio-scroll">
             {isDiscovered ? (
               <div className="space-y-4">
                 <div className="text-xs font-medium" style={{ color: entry.accentColor }}>

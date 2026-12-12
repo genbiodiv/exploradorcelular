@@ -150,12 +150,19 @@ export function resetSaveData(): SaveData {
 }
 
 /**
+ * Returns true once the player has completed every playable campaign mission.
+ */
+export function hasCompletedAllMissions(save: SaveData): boolean {
+  const completedSet = new Set(save.completedMissions ?? []);
+  return PLAYABLE_MISSION_LIST.every((m) => completedSet.has(m.id));
+}
+
+/**
  * Returns true once the player has completed every playable mission AND collected every mission artifact.
  */
 export function hasCompletedAllMissionsAndArtifacts(save: SaveData): boolean {
-  const completedSet = new Set(save.completedMissions ?? []);
   const relicSet = new Set(save.collectedRelicIds ?? []);
-  const allMissionsDone = PLAYABLE_MISSION_LIST.every((m) => completedSet.has(m.id));
+  const allMissionsDone = hasCompletedAllMissions(save);
   const allArtifactsCollected = MISSION_REWARDS.every((r) => relicSet.has(r.relic.id));
   return allMissionsDone && allArtifactsCollected;
 }

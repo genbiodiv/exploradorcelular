@@ -23,6 +23,9 @@ body,
   color: #eaf6f8;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+}
+
+canvas {
   touch-action: none;
 }
 
@@ -66,7 +69,13 @@ html[data-aesthetic="cosmic_space"] .hud-text-shadow {
   font-size: calc(16px * var(--ui-scale));
 }
 
-/* Custom subtle scrollbars for modals */
+/* Custom subtle scrollbars and smooth touch/wheel scrolling for modals & text screens */
+.bio-scroll {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
 .bio-scroll::-webkit-scrollbar {
   width: 6px;
 }

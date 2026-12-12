@@ -127,7 +127,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
     >
       <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-xl bg-[#081a26] border border-[#5cd6c8]/32 overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#5cd6c8]/20 flex flex-wrap items-center justify-between gap-3 bg-[#0a2130]">
+        <div className="shrink-0 px-5 py-4 border-b border-[#5cd6c8]/20 flex flex-wrap items-center justify-between gap-3 bg-[#0a2130]">
           <div className="flex items-center gap-2.5">
             <Award className="w-5 h-5 text-[#fbbf24]" />
             <div>
@@ -152,7 +152,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="px-5 pt-3 pb-2 border-b border-[#5cd6c8]/15 flex items-center gap-2 bg-[#071722]">
+        <div className="shrink-0 px-5 pt-3 pb-2 border-b border-[#5cd6c8]/15 flex flex-wrap items-center gap-2 bg-[#071722]">
           <button
             type="button"
             data-testid="trove-tab-inventory"
@@ -201,9 +201,9 @@ export const TroveModal: React.FC<TroveModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 overflow-y-auto md:overflow-hidden bio-scroll">
           {/* Left selector grid / list */}
-          <div className="md:col-span-7 overflow-y-auto bio-scroll p-4 border-b md:border-b-0 md:border-r border-[#5cd6c8]/16">
+          <div className="md:col-span-7 md:min-h-0 shrink-0 md:shrink overflow-y-auto bio-scroll p-4 border-b md:border-b-0 md:border-r border-[#5cd6c8]/16">
             {tab === 'inventory' ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {MISSION_REWARDS.map((bundle) => {
@@ -301,7 +301,7 @@ export const TroveModal: React.FC<TroveModalProps> = ({
           </div>
 
           {/* Right detail panel */}
-          <div className="md:col-span-5 overflow-y-auto bio-scroll p-5 bg-[#071620]/70 space-y-4">
+          <div className="md:col-span-5 md:min-h-0 overflow-y-auto bio-scroll p-5 bg-[#071620]/70 space-y-4">
             {tab === 'inventory' ? (
               selectedRelicUnlocked ? (
                 <>

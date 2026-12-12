@@ -204,7 +204,7 @@ export const NarrativePrologueModal: React.FC<NarrativePrologueModalProps> = ({
       }`}
     >
       <div
-        className={`w-full max-w-3xl rounded-2xl overflow-hidden shadow-2xl ${
+        className={`w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden shadow-2xl ${
           isInk
             ? 'bg-[#fbf9f3] border-2 border-[#111113] text-[#111113] shadow-[6px_6px_0_#111113]'
             : isCosmic
@@ -214,7 +214,7 @@ export const NarrativePrologueModal: React.FC<NarrativePrologueModalProps> = ({
       >
         {/* Top chapter progress bar & skip */}
         <div
-          className={`px-5 sm:px-7 py-3.5 flex items-center justify-between gap-3 border-b ${
+          className={`shrink-0 px-5 sm:px-7 py-3.5 flex items-center justify-between gap-3 border-b ${
             isInk
               ? 'border-[#111113]/20 bg-[#f4f0e4]'
               : isCosmic
@@ -257,7 +257,7 @@ export const NarrativePrologueModal: React.FC<NarrativePrologueModalProps> = ({
         </div>
 
         {/* Main 2-column narrative stage */}
-        <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-5 sm:gap-7 p-5 sm:p-8 items-center">
+        <div className="flex-1 min-h-0 overflow-y-auto bio-scroll grid grid-cols-1 md:grid-cols-[240px_1fr] gap-5 sm:gap-7 p-5 sm:p-8 items-center">
           <div
             className={`flex flex-col items-center justify-center rounded-xl p-4 border ${
               isInk
@@ -342,7 +342,7 @@ export const NarrativePrologueModal: React.FC<NarrativePrologueModalProps> = ({
 
         {/* Footer step navigation */}
         <div
-          className={`px-5 sm:px-7 py-4 border-t flex items-center justify-between gap-3 ${
+          className={`shrink-0 px-5 sm:px-7 py-4 border-t flex items-center justify-between gap-3 ${
             isInk
               ? 'border-[#111113]/20 bg-[#f4f0e4]'
               : isCosmic

@@ -62,6 +62,10 @@ export const UI_STRINGS = {
     en: 'Replay Division',
     es: 'Volver a ver la división',
   },
+  replayAnimation: {
+    en: 'Replay Animation',
+    es: 'Volver a ver la animación',
+  },
   keepExploring: {
     en: 'Keep Exploring Cell',
     es: 'Seguir explorando',

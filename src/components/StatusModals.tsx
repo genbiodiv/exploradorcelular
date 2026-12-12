@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, Sparkles, GraduationCap } from 'lucide-react';
+import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, Sparkles, GraduationCap, Film } from 'lucide-react';
 import type { Language, WorldMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { MOLECULAR_ATLAS } from '../data/molecules';
@@ -41,7 +41,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
       aria-label={t(UI_STRINGS.pause, lang)}
       className="fixed inset-0 z-30 bg-[#040e16]/85 flex items-center justify-center p-4 pointer-events-auto"
     >
-      <div className="w-full max-w-md rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 p-6 space-y-5">
+      <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bio-scroll rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 p-6 space-y-5">
         <div>
           <div className="text-xs text-[#7ddcd1] font-medium">
             {worldMode === 'lobby' ? t(UI_STRINGS.cellLobby, lang) : t(UI_STRINGS.activeMission, lang)}
@@ -137,6 +137,7 @@ interface MissionCompleteModalProps {
   allCollected?: boolean;
   onReturnToLobby: () => void;
   onReplay: () => void;
+  onReplayAnimation?: () => void;
   onOpenTrove: (tab?: 'inventory' | 'concepts') => void;
   onTriggerCellDivision?: () => void;
 }
@@ -152,6 +153,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   allCollected = false,
   onReturnToLobby,
   onReplay,
+  onReplayAnimation,
   onOpenTrove,
   onTriggerCellDivision,
 }) => {
@@ -326,6 +328,17 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
             <Award className="w-4 h-4 text-[#fbbf24]" />
             <span>{t(UI_STRINGS.openTrove, lang)}</span>
           </button>
+          {onReplayAnimation && (
+            <button
+              type="button"
+              data-testid="replay-victory-animation-btn"
+              onClick={onReplayAnimation}
+              className="px-5 py-3 rounded-lg bg-[#102e42] hover:bg-[#19445f] border border-[#38bdf8]/45 text-sm font-semibold text-[#e0f2fe] inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Film className="w-4 h-4 text-[#38bdf8]" />
+              <span>{t(UI_STRINGS.replayAnimation, lang)}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onReplay}

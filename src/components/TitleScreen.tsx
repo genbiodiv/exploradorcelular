@@ -69,7 +69,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-7 md:p-10 pointer-events-none overflow-y-auto"
+      className="fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-7 md:p-10 pointer-events-auto overflow-y-auto bio-scroll"
       style={{ background: scrimBg }}
     >
       {/* Top bar: progress readout & compact utility controls */}
@@ -326,6 +326,24 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </span>
             </button>
 
+            {allCollected && (
+              <button
+                type="button"
+                data-testid="title-watch-division-btn"
+                onClick={onWatchCellDivision}
+                className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-lg font-display font-bold text-sm sm:text-base transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
+                  isInk
+                    ? 'bg-[#6d28d9] hover:bg-[#5b21b6] text-white border-2 border-[#111113] shadow-[4px_4px_0_#111113]'
+                    : isCosmic
+                      ? 'bg-[#38f2ff] hover:bg-[#67f6ff] text-[#08021c] border border-white/60'
+                      : 'bg-[#6d28d9] hover:bg-[#7c3aed] text-white border border-[#c4b5fd]/55'
+                }`}
+              >
+                <Sparkles className={`w-4 h-4 ${isCosmic ? 'text-[#08021c]' : 'text-[#fde047]'}`} />
+                <span>{t(UI_STRINGS.watchCellDivision, lang)}</span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="title-tutorial-btn"
@@ -357,22 +375,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               >
                 <RotateCcw className={`w-4 h-4 ${isInk ? 'text-[#111113]' : 'text-[#fbbf24]'}`} />
                 <span>{t(UI_STRINGS.startOver, lang)}</span>
-              </button>
-            )}
-
-            {allCollected && (
-              <button
-                type="button"
-                data-testid="title-watch-division-btn"
-                onClick={onWatchCellDivision}
-                className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-lg font-display font-bold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg ${
-                  isInk
-                    ? 'bg-[#fbf9f3] hover:bg-[#111113] text-[#111113] hover:text-[#fbf9f3] border-2 border-[#111113]'
-                    : 'bg-[#6d28d9] hover:bg-[#7c3aed] text-white border border-[#c4b5fd]/50'
-                }`}
-              >
-                <Sparkles className={`w-4 h-4 ${isInk ? 'text-current' : 'text-[#fde047]'}`} />
-                <span>{t(UI_STRINGS.watchCellDivision, lang)}</span>
               </button>
             )}
           </div>

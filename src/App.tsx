@@ -36,6 +36,7 @@ import {
   type SmoothedSensorLook,
 } from './engine/sensorNav';
 import {
+  hasCompletedAllMissions,
   hasCompletedAllMissionsAndArtifacts,
   loadSaveData,
   loadSettings,
@@ -935,6 +936,73 @@ export default function App() {
     });
   }, []);
 
+  // Replay the 3-Act 3D Mission Victory Celebration from the Mission Summary modal
+  const handleReplayVictoryAnimation = useCallback(() => {
+    const missionId = completionSnapshot.missionId;
+    const rewardBundle = getMissionReward(missionId);
+    if (!rewardBundle) return;
+
+    let replayFinished = false;
+    let fallbackInterval: number | null = null;
+    const finishReplay = () => {
+      if (replayFinished) return;
+      replayFinished = true;
+      window.clearTimeout(victoryFallbackTimerRef.current);
+      if (fallbackInterval !== null) {
+        window.clearInterval(fallbackInterval);
+        fallbackInterval = null;
+      }
+      victoryCompleteFnRef.current = null;
+      setScreenState('gameover');
+      setActiveOverlay('none');
+    };
+
+    window.clearTimeout(victoryFallbackTimerRef.current);
+    victoryCompleteFnRef.current = finishReplay;
+    setActiveOverlay('none');
+    setFeedback(null);
+    setScannedTarget(null);
+    setVictoryCelebrationState({
+      phase: 'recap',
+      progress: 0,
+      activeRecapStageIndex: 0,
+    });
+    setScreenState('victory_celebration');
+    bioAudio.playMissionComplete();
+
+    if (!rendererRef.current) {
+      const stagesLen = Math.max(1, getMissionBlueprint(missionId).stages.length);
+      const startMs = performance.now();
+      const totalMs = 6000;
+      fallbackInterval = window.setInterval(() => {
+        const p = Math.min(1, (performance.now() - startMs) / totalMs);
+        const phase = p < 0.44 ? 'recap' : p < 0.76 ? 'cascade' : 'orbit';
+        const activeRecapStageIndex = Math.min(
+          stagesLen - 1,
+          Math.floor((Math.min(p, 0.44) / 0.44) * stagesLen)
+        );
+        setVictoryCelebrationState({ phase, progress: p, activeRecapStageIndex });
+        if (p >= 1) finishReplay();
+      }, 100);
+      victoryFallbackTimerRef.current = window.setTimeout(finishReplay, totalMs + 300);
+      return;
+    }
+
+    victoryFallbackTimerRef.current = window.setTimeout(finishReplay, 36000);
+    try {
+      rendererRef.current.startVictoryCelebration(
+        rewardBundle.relic,
+        (snap) => {
+          setVictoryCelebrationState(snap);
+        },
+        finishReplay
+      );
+    } catch (err) {
+      console.warn('Victory celebration replay fallback:', err);
+      finishReplay();
+    }
+  }, [completionSnapshot.missionId]);
+
   // Enter any playable Molecular Labyrinth mission with magnification transition
   const handleStartMission = useCallback(
     (missionId: string, fromCheckpoint: boolean) => {
@@ -1177,7 +1245,8 @@ export default function App() {
   const lang = settings.language;
   const activeBlueprint = getMissionBlueprint(activeMissionId);
   const anyMissionDone = saveData.completedMissions.length > 0;
-  const allCollected = hasCompletedAllMissionsAndArtifacts(saveData);
+  const allMissionsCompleted = hasCompletedAllMissions(saveData);
+  const allCollected = hasCompletedAllMissionsAndArtifacts(saveData) || allMissionsCompleted;
   const hasAnyCheckpoint =
     saveData.geneToSignalCheckpoint > 0 ||
     Object.values(saveData.missionCheckpoints ?? {}).some((cp) => cp > 0) ||
@@ -1543,6 +1612,7 @@ export default function App() {
         allCollected={allCollected}
         onReturnToLobby={handleReturnToLobby}
         onReplay={() => handleStartMission(completionSnapshot.missionId, false)}
+        onReplayAnimation={handleReplayVictoryAnimation}
         onOpenTrove={(tab = 'inventory') => {
           setTroveInitialTab(tab);
           setTroveFocusMissionId(completionSnapshot.missionId);

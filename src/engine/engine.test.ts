@@ -90,6 +90,7 @@ import { UI_STRINGS } from '../i18n/translations';
 import {
   DEFAULT_SAVE,
   DEFAULT_SETTINGS,
+  hasCompletedAllMissions,
   hasCompletedAllMissionsAndArtifacts,
   resetSaveData,
 } from './storage';
@@ -1761,4 +1762,28 @@ test('dedicated 3D tutorial level is playable end-to-end, has valid atlas & boun
   assert.equal(getMissionSideQuestMeta(TUTORIAL_MISSION_ID).missionId, TUTORIAL_MISSION_ID);
   assert.ok(getMissionChallengePreviews(TUTORIAL_MISSION_ID).length >= 2);
 });
+
+test('hasCompletedAllMissions unlocks Watch Cell Division once all 13 missions are done and replayAnimation label is localized', () => {
+  assert.equal(UI_STRINGS.replayAnimation.es, 'Volver a ver la animación');
+  assert.equal(UI_STRINGS.replayAnimation.en, 'Replay Animation');
+  assert.equal(UI_STRINGS.watchCellDivision.es, 'Ver división celular');
+
+  const allMissionIds = PLAYABLE_MISSION_LIST.map((m) => m.id);
+  assert.equal(hasCompletedAllMissions(DEFAULT_SAVE), false);
+
+  const almostDone = {
+    ...DEFAULT_SAVE,
+    completedMissions: allMissionIds.slice(0, allMissionIds.length - 1),
+  };
+  assert.equal(hasCompletedAllMissions(almostDone), false);
+
+  const allDoneMissionsOnly = {
+    ...DEFAULT_SAVE,
+    completedMissions: allMissionIds,
+    collectedRelicIds: [],
+  };
+  assert.equal(hasCompletedAllMissions(allDoneMissionsOnly), true);
+  assert.equal(hasCompletedAllMissionsAndArtifacts(allDoneMissionsOnly), false);
+});
+
 

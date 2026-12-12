@@ -97,7 +97,7 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
       className="fixed inset-0 z-30 bg-[#040e16]/85 flex items-center justify-center p-4 pointer-events-auto"
     >
       <div className="w-full max-w-4xl max-h-[90vh] rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between gap-4">
+        <div className="shrink-0 px-5 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-xl font-bold text-white">
               {t(UI_STRINGS.map, lang)}
@@ -116,7 +116,7 @@ export const CellMapModal: React.FC<CellMapModalProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 flex-1 overflow-y-auto bio-scroll">
+        <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-y-auto bio-scroll">
           {/* Interactive Rotatable 3D Cell SVG Viewport */}
           <div
             className="md:col-span-7 p-4 flex flex-col items-center justify-center bg-[#06131c] border-b md:border-b-0 md:border-r border-[#5cd6c8]/15 cursor-grab active:cursor-grabbing select-none"

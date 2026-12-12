@@ -41,8 +41,8 @@ export const SensorCalibrationModal: React.FC<SensorCalibrationModalProps> = ({
       aria-label={t(UI_STRINGS.sensorCalibration, lang)}
       className="fixed inset-0 z-40 bg-[#040e16]/86 flex items-center justify-center p-4 pointer-events-auto"
     >
-      <div className="w-full max-w-lg rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between">
+      <div className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-xl bg-[#081a26] border border-[#5cd6c8]/30 overflow-hidden">
+        <div className="shrink-0 px-6 py-4 border-b border-[#5cd6c8]/18 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Compass className="w-5 h-5 text-[#fbbf24]" />
             <h2 className="font-display text-lg font-bold text-white">
@@ -59,7 +59,7 @@ export const SensorCalibrationModal: React.FC<SensorCalibrationModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 space-y-5 text-sm text-[#dff4f7]">
+        <div className="flex-1 min-h-0 overflow-y-auto bio-scroll p-6 space-y-5 text-sm text-[#dff4f7]">
           {/* Live Orientation Visualizer */}
           <div className="p-4 rounded-xl bg-[#06131c] border border-[#5cd6c8]/20 flex flex-col items-center">
             <svg viewBox="-60 -60 120 120" width="132" height="132">
