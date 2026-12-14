@@ -5,7 +5,7 @@ export const TERRAIN_LINEAR_SCALE = 3.16;
 
 export const LOBBY_CELL_RADIUS = 228;
 
-export const LOBBY_SPAWN_POS: Vec3 = { x: 0, y: 6.4, z: 78 };
+export const LOBBY_SPAWN_POS: Vec3 = { x: 0, y: 4.8, z: 78 };
 
 /**
  * Deterministic 3D sculpted cortical terrain elevation for the Living Cell Lobby.
@@ -86,8 +86,9 @@ export function getLabyrinthFloorHeight(
 
 /**
  * Computes fluid 3D swimming displacement vector from player look pitch/yaw and input axes.
- * Pressing W/S swims smoothly along the 3D gaze vector (dive when looking down, ascend when looking up),
- * while Space/Shift (or mobile Rise/Dive buttons) provide direct buoyancy thrust.
+ * When levelPitchDeadzoneRad > 0 (used in the open Living Cell Lobby), looking within that
+ * comfortable horizontal cone glides cleanly at level height without accidental floor-diving
+ * or sky-drifting, while steeper pitch or explicit Rise/Dive inputs smoothly swim in full 3D.
  */
 export function computeSwimVelocityTarget(
   yaw: number,
@@ -96,13 +97,24 @@ export function computeSwimVelocityTarget(
   moveStrafe: number,
   moveVertical: number,
   swimSpeed: number,
-  verticalSpeed: number
+  verticalSpeed: number,
+  levelPitchDeadzoneRad = 0
 ): Vec3 {
   const clampedPitch = Math.max(-1.18, Math.min(1.18, pitch));
-  const cosP = Math.cos(clampedPitch);
-  const sinP = Math.sin(clampedPitch);
+  let effectivePitch = clampedPitch;
+  if (levelPitchDeadzoneRad > 0) {
+    if (Math.abs(clampedPitch) <= levelPitchDeadzoneRad) {
+      effectivePitch = 0;
+    } else {
+      const sign = clampedPitch >= 0 ? 1 : -1;
+      effectivePitch = sign * (Math.abs(clampedPitch) - levelPitchDeadzoneRad);
+    }
+  }
 
-  // Forward direction follows 3D gaze so looking upward/downward lets you swim effortlessly through the cell volume
+  const cosP = Math.cos(effectivePitch);
+  const sinP = Math.sin(effectivePitch);
+
+  // Forward direction follows 3D gaze (level inside deadzone for effortless lobby walking)
   const fwdX = -Math.sin(yaw) * cosP;
   const fwdY = sinP * 0.85;
   const fwdZ = -Math.cos(yaw) * cosP;

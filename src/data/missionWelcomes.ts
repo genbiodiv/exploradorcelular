@@ -1,5 +1,6 @@
 import type { LocalizedText } from '../types/game';
 import { TUTORIAL_MISSION_ID, TUTORIAL_WELCOME } from './missionTutorial';
+import { OXIDATION_RUN_MISSION_ID, OXIDATION_RUN_WELCOME } from './missionOxidationRun';
 import { applyWelcomeModeCopy } from './missionModeCopy';
 
 export type ProteinPortraitKind =
@@ -352,9 +353,15 @@ export const MISSION_WELCOMES: MissionWelcomeBriefing[] = RAW_MISSION_WELCOMES.m
 const TIERED_TUTORIAL_WELCOME: MissionWelcomeBriefing =
   applyWelcomeModeCopy(TUTORIAL_WELCOME);
 
+const TIERED_OXIDATION_WELCOME: MissionWelcomeBriefing =
+  applyWelcomeModeCopy(OXIDATION_RUN_WELCOME);
+
 export function getMissionWelcome(missionId: string): MissionWelcomeBriefing {
   if (missionId === TUTORIAL_MISSION_ID) {
     return TIERED_TUTORIAL_WELCOME;
+  }
+  if (missionId === OXIDATION_RUN_MISSION_ID) {
+    return TIERED_OXIDATION_WELCOME;
   }
   return (
     MISSION_WELCOMES.find((w) => w.missionId === missionId) ?? MISSION_WELCOMES[0]

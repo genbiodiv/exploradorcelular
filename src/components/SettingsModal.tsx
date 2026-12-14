@@ -220,8 +220,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <p className="text-xs text-[#95bec9]">
                 {(settings.gameMode ?? 'standard') === 'energy_aware'
                   ? lang === 'en'
-                    ? 'Before each mission, visit the Mitochondria to run the oxidation mini-game and charge mission energy.'
-                    : 'Antes de cada misión debes ir a la mitocondria y completar el minijuego de oxidación para reunir energía.'
+                    ? 'Before each mission, enter the 3D Mitochondria oxidation chamber and use your tools to charge 100% energy.'
+                    : 'Antes de cada misión entra en la cámara 3D de oxidación mitocondrial y usa tus herramientas para cargar el 100 % de energía.'
                   : !problemsUnlocked
                     ? lang === 'en'
                       ? 'Complete one Cell Division to unlock Crisis Mode (viral invasion, radiation DNA repair, apoptosis).'

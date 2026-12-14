@@ -16,7 +16,9 @@ import {
 export class SceneAestheticStyler {
   private readonly inkHatchTexture: THREE.CanvasTexture;
   private readonly paperFloorTexture: THREE.CanvasTexture;
+  private readonly inkMembraneDomeTexture: THREE.CanvasTexture;
   private readonly cosmicFloorTexture: THREE.CanvasTexture;
+  private readonly cosmicMembraneDomeTexture: THREE.CanvasTexture;
   private readonly cosmicSkyTexture: THREE.CanvasTexture;
   private readonly inkToonGradient: THREE.DataTexture;
 
@@ -40,7 +42,9 @@ export class SceneAestheticStyler {
 
     this.inkHatchTexture = this.createInkHatchTexture(aniso);
     this.paperFloorTexture = this.createPaperFloorTexture(aniso);
+    this.inkMembraneDomeTexture = this.createInkMembraneDomeTexture(aniso);
     this.cosmicFloorTexture = this.createCosmicFloorTexture(aniso);
+    this.cosmicMembraneDomeTexture = this.createCosmicMembraneDomeTexture(aniso);
     this.cosmicSkyTexture = this.createCosmicSkyTexture(aniso);
 
     // 3-band crisp cel/ink gradient for graphic novel B&W shading
@@ -318,6 +322,304 @@ export class SceneAestheticStyler {
     return tex;
   }
 
+  /**
+   * Seamless 512x512 alpha-transparent engraved ink phospholipid bilayer texture for the
+   * enclosing plasma membrane dome in ink_paper mode. Lets the warm archival paper sky shine
+   * cleanly through while rendering crisp phospholipid headgroup rings, polygonal cortical
+   * spectrin lines, pore glyphs, and delicate pen stippling.
+   */
+  private createInkMembraneDomeTexture(aniso: number): THREE.CanvasTexture {
+    const SIZE = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    // Very light warm ink wash so the curved membrane envelope has subtle sculptural volume
+    ctx.fillStyle = 'rgba(24, 24, 30, 0.05)';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+
+    let seed = 6133;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    const drawWrap = (fn: (ox: number, oy: number) => void, x: number, y: number, margin: number) => {
+      const oxs = [0];
+      const oys = [0];
+      if (x < margin) oxs.push(SIZE);
+      if (x > SIZE - margin) oxs.push(-SIZE);
+      if (y < margin) oys.push(SIZE);
+      if (y > SIZE - margin) oys.push(-SIZE);
+      for (let i = 0; i < oxs.length; i++) {
+        for (let j = 0; j < oys.length; j++) {
+          fn(oxs[i], oys[j]);
+        }
+      }
+    };
+
+    // 1. Polygonal cortical spectrin / actin pen web (seamless toroidal lattice)
+    const gridN = 6;
+    const step = SIZE / gridN;
+    const nodes: Array<{ x: number; y: number }> = [];
+    for (let gx = 0; gx < gridN; gx++) {
+      for (let gy = 0; gy < gridN; gy++) {
+        nodes.push({
+          x: (gx + 0.16 + rand() * 0.68) * step,
+          y: (gy + 0.16 + rand() * 0.68) * step,
+        });
+      }
+    }
+
+    ctx.lineCap = 'round';
+    const maxEdge = step * 1.48;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        if (dx > SIZE * 0.5) dx -= SIZE;
+        if (dx < -SIZE * 0.5) dx += SIZE;
+        if (dy > SIZE * 0.5) dy -= SIZE;
+        if (dy < -SIZE * 0.5) dy += SIZE;
+        const dist = Math.hypot(dx, dy);
+        if (dist < maxEdge) {
+          const x2 = a.x + dx;
+          const y2 = a.y + dy;
+          const mx = (a.x + x2) * 0.5 + (dy / Math.max(1, dist)) * 6;
+          const my = (a.y + y2) * 0.5 - (dx / Math.max(1, dist)) * 6;
+          ctx.strokeStyle = (i + j) % 3 === 0 ? 'rgba(18, 18, 22, 0.58)' : 'rgba(26, 26, 32, 0.34)';
+          ctx.lineWidth = (i + j) % 3 === 0 ? 2.2 : 1.15;
+          for (const ox of [-SIZE, 0, SIZE]) {
+            for (const oy of [-SIZE, 0, SIZE]) {
+              if (a.x + ox < -90 || a.x + ox > SIZE + 90 || a.y + oy < -90 || a.y + oy > SIZE + 90) {
+                continue;
+              }
+              ctx.beginPath();
+              ctx.moveTo(a.x + ox, a.y + oy);
+              ctx.quadraticCurveTo(mx + ox, my + oy, x2 + ox, y2 + oy);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Packed phospholipid headgroup pen circles & double-crescent shading
+    for (let i = 0; i < 310; i++) {
+      const x = rand() * SIZE;
+      const y = rand() * SIZE;
+      const r = 6.5 + rand() * 11.5;
+      const weight = rand() > 0.72 ? 1.6 : 0.95;
+      const alpha = 0.24 + rand() * 0.3;
+      drawWrap(
+        (ox, oy) => {
+          const cx = x + ox;
+          const cy = y + oy;
+          ctx.strokeStyle = `rgba(16, 16, 20, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = weight;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Inner pen crescent for tactile 3D pebble relief
+          ctx.strokeStyle = `rgba(18, 18, 22, ${(alpha * 0.75).toFixed(2)})`;
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.68, 0.45, 2.35);
+          ctx.stroke();
+        },
+        x,
+        y,
+        r + 2
+      );
+    }
+
+    // 3. Etched transmembrane pore rings with tiny radial hatching ticks
+    for (let i = 0; i < 20; i++) {
+      const x = rand() * SIZE;
+      const y = rand() * SIZE;
+      const r = 12 + rand() * 12;
+      drawWrap(
+        (ox, oy) => {
+          const cx = x + ox;
+          const cy = y + oy;
+          ctx.strokeStyle = 'rgba(14, 14, 18, 0.64)';
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(18, 18, 24, 0.24)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.46, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(16, 16, 20, 0.45)';
+          ctx.lineWidth = 1.0;
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * r * 0.56, cy + Math.sin(a) * r * 0.56);
+            ctx.lineTo(cx + Math.cos(a) * r * 0.96, cy + Math.sin(a) * r * 0.96);
+            ctx.stroke();
+          }
+        },
+        x,
+        y,
+        r + 3
+      );
+    }
+
+    // 4. Fine botanical ink stipple dots across membrane surface
+    for (let i = 0; i < 1100; i++) {
+      const sx = rand() * SIZE;
+      const sy = rand() * SIZE;
+      const sr = 0.7 + rand() * 1.4;
+      ctx.fillStyle = `rgba(16, 16, 20, ${(0.18 + rand() * 0.34).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(16, 9);
+    tex.anisotropy = aniso;
+    return tex;
+  }
+
+  /**
+   * Seamless 512x512 luminous cosmic bilayer web texture for the plasma membrane dome
+   * in cosmic_space mode. Lets deep-space stars shine through glowing hexagonal/Voronoi
+   * membrane veins and sparkling lipid headgroup nodes.
+   */
+  private createCosmicMembraneDomeTexture(aniso: number): THREE.CanvasTexture {
+    const SIZE = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    ctx.fillStyle = 'rgba(42, 16, 96, 0.24)';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+
+    let seed = 8821;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    const drawWrap = (fn: (ox: number, oy: number) => void, x: number, y: number, margin: number) => {
+      const oxs = [0];
+      const oys = [0];
+      if (x < margin) oxs.push(SIZE);
+      if (x > SIZE - margin) oxs.push(-SIZE);
+      if (y < margin) oys.push(SIZE);
+      if (y > SIZE - margin) oys.push(-SIZE);
+      for (let i = 0; i < oxs.length; i++) {
+        for (let j = 0; j < oys.length; j++) {
+          fn(oxs[i], oys[j]);
+        }
+      }
+    };
+
+    // Glowing phospholipid bubbles
+    for (let i = 0; i < 290; i++) {
+      const x = rand() * SIZE;
+      const y = rand() * SIZE;
+      const r = 7 + rand() * 13;
+      const tint = i % 3;
+      drawWrap(
+        (ox, oy) => {
+          const cx = x + ox;
+          const cy = y + oy;
+          const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+          if (tint === 0) {
+            g.addColorStop(0, 'rgba(92, 240, 255, 0.45)');
+            g.addColorStop(0.65, 'rgba(124, 58, 237, 0.22)');
+            g.addColorStop(1, 'rgba(30, 10, 72, 0)');
+          } else if (tint === 1) {
+            g.addColorStop(0, 'rgba(232, 121, 249, 0.42)');
+            g.addColorStop(0.65, 'rgba(99, 102, 241, 0.20)');
+            g.addColorStop(1, 'rgba(30, 10, 72, 0)');
+          } else {
+            g.addColorStop(0, 'rgba(167, 139, 250, 0.40)');
+            g.addColorStop(0.65, 'rgba(56, 189, 248, 0.18)');
+            g.addColorStop(1, 'rgba(30, 10, 72, 0)');
+          }
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        },
+        x,
+        y,
+        r + 2
+      );
+    }
+
+    // Luminous Voronoi-like spectrin filaments
+    const gridN = 6;
+    const step = SIZE / gridN;
+    const nodes: Array<{ x: number; y: number }> = [];
+    for (let gx = 0; gx < gridN; gx++) {
+      for (let gy = 0; gy < gridN; gy++) {
+        nodes.push({
+          x: (gx + 0.18 + rand() * 0.64) * step,
+          y: (gy + 0.18 + rand() * 0.64) * step,
+        });
+      }
+    }
+
+    const maxEdge = step * 1.48;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        if (dx > SIZE * 0.5) dx -= SIZE;
+        if (dx < -SIZE * 0.5) dx += SIZE;
+        if (dy > SIZE * 0.5) dy -= SIZE;
+        if (dy < -SIZE * 0.5) dy += SIZE;
+        const dist = Math.hypot(dx, dy);
+        if (dist < maxEdge) {
+          const x2 = a.x + dx;
+          const y2 = a.y + dy;
+          ctx.strokeStyle =
+            (i + j) % 2 === 0 ? 'rgba(56, 242, 255, 0.52)' : 'rgba(244, 114, 255, 0.44)';
+          ctx.lineWidth = 2.0;
+          for (const ox of [-SIZE, 0, SIZE]) {
+            for (const oy of [-SIZE, 0, SIZE]) {
+              if (a.x + ox < -90 || a.x + ox > SIZE + 90 || a.y + oy < -90 || a.y + oy > SIZE + 90) {
+                continue;
+              }
+              ctx.beginPath();
+              ctx.moveTo(a.x + ox, a.y + oy);
+              ctx.lineTo(x2 + ox, y2 + oy);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(15, 8);
+    tex.anisotropy = aniso;
+    return tex;
+  }
+
   private createCosmicSkyTexture(aniso: number): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -449,8 +751,15 @@ export class SceneAestheticStyler {
 
   public tick(dt: number, aesthetic: VisualAestheticMode): void {
     this.cosmicBackdropGroup.visible = aesthetic === 'cosmic_space';
-    if (aesthetic === 'cosmic_space' && this.cosmicStarPoints) {
-      this.cosmicStarPoints.rotation.y += dt * 0.014;
+    if (aesthetic === 'cosmic_space') {
+      if (this.cosmicStarPoints) {
+        this.cosmicStarPoints.rotation.y += dt * 0.014;
+      }
+      this.cosmicMembraneDomeTexture.offset.x = (this.cosmicMembraneDomeTexture.offset.x + dt * 0.0022) % 1;
+      this.cosmicMembraneDomeTexture.offset.y = (this.cosmicMembraneDomeTexture.offset.y + dt * 0.0008) % 1;
+    } else if (aesthetic === 'ink_paper') {
+      this.inkMembraneDomeTexture.offset.x = (this.inkMembraneDomeTexture.offset.x + dt * 0.0018) % 1;
+      this.inkMembraneDomeTexture.offset.y = (this.inkMembraneDomeTexture.offset.y + dt * 0.0006) % 1;
     }
   }
 
@@ -517,6 +826,11 @@ export class SceneAestheticStyler {
               : (obj.userData.__aestheticIdx = this.meshCounter++);
           obj.material = idx % 2 === 0 ? this.cosmicLineCyanMat : this.cosmicLineMagentaMat;
         }
+        return;
+      }
+
+      if (obj instanceof THREE.Points) {
+        this.stylePoints(obj, aesthetic);
         return;
       }
 
@@ -641,6 +955,55 @@ export class SceneAestheticStyler {
     inst.material = inst.userData.__cosmicMaterial;
   }
 
+  private stylePoints(pts: THREE.Points, aesthetic: VisualAestheticMode): void {
+    if (!pts.userData.__origMaterial) {
+      pts.userData.__origMaterial = pts.material;
+    }
+    const orig = pts.userData.__origMaterial as THREE.PointsMaterial;
+    if (aesthetic === 'scientific') {
+      pts.material = orig;
+      return;
+    }
+    if (aesthetic === 'ink_paper') {
+      if (!pts.userData.__inkMaterial) {
+        const mat = new THREE.PointsMaterial({
+          color: 0x1a1a22,
+          map: orig.map ?? null,
+          size: (orig.size ?? 0.92) * 0.78,
+          sizeAttenuation: orig.sizeAttenuation,
+          vertexColors: false,
+          transparent: true,
+          opacity: 0.58,
+          alphaTest: 0.02,
+          depthWrite: false,
+          blending: THREE.NormalBlending,
+        });
+        this.createdMaterials.add(mat);
+        pts.userData.__inkMaterial = mat;
+      }
+      pts.material = pts.userData.__inkMaterial;
+      return;
+    }
+    // cosmic_space
+    if (!pts.userData.__cosmicMaterial) {
+      const mat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        map: orig.map ?? null,
+        size: (orig.size ?? 1.0) * 1.15,
+        sizeAttenuation: orig.sizeAttenuation,
+        vertexColors: orig.vertexColors,
+        transparent: true,
+        opacity: 0.92,
+        alphaTest: 0.02,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      this.createdMaterials.add(mat);
+      pts.userData.__cosmicMaterial = mat;
+    }
+    pts.material = pts.userData.__cosmicMaterial;
+  }
+
   private createInkMaterialForMesh(
     mesh: THREE.Mesh,
     origMat: THREE.Material,
@@ -664,12 +1027,13 @@ export class SceneAestheticStyler {
       return { mat: floorMat, decision: null, attachOutline: false };
     }
 
-    // 2. Outer cell membrane dome -> delicate translucent ink veil so interior stays crisp white paper
+    // 2. Outer cell membrane dome -> engraved translucent phospholipid bilayer ink texture over crisp paper sky
     if (role === 'dome') {
       const domeMat = new THREE.MeshBasicMaterial({
-        color: 0x18181c,
+        color: 0xffffff,
+        map: this.inkMembraneDomeTexture,
         transparent: true,
-        opacity: 0.11,
+        opacity: 0.72,
         side: THREE.BackSide,
         depthWrite: false,
       });
@@ -860,13 +1224,17 @@ export class SceneAestheticStyler {
 
     if (role === 'dome') {
       const domeMat = new THREE.MeshStandardMaterial({
-        color: 0x7c3aed,
-        emissive: new THREE.Color(0x3b82f6),
-        emissiveIntensity: 0.46,
-        roughness: 0.16,
-        metalness: 0.2,
+        color: 0xffffff,
+        map: this.cosmicMembraneDomeTexture,
+        bumpMap: anyOrig.bumpMap ?? null,
+        bumpScale: 0.8,
+        emissive: new THREE.Color(0x6d28d9),
+        emissiveMap: this.cosmicMembraneDomeTexture,
+        emissiveIntensity: 0.65,
+        roughness: 0.24,
+        metalness: 0.18,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.54,
         side: THREE.BackSide,
         depthWrite: false,
       });
@@ -931,7 +1299,9 @@ export class SceneAestheticStyler {
   public dispose(): void {
     this.inkHatchTexture.dispose();
     this.paperFloorTexture.dispose();
+    this.inkMembraneDomeTexture.dispose();
     this.cosmicFloorTexture.dispose();
+    this.cosmicMembraneDomeTexture.dispose();
     this.cosmicSkyTexture.dispose();
     this.inkToonGradient.dispose();
     for (const mat of Object.values(this.inkOutlineMaterials)) {

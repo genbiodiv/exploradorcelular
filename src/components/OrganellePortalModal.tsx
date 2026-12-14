@@ -98,18 +98,18 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
                 {organelleId === 'mitochondria'
                   ? energyAwareCharged
                     ? lang === 'en'
-                      ? 'Your oxidation cycles are complete! You can now launch any cellular mission—or replay the oxidation mini-game anytime.'
-                      : '¡Completaste los ciclos de oxidación! Ya puedes iniciar cualquier misión celular o volver a jugar el minijuego.'
+                      ? 'Your 3D oxidation run is complete! You can now launch any cellular mission—or run the 3D mitochondrial oxidation chamber again anytime.'
+                      : '¡Completaste el recorrido 3D de oxidación! Ya puedes iniciar cualquier misión celular o volver a entrar en la cámara de oxidación.'
                     : lang === 'en'
-                      ? 'You are at the Mitochondria! Complete the cellular oxidation mini-game to charge enough energy for your next mission.'
-                      : '¡Estás en la mitocondria! Completa el minijuego de oxidación celular para reunir energía suficiente para tu próxima misión.'
+                      ? 'You are at the Mitochondria! Enter the 3D Mitochondrial Oxidation Chamber and use your tools [2–5] across 4 stations to charge 100% mission energy.'
+                      : '¡Estás en la mitocondria! Entra en la cámara 3D de oxidación y usa tus herramientas [2–5] en 4 estaciones para cargar al 100 % tu energía.'
                   : energyAwareCharged
                     ? lang === 'en'
                       ? 'Mitochondrial oxidation complete — you have enough energy to launch a mission here.'
                       : 'Oxidación mitocondrial lista: tienes energía suficiente para iniciar una misión aquí.'
                     : lang === 'en'
-                      ? 'Every mission needs fresh energy from oxidation. Travel to the Mitochondria and complete the oxidation mini-game before starting.'
-                      : 'Cada misión necesita energía fresca producida por oxidación. Ve a la mitocondria y completa el minijuego de oxidación antes de empezar.'}
+                      ? 'Every mission needs fresh energy from oxidation. Travel to the Mitochondria and run the 3D oxidation chamber before starting.'
+                      : 'Cada misión necesita energía fresca producida por oxidación. Ve a la mitocondria y recorre la cámara 3D de oxidación antes de empezar.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 {organelleId === 'mitochondria' ? (
@@ -123,11 +123,11 @@ export const OrganellePortalModal: React.FC<OrganellePortalModalProps> = ({
                     <span>
                       {energyAwareCharged
                         ? lang === 'en'
-                          ? 'Replay Oxidation Mini-Game'
-                          : 'Volver a jugar oxidación'
+                          ? 'Replay 3D Oxidation Run'
+                          : 'Repetir recorrido 3D de oxidación'
                         : lang === 'en'
-                          ? 'Play Cellular Oxidation Mini-Game'
-                          : 'Jugar minijuego de oxidación'}
+                          ? 'Enter 3D Oxidation Chamber'
+                          : 'Entrar a la cámara 3D de oxidación'}
                     </span>
                   </button>
                 ) : !energyAwareCharged ? (

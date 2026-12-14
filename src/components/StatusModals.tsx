@@ -1,12 +1,13 @@
 import React from 'react';
-import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, Sparkles, GraduationCap, Film } from 'lucide-react';
-import type { Language, WorldMode } from '../types/game';
+import { Play, Sliders, Compass, Home, RotateCcw, ArrowLeft, Award, BookMarked, Sparkles, GraduationCap, Film, Zap } from 'lucide-react';
+import type { Language, LocalizedText, WorldMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
 import { MOLECULAR_ATLAS } from '../data/molecules';
 import { getMissionBlueprint, PLAYABLE_MISSION_LIST } from '../data/missionRegistry';
 import { getMissionReward } from '../data/rewardsTrove';
 import { getNarrativeProgressBeat } from '../data/narrative';
 import { TUTORIAL_MISSION_ID } from '../data/missionTutorial';
+import { OXIDATION_RUN_MISSION_ID } from '../data/missionOxidationRun';
 
 interface PauseModalProps {
   open: boolean;
@@ -135,6 +136,8 @@ interface MissionCompleteModalProps {
   discoveredCount: number;
   completedMissionCount?: number;
   allCollected?: boolean;
+  pendingMissionTitle?: LocalizedText | null;
+  onContinuePendingMission?: () => void;
   onReturnToLobby: () => void;
   onReplay: () => void;
   onReplayAnimation?: () => void;
@@ -151,6 +154,8 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
   discoveredCount,
   completedMissionCount = 1,
   allCollected = false,
+  pendingMissionTitle = null,
+  onContinuePendingMission,
   onReturnToLobby,
   onReplay,
   onReplayAnimation,
@@ -159,6 +164,7 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
 }) => {
   if (!open) return null;
   const isTutorial = missionId === TUTORIAL_MISSION_ID;
+  const isOxidationRun = missionId === OXIDATION_RUN_MISSION_ID;
   const blueprint = getMissionBlueprint(missionId);
   const reward = getMissionReward(missionId);
   const totalStages = blueprint.stages.length;
@@ -179,12 +185,43 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bio-scroll rounded-xl bg-[#081a26] border border-[#34d399]/45 p-6 md:p-8 space-y-5">
         <div>
           <div className="text-xs font-medium text-[#34d399]">
-            {isTutorial ? t(UI_STRINGS.tutorialBadge, lang) : t(blueprint.subtitle, lang)}
+            {isTutorial
+              ? t(UI_STRINGS.tutorialBadge, lang)
+              : isOxidationRun
+                ? lang === 'en'
+                  ? 'Energy-Aware Mode · 100% Mitochondrial Charge Complete'
+                  : 'Modo Energía · Carga mitocondrial al 100 % completada'
+                : t(blueprint.subtitle, lang)}
           </div>
           <h2 className="font-display text-3xl font-extrabold text-white mt-1">
             {t(blueprint.title, lang)} — {t(UI_STRINGS.completed, lang)}
           </h2>
         </div>
+
+        {isOxidationRun && (
+          <div
+            data-testid="oxidation-charged-banner"
+            className="rounded-lg bg-[#231b09] border border-[#fbbf24]/55 px-4 py-3 flex items-center gap-3 text-xs text-[#fef3c7]"
+          >
+            <Zap className="w-5 h-5 text-[#fbbf24] shrink-0" />
+            <div className="leading-relaxed">
+              <strong className="text-white block">
+                {lang === 'en'
+                  ? 'Cellular Energy Reserve: 100% Charged!'
+                  : '¡Reserva de energía celular cargada al 100 %!'}
+              </strong>
+              <span>
+                {pendingMissionTitle
+                  ? lang === 'en'
+                    ? `You are ready to launch "${t(pendingMissionTitle, lang)}" right now, or return to the Cell Lobby.`
+                    : `Ya puedes iniciar «${t(pendingMissionTitle, lang)}» ahora mismo o volver al interior de la célula.`
+                  : lang === 'en'
+                    ? 'Return to the Cell Lobby and launch any cellular mission with full energy.'
+                    : 'Vuelve al interior de la célula e inicia cualquier misión con energía completa.'}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Acquired Inventory Relic & Concept Trove Addition */}
         <div className="space-y-2.5">
@@ -300,6 +337,21 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
         </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
+          {isOxidationRun && pendingMissionTitle && onContinuePendingMission && (
+            <button
+              type="button"
+              data-testid="complete-launch-pending-mission-btn"
+              onClick={onContinuePendingMission}
+              className="px-6 py-3 rounded-lg bg-[#fbbf24] hover:bg-[#fcd34d] text-[#04171d] font-display font-bold text-sm inline-flex items-center gap-2 cursor-pointer shadow-lg"
+            >
+              <Zap className="w-4 h-4" />
+              <span>
+                {lang === 'en'
+                  ? `Launch: ${t(pendingMissionTitle, lang)}`
+                  : `Iniciar: ${t(pendingMissionTitle, lang)}`}
+              </span>
+            </button>
+          )}
           {allCollected && onTriggerCellDivision && (
             <button
               type="button"

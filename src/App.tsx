@@ -102,6 +102,7 @@ import {
   tickPowerUps,
 } from './engine/powerUps';
 import { TUTORIAL_MISSION_ID } from './data/missionTutorial';
+import { OXIDATION_RUN_MISSION_ID } from './data/missionOxidationRun';
 
 type ActiveOverlay =
   | 'none'
@@ -574,14 +575,20 @@ export default function App() {
 
         // Persist per-mission checkpoint, mastery stats, Inventory Relic, and Concept Trove entry FIRST
         // so visual hiccups can never block saving or mission completion.
-        // Tutorial runs stay cleanly separate from the 13 core campaign missions & artifacts!
+        // Tutorial & 3D Oxidation runs stay cleanly separate from the 13 core campaign missions & artifacts!
         const curMissionId = result.nextState.missionId;
         const isTutorialMission = curMissionId === TUTORIAL_MISSION_ID;
+        const isOxidationRun = curMissionId === OXIDATION_RUN_MISSION_ID;
+        const isNonCampaignRun = isTutorialMission || isOxidationRun;
         const rewardBundle = result.feedback.missionCompleted
           ? getMissionReward(curMissionId)
           : null;
+        if (isOxidationRun && result.feedback.missionCompleted) {
+          energyAwareChargedRef.current = true;
+          setEnergyAwareCharged(true);
+        }
         setSaveData((prev) => {
-          if (isTutorialMission) {
+          if (isNonCampaignRun) {
             const nextSave: SaveData = {
               ...prev,
               totalInteractions: prev.totalInteractions + 1,
@@ -635,10 +642,10 @@ export default function App() {
         // Mission victory! Launch 3-Act 3D Pathway Recap, 3D Schematic Cascade & 360° Hero Orbit
         if (result.feedback.missionCompleted && rewardBundle) {
           bioAudio.playMissionComplete();
-          const nextCompletedList = isTutorialMission
+          const nextCompletedList = isNonCampaignRun
             ? saveRef.current.completedMissions
             : Array.from(new Set([...saveRef.current.completedMissions, curMissionId]));
-          const nextRelicsList = isTutorialMission
+          const nextRelicsList = isNonCampaignRun
             ? saveRef.current.collectedRelicIds ?? []
             : Array.from(
                 new Set([...(saveRef.current.collectedRelicIds ?? []), rewardBundle.relic.id])
@@ -649,7 +656,7 @@ export default function App() {
             collectedRelicIds: nextRelicsList,
           };
           const completedAllNow =
-            !isTutorialMission && hasCompletedAllMissionsAndArtifacts(projectedSave);
+            !isNonCampaignRun && hasCompletedAllMissionsAndArtifacts(projectedSave);
 
           setCompletionSnapshot({
             missionId: curMissionId,
@@ -657,7 +664,7 @@ export default function App() {
             totalAttempts: result.nextState.totalAttempts,
             discoveredCount: saveRef.current.discoveredAtlasIds.length,
           });
-          if (!isTutorialMission) {
+          if (!isNonCampaignRun) {
             try {
               rendererRef.current?.setCompletedMissions(nextCompletedList);
             } catch (err) {
@@ -1197,35 +1204,43 @@ export default function App() {
   const handleStartMission = useCallback(
     (missionId: string, fromCheckpoint: boolean) => {
       if (!isPlayableMissionId(missionId)) return;
-      const blueprint = getMissionBlueprint(missionId);
+
+      const isSpecialRun =
+        missionId === TUTORIAL_MISSION_ID || missionId === OXIDATION_RUN_MISSION_ID;
+      let effectiveMissionId = missionId;
+      let effectiveFromCheckpoint = fromCheckpoint;
+
+      if (!isSpecialRun && settingsRef.current.gameMode === 'energy_aware') {
+        if (!energyAwareChargedRef.current) {
+          // Queue the requested mission and enter the playable 3D Mitochondrial Oxidation Run!
+          setPendingEnergyMissionId(missionId);
+          setWaypointOrganelleId('mitochondria');
+          rendererRef.current?.setWaypointOrganelle('mitochondria');
+          effectiveMissionId = OXIDATION_RUN_MISSION_ID;
+          effectiveFromCheckpoint = false;
+        } else {
+          // Consume the mitochondrial energy charge for this mission so the next mission requires recharging
+          energyAwareChargedRef.current = false;
+          setEnergyAwareCharged(false);
+          setPendingEnergyMissionId(null);
+        }
+      }
+
+      const blueprint = getMissionBlueprint(effectiveMissionId);
       const savedCp =
-        saveRef.current.missionCheckpoints?.[missionId] ??
-        (missionId === 'from-gene-to-signal' ? saveRef.current.geneToSignalCheckpoint : 0);
-      const startIdx = fromCheckpoint
+        saveRef.current.missionCheckpoints?.[effectiveMissionId] ??
+        (effectiveMissionId === 'from-gene-to-signal'
+          ? saveRef.current.geneToSignalCheckpoint
+          : 0);
+      const startIdx = effectiveFromCheckpoint
         ? Math.min(savedCp, blueprint.stages.length - 1)
         : 0;
       const stageDef = blueprint.stages[startIdx];
 
-      const isTutorial = missionId === TUTORIAL_MISSION_ID;
-      if (!isTutorial && settingsRef.current.gameMode === 'energy_aware') {
-        if (!energyAwareChargedRef.current) {
-          setPendingEnergyMissionId(missionId);
-          setWaypointOrganelleId('mitochondria');
-          rendererRef.current?.setWaypointOrganelle('mitochondria');
-          rendererRef.current?.navigateNearOrganelle('mitochondria');
-          setActiveOverlay('oxidation');
-          return;
-        }
-        // Consume the mitochondrial energy charge for this mission so the next mission requires recharging
-        energyAwareChargedRef.current = false;
-        setEnergyAwareCharged(false);
-        setPendingEnergyMissionId(null);
-      }
-
       setActiveOverlay('none');
       setScannedTarget(null);
       setFeedback(null);
-      setActiveMissionId(missionId);
+      setActiveMissionId(effectiveMissionId);
       bioAudio.playMagnifyWarp(true);
       setTransitionBanner(
         `${t(blueprint.title, settingsRef.current.language)} · ${t(UI_STRINGS.magnifyEnter, settingsRef.current.language)}`
@@ -1238,7 +1253,7 @@ export default function App() {
 
       const freshCellular = blueprint.createInitialCellular(false);
       const runtime = createMissionRuntime(
-        missionId,
+        effectiveMissionId,
         blueprint.createEntities(),
         blueprint.stages.length,
         freshCellular,
@@ -1263,7 +1278,7 @@ export default function App() {
         setScreenState('playing');
         window.setTimeout(() => {
           setTransitionBanner(null);
-          if (!fromCheckpoint) {
+          if (!effectiveFromCheckpoint) {
             setWelcomeIsRevisit(false);
             setActiveOverlay('welcome');
           }
@@ -1803,7 +1818,7 @@ export default function App() {
         onStartMission={handleStartMission}
         onStartOxidationMinigame={(pendingMissionId) => {
           setPendingEnergyMissionId(pendingMissionId ?? null);
-          setActiveOverlay('oxidation');
+          handleStartMission(OXIDATION_RUN_MISSION_ID, false);
         }}
         onNavigateToMitochondria={handleNavigateToMitochondria}
         onClose={() => setActiveOverlay('none')}
@@ -1897,6 +1912,24 @@ export default function App() {
         discoveredCount={completionSnapshot.discoveredCount}
         completedMissionCount={saveData.completedMissions.length}
         allCollected={allCollected}
+        pendingMissionTitle={
+          completionSnapshot.missionId === OXIDATION_RUN_MISSION_ID &&
+          pendingEnergyMissionId &&
+          isPlayableMissionId(pendingEnergyMissionId)
+            ? getMissionBlueprint(pendingEnergyMissionId).title
+            : null
+        }
+        onContinuePendingMission={
+          completionSnapshot.missionId === OXIDATION_RUN_MISSION_ID &&
+          pendingEnergyMissionId &&
+          isPlayableMissionId(pendingEnergyMissionId)
+            ? () => {
+                const targetMission = pendingEnergyMissionId;
+                setPendingEnergyMissionId(null);
+                handleStartMission(targetMission, false);
+              }
+            : undefined
+        }
         onReturnToLobby={handleReturnToLobby}
         onReplay={() => handleStartMission(completionSnapshot.missionId, false)}
         onReplayAnimation={handleReplayVictoryAnimation}

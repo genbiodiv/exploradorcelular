@@ -70,6 +70,12 @@ import {
   TUTORIAL_MISSION_ID,
   TUTORIAL_STAGES,
 } from './missionTutorial';
+import {
+  createOxidationRunEntities,
+  OXIDATION_RUN_INITIAL_CELLULAR,
+  OXIDATION_RUN_MISSION_ID,
+  OXIDATION_RUN_STAGES,
+} from './missionOxidationRun';
 import { applyMissionModeCopy } from './missionModeCopy';
 import { applyEntityModeCopy } from './entitySupplyModeCopy';
 
@@ -425,13 +431,72 @@ export const TUTORIAL_MISSION_BLUEPRINT: PlayableMissionBlueprint = createSpacio
   createInitialCellular: () => ({ ...TUTORIAL_INITIAL_CELLULAR }),
 });
 
+export const OXIDATION_RUN_BLUEPRINT: PlayableMissionBlueprint = createSpaciousBlueprint({
+  id: OXIDATION_RUN_MISSION_ID,
+  title: {
+    en: 'Mitochondrial Oxidation Run',
+    es: 'Recorrido de oxidación mitocondrial',
+    simple: {
+      en: 'Power Plant Charge Run',
+      es: 'Recorrido de recarga en la central',
+    },
+    process: {
+      en: 'Cellular Oxidation Charge Run',
+      es: 'Recorrido de oxidación celular',
+    },
+  },
+  shortTitle: {
+    en: 'Oxidation Run',
+    es: 'Oxidación 3D',
+    simple: { en: 'Energy Charge', es: 'Recarga' },
+    process: { en: 'Oxidation Run', es: 'Oxidación' },
+  },
+  subtitle: {
+    en: 'Mitochondrial Cristae · Pyruvate Import → Fuel Oxidation → O₂ Electron Chain → ATP Synthase',
+    es: 'Crestas mitocondriales · Entrada de piruvato → Oxidación → Cadena con O₂ → ATP sintasa',
+    simple: {
+      en: 'Power Plant · Sugar In → Release Sparks → Oxygen & Dam → Spin Energy Wheel',
+      es: 'Central de energía · Entra azúcar → Salen chispas → Oxígeno y presa → Rueda de energía',
+    },
+    process: {
+      en: 'Mitochondria · Fuel Import → Fuel Oxidation → Oxygen Electron Relay → Rotary Energy Synthesis',
+      es: 'Mitocondria · Entrada de combustible → Oxidación → Relevo al oxígeno → Síntesis rotatoria',
+    },
+  },
+  completionSummary: {
+    en: 'You imported pyruvate fuel into the mitochondrial matrix, oxidized it to load high-energy NADH carriers, channeled electrons onto O₂ to pump protons across the cristae, and spun F₀F₁ ATP Synthase to reach 100% mission energy!',
+    es: 'Introdujiste piruvato en la matriz mitocondrial, lo oxidaste para cargar portadores NADH, canalizaste electrones hasta el O₂ para bombear protones y giraste la ATP sintasa F₀F₁ hasta alcanzar el 100 % de energía.',
+    simple: {
+      en: 'You brought sugar fuel into the power plant, shook loose energy sparks, handed them to oxygen to fill the energy dam, and spun the golden wheel to charge your cell to 100%!',
+      es: 'Metiste el combustible de azúcar en la central, liberaste chispas de energía, las entregaste al oxígeno para llenar la presa y giraste la rueda dorada hasta cargar la célula al 100 %.',
+    },
+    process: {
+      en: 'You guided pyruvate into the matrix, drove fuel oxidation to load electron carriers, passed electrons onto oxygen to build proton pressure, and spun the rotary turbine to charge 100% mission energy.',
+      es: 'Llevaste piruvato a la matriz, impulsaste su oxidación para cargar electrones, entregaste electrones al oxígeno para acumular protones y giraste la turbina rotatoria hasta el 100 % de energía.',
+    },
+  },
+  organelleIds: ['mitochondria'],
+  biome: 'mitochondria_cristae',
+  accentColor: '#f5b942',
+  rawStages: OXIDATION_RUN_STAGES,
+  createRawEntities: createOxidationRunEntities,
+  createInitialCellular: () => ({ ...OXIDATION_RUN_INITIAL_CELLULAR }),
+});
+
 export function getMissionBlueprint(missionId: string): PlayableMissionBlueprint {
   if (missionId === TUTORIAL_MISSION_ID) {
     return TUTORIAL_MISSION_BLUEPRINT;
+  }
+  if (missionId === OXIDATION_RUN_MISSION_ID) {
+    return OXIDATION_RUN_BLUEPRINT;
   }
   return PLAYABLE_MISSIONS[missionId] ?? PLAYABLE_MISSIONS['from-gene-to-signal'];
 }
 
 export function isPlayableMissionId(missionId: string): boolean {
-  return missionId === TUTORIAL_MISSION_ID || missionId in PLAYABLE_MISSIONS;
+  return (
+    missionId === TUTORIAL_MISSION_ID ||
+    missionId === OXIDATION_RUN_MISSION_ID ||
+    missionId in PLAYABLE_MISSIONS
+  );
 }

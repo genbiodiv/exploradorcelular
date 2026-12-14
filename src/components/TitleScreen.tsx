@@ -433,8 +433,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             {gameMode === 'energy_aware'
               ? lang === 'en'
-                ? 'Visit the Mitochondria before each mission to run the cellular oxidation mini-game and charge enough energy.'
-                : 'Antes de cada misión deberás ir a la mitocondria y jugar el minijuego de oxidación para reunir energía suficiente.'
+                ? 'Before each mission, enter the 3D Mitochondria chamber and run a 4-step oxidation course to charge 100% energy.'
+                : 'Antes de cada misión entra en la mitocondria en 3D y completa 4 estaciones de oxidación para cargar el 100 % de energía.'
               : gameMode === 'problems'
                 ? lang === 'en'
                   ? 'Defend the cell against viral invasion, external radiation DNA breaks, and trigger apoptosis to stop cancer.'

@@ -319,6 +319,8 @@ function getTemplateKeysForMission(missionId: string): string[] {
   switch (missionId) {
     case 'tutorial-first-steps':
       return ['sugar_atp_cache', 'misfolded_clump'];
+    case 'mitochondrial-oxidation-run':
+      return ['sugar_importer', 'misfolded_clump'];
     case 'from-gene-to-signal':
       return ['sugar_atp_cache', 'misfolded_clump', 'protein_synthesis_pod'];
     case 'energy-crisis':

@@ -96,6 +96,18 @@ import {
   type ProteinNpcHandle,
 } from './proteinNpcBuilder';
 import { getZoomDirection, getZoomSpec } from '../engine/zoomScale';
+import {
+  AMBIENT_MACRO_MAX,
+  AMBIENT_MICRO_MAX,
+  AMBIENT_PRIMARY_MAX,
+  computeMembraneUvDrift,
+  computeMicroMotePosition,
+  generateAmbientParticleSeeds,
+  generateMicroMoteSeeds,
+  getCytosolParticleBudgets,
+  type AmbientPolyParticleSeed,
+  type MicroMoteSeed,
+} from '../engine/cytosolParticles';
 import type { ProteinPortraitKind } from '../data/missionWelcomes';
 import type { MissionRelic } from '../data/rewardsTrove';
 import type { VictoryCelebrationHudState } from '../components/VictoryCelebrationOverlay';
@@ -154,9 +166,10 @@ const _upAxis = new THREE.Vector3(0, 1, 0);
 const _beamQuat = new THREE.Quaternion();
 const _avatarOrigin = new THREE.Vector3();
 const _avatarForward = new THREE.Vector3();
+const _moteScratch: Vec3 = { x: 0, y: 0, z: 0 };
 
 const CELL_RADIUS = LOBBY_CELL_RADIUS;
-const AMBIENT_COUNT = 240;
+const AMBIENT_COUNT = AMBIENT_PRIMARY_MAX;
 const BURST_COUNT = 56;
 
 const TOOL_HEX_COLORS: Record<MolecularToolId, number> = {
@@ -264,7 +277,13 @@ export class CellWorldRenderer {
   private lastWheelZoomMs = 0;
 
   private ambientMesh!: THREE.InstancedMesh;
-  private ambientBaseData: Array<{ x: number; y: number; z: number; phase: number; speed: number; scale: number }> = [];
+  private ambientBaseData: AmbientPolyParticleSeed[] = [];
+  private ambientMacroMesh!: THREE.InstancedMesh;
+  private ambientMacroData: AmbientPolyParticleSeed[] = [];
+  private ambientMicroPoints!: THREE.Points;
+  private ambientMicroData: MicroMoteSeed[] = [];
+  private ambientMicroPosArray!: Float32Array;
+  private ambientMicroActiveCount = AMBIENT_MICRO_MAX;
   private burstMesh!: THREE.InstancedMesh;
   private burstParticles: BurstParticle[] = [];
   private actionBeamMesh!: THREE.Mesh;
@@ -720,8 +739,8 @@ export class CellWorldRenderer {
       vertexColors: true,
       map: this.textures.floorCytoplasmAlbedo,
       bumpMap: this.textures.membraneBump,
-      bumpScale: 0.28,
-      roughness: 0.68,
+      bumpScale: 0.42,
+      roughness: 0.66,
       metalness: 0.1,
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -752,17 +771,20 @@ export class CellWorldRenderer {
       this.lobbyGroup.add(ringTube);
     }
 
-    // 2. Translucent Plasma Membrane Double-Bilayer Enclosing Sphere
-    const domeGeo = new THREE.SphereGeometry(CELL_RADIUS, 36, 22);
+    // 2. Translucent Plasma Membrane Double-Bilayer Enclosing Sphere (high-detail tiled lipid headgroups + cortical spectrin web)
+    const domeGeo = new THREE.SphereGeometry(CELL_RADIUS, 48, 30);
     const domeMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: this.textures.membraneAlbedo,
       bumpMap: this.textures.membraneBump,
-      bumpScale: 0.25,
-      roughness: 0.34,
-      metalness: 0.1,
+      bumpScale: 1.15,
+      roughnessMap: this.textures.membraneRoughness,
+      roughness: 0.54,
+      metalness: 0.14,
+      emissive: new THREE.Color(0x0d506b),
+      emissiveIntensity: 0.36,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.56,
       side: THREE.BackSide,
       depthWrite: false,
     });
@@ -1017,49 +1039,114 @@ export class CellWorldRenderer {
   }
 
   private buildAmbientParticles(): void {
-    const geo = new THREE.IcosahedronGeometry(0.18, 0);
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x7dd3fc,
-      emissive: 0x164e63,
-      emissiveIntensity: 0.5,
-      roughness: 0.3,
-      metalness: 0.1,
-    });
-    this.ambientMesh = new THREE.InstancedMesh(geo, mat, AMBIENT_COUNT);
-    this.ambientMesh.frustumCulled = false;
-
     const palette = [
       new THREE.Color(0x5cd6c8),
       new THREE.Color(0xf5b942),
       new THREE.Color(0x8b7cf6),
       new THREE.Color(0x38bdf8),
       new THREE.Color(0xf97316),
+      new THREE.Color(0x34d399),
     ];
 
-    let seed = 9187;
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
+    // Layer 1: Primary floating metabolites, ATP & small vesicles (icosahedra)
+    const geo = new THREE.IcosahedronGeometry(0.22, 0);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x164e63,
+      emissiveIntensity: 0.55,
+      roughness: 0.28,
+      metalness: 0.12,
+    });
+    this.ambientMesh = new THREE.InstancedMesh(geo, mat, AMBIENT_COUNT);
+    this.ambientMesh.frustumCulled = false;
 
+    this.ambientBaseData = generateAmbientParticleSeeds(
+      AMBIENT_COUNT,
+      CELL_RADIUS,
+      9187,
+      0.58,
+      1.85
+    );
     for (let i = 0; i < AMBIENT_COUNT; i++) {
-      const r = 12 + rand() * 185;
-      const theta = rand() * Math.PI * 2;
-      const y = 2.0 + rand() * 44;
-      this.ambientBaseData.push({
-        x: Math.cos(theta) * r,
-        y,
-        z: Math.sin(theta) * r,
-        phase: rand() * Math.PI * 2,
-        speed: 0.32 + rand() * 0.62,
-        scale: 0.78 + rand() * 1.15,
-      });
-      this.ambientMesh.setColorAt(i, palette[i % palette.length]);
+      this.ambientMesh.setColorAt(i, palette[this.ambientBaseData[i].paletteIdx % palette.length]);
     }
     if (this.ambientMesh.instanceColor) {
       this.ambientMesh.instanceColor.needsUpdate = true;
     }
     this.scene.add(this.ambientMesh);
+
+    // Layer 2: Floating folded polypeptides, enzymes & signaling rods (capsules)
+    const macroGeo = new THREE.CapsuleGeometry(0.14, 0.36, 4, 8);
+    const macroMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x1e3a5f,
+      emissiveIntensity: 0.48,
+      roughness: 0.32,
+      metalness: 0.18,
+    });
+    this.ambientMacroMesh = new THREE.InstancedMesh(macroGeo, macroMat, AMBIENT_MACRO_MAX);
+    this.ambientMacroMesh.frustumCulled = false;
+
+    this.ambientMacroData = generateAmbientParticleSeeds(
+      AMBIENT_MACRO_MAX,
+      CELL_RADIUS,
+      19423,
+      0.72,
+      1.95
+    );
+    for (let i = 0; i < AMBIENT_MACRO_MAX; i++) {
+      this.ambientMacroMesh.setColorAt(
+        i,
+        palette[(this.ambientMacroData[i].paletteIdx + 2) % palette.length]
+      );
+    }
+    if (this.ambientMacroMesh.instanceColor) {
+      this.ambientMacroMesh.instanceColor.needsUpdate = true;
+    }
+    this.scene.add(this.ambientMacroMesh);
+
+    // Layer 3: High-density drifting cytosolic ion, sugar & water-solute mote cloud (Points)
+    this.ambientMicroData = generateMicroMoteSeeds(AMBIENT_MICRO_MAX, CELL_RADIUS, 27419);
+    this.ambientMicroPosArray = new Float32Array(AMBIENT_MICRO_MAX * 3);
+    const microColors = new Float32Array(AMBIENT_MICRO_MAX * 3);
+    for (let i = 0; i < AMBIENT_MICRO_MAX; i++) {
+      const s = this.ambientMicroData[i];
+      this.ambientMicroPosArray[i * 3] = s.x;
+      this.ambientMicroPosArray[i * 3 + 1] = Math.max(1.2, s.y);
+      this.ambientMicroPosArray[i * 3 + 2] = s.z;
+      const col = palette[s.paletteIdx % palette.length];
+      microColors[i * 3] = col.r;
+      microColors[i * 3 + 1] = col.g;
+      microColors[i * 3 + 2] = col.b;
+    }
+    const microGeo = new THREE.BufferGeometry();
+    microGeo.setAttribute('position', new THREE.BufferAttribute(this.ambientMicroPosArray, 3));
+    microGeo.setAttribute('color', new THREE.BufferAttribute(microColors, 3));
+    const microMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      map: this.textures.particleSprite,
+      size: 0.92,
+      sizeAttenuation: true,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.84,
+      alphaTest: 0.02,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.ambientMicroPoints = new THREE.Points(microGeo, microMat);
+    this.ambientMicroPoints.frustumCulled = false;
+    this.scene.add(this.ambientMicroPoints);
+
+    // Apply initial graphics-preset / software-WebGL particle budgets immediately
+    const initialBudgets = getCytosolParticleBudgets(
+      this.settings.graphicsPreset,
+      this.isSoftwareGl
+    );
+    this.ambientMesh.count = initialBudgets.primaryCount;
+    this.ambientMacroMesh.count = initialBudgets.macroCount;
+    this.ambientMicroActiveCount = initialBudgets.microCount;
+    microGeo.setDrawRange(0, initialBudgets.microCount);
   }
 
   private buildBurstParticles(): void {
@@ -3115,7 +3202,7 @@ export class CellWorldRenderer {
       rawPos.x = 0;
       rawPos.z = org.position.z + approachDist;
     }
-    this.playerPos = resolveLobbyCollision(rawPos, 1.1, CELL_RADIUS, this.organelleColliders);
+    this.playerPos = resolveLobbyCollision(rawPos, 1.1, CELL_RADIUS, this.organelleColliders, 1.8, 48.0);
     this.playerVel = { x: 0, y: 0, z: 0 };
     this.playerYaw = Math.atan2(
       -(org.position.x - this.playerPos.x),
@@ -3248,6 +3335,12 @@ export class CellWorldRenderer {
     if (this.ambientMesh) {
       this.aestheticStyler.applyToSubtree(this.ambientMesh, mode);
     }
+    if (this.ambientMacroMesh) {
+      this.aestheticStyler.applyToSubtree(this.ambientMacroMesh, mode);
+    }
+    if (this.ambientMicroPoints) {
+      this.aestheticStyler.applyToSubtree(this.ambientMicroPoints, mode);
+    }
   }
 
   public updateSettings(next: GameSettings): void {
@@ -3274,10 +3367,17 @@ export class CellWorldRenderer {
     if (this.missionGuideBeacon) {
       this.missionGuideBeacon.visible = next.showNavAssist;
     }
-    // Scale ambient particle visibility by graphics preset
+    // Scale all three cytosolic particle layers cleanly by graphics preset
+    const budgets = getCytosolParticleBudgets(next.graphicsPreset, this.isSoftwareGl);
     if (this.ambientMesh) {
-      const presetCounts = { low: 80, medium: 150, high: 210, ultra: AMBIENT_COUNT };
-      this.ambientMesh.count = presetCounts[next.graphicsPreset];
+      this.ambientMesh.count = budgets.primaryCount;
+    }
+    if (this.ambientMacroMesh) {
+      this.ambientMacroMesh.count = budgets.macroCount;
+    }
+    if (this.ambientMicroPoints) {
+      this.ambientMicroActiveCount = budgets.microCount;
+      this.ambientMicroPoints.geometry.setDrawRange(0, budgets.microCount);
     }
   }
 
@@ -4380,7 +4480,8 @@ export class CellWorldRenderer {
         moveX,
         moveY,
         swimSpeed,
-        vertSpeed
+        vertSpeed,
+        this.worldMode === 'lobby' ? 0.36 : 0.2
       );
 
       // Exponential hydrodynamic drag so movement glides smoothly like swimming through cytosol
@@ -4402,12 +4503,20 @@ export class CellWorldRenderer {
         };
 
         if (this.worldMode === 'lobby') {
+          // Gently hug sculpted cytosolic contours when walking near the floor without explicit vertical thrust
+          if (Math.abs(moveY) < 0.05 && Math.abs(pitchTotal) <= 0.36) {
+            const targetEyeY = getLobbyFloorHeight(desired.x, desired.z) + 2.6;
+            if (desired.y <= targetEyeY + 4.5) {
+              desired.y += (targetEyeY - desired.y) * Math.min(1, dt * 4.5);
+            }
+          }
           this.playerPos = resolveLobbyCollision(
             desired,
             1.1,
             CELL_RADIUS,
             this.organelleColliders,
-            58
+            1.8,
+            48.0
           );
         } else {
           this.playerPos = resolveLabyrinthCollision(
@@ -4609,22 +4718,65 @@ export class CellWorldRenderer {
       }
     }
 
-    // 4. Floating Cytoplasmic Instanced Molecules
-    const count = this.ambientMesh.count;
-    for (let i = 0; i < count; i++) {
+    // 3b. Gentle fluid-mosaic UV drift across the enclosing plasma membrane bilayer
+    if (motionScale > 0) {
+      const uvDrift = computeMembraneUvDrift(this.elapsedSec, motionScale);
+      this.textures.membraneAlbedo.offset.set(uvDrift.u, uvDrift.v);
+      this.textures.membraneBump.offset.set(uvDrift.u, uvDrift.v);
+      this.textures.membraneRoughness.offset.set(uvDrift.u, uvDrift.v);
+    }
+
+    // 4. Multi-Layer Floating Cytoplasmic Particles (Metabolites, Polypeptides, and Cytosolic Solute Motes)
+    const isMission = this.worldMode === 'mission';
+    const primaryCount = this.ambientMesh.count;
+    for (let i = 0; i < primaryCount; i++) {
       const b = this.ambientBaseData[i];
-      const wave = this.elapsedSec * b.speed + b.phase;
+      const wave = this.elapsedSec * b.speed * motionScale + b.phase;
       _dummy.position.set(
-        b.x + Math.sin(wave) * 0.9,
-        b.y + Math.cos(wave * 1.2) * 0.65,
-        (this.worldMode === 'mission' ? b.z - 40 : b.z) + Math.cos(wave * 0.8) * 0.9
+        b.x + Math.sin(wave) * b.driftRadius,
+        b.y + Math.cos(wave * 1.2) * (b.driftRadius * 0.7),
+        (isMission ? b.z - 40 : b.z) + Math.cos(wave * 0.8) * b.driftRadius
       );
-      _dummy.rotation.set(wave * 0.4, wave * 0.6, 0);
+      _dummy.rotation.set(wave * 0.42, wave * 0.65, wave * 0.22);
       _dummy.scale.setScalar(b.scale);
       _dummy.updateMatrix();
       this.ambientMesh.setMatrixAt(i, _dummy.matrix);
     }
     this.ambientMesh.instanceMatrix.needsUpdate = true;
+
+    const macroCount = this.ambientMacroMesh.count;
+    for (let i = 0; i < macroCount; i++) {
+      const m = this.ambientMacroData[i];
+      const wave = this.elapsedSec * m.speed * 0.82 * motionScale + m.phase;
+      _dummy.position.set(
+        m.x + Math.cos(wave * 0.9) * m.driftRadius * 1.1,
+        m.y + Math.sin(wave * 1.05) * m.driftRadius * 0.65,
+        (isMission ? m.z - 40 : m.z) + Math.sin(wave * 0.75) * m.driftRadius * 1.1
+      );
+      _dummy.rotation.set(wave * 0.55 + m.phase, wave * 0.4, wave * 0.35);
+      _dummy.scale.setScalar(m.scale);
+      _dummy.updateMatrix();
+      this.ambientMacroMesh.setMatrixAt(i, _dummy.matrix);
+    }
+    this.ambientMacroMesh.instanceMatrix.needsUpdate = true;
+
+    const microCount = this.ambientMicroActiveCount;
+    for (let i = 0; i < microCount; i++) {
+      computeMicroMotePosition(
+        this.ambientMicroData[i],
+        this.playerPos,
+        this.elapsedSec,
+        motionScale,
+        isMission,
+        _moteScratch
+      );
+      const idx3 = i * 3;
+      this.ambientMicroPosArray[idx3] = _moteScratch.x;
+      this.ambientMicroPosArray[idx3 + 1] = _moteScratch.y;
+      this.ambientMicroPosArray[idx3 + 2] = _moteScratch.z;
+    }
+    (this.ambientMicroPoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate =
+      true;
 
     // 5. Directed Molecular Action Beam & Expanding Shockwave Ring
     if (this.actionBeamLife > 0) {
@@ -5059,7 +5211,7 @@ export class CellWorldRenderer {
     this.aestheticStyler.dispose();
     this.textures.dispose();
     this.scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line) {
         obj.geometry?.dispose();
         if (Array.isArray(obj.material)) {
           obj.material.forEach((m) => m.dispose());

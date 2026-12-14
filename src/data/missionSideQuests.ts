@@ -13,6 +13,10 @@ import {
   type OuterRingSpec,
 } from './../engine/collision';
 import { TUTORIAL_MISSION_ID, TUTORIAL_SIDE_QUEST_META } from './missionTutorial';
+import {
+  OXIDATION_RUN_MISSION_ID,
+  OXIDATION_RUN_SIDE_QUEST_META,
+} from './missionOxidationRun';
 import { applySideQuestMetaModeCopy } from './entitySupplyModeCopy';
 
 export interface MissionSideQuestMeta {
@@ -1760,8 +1764,10 @@ export function getMissionSideQuestMeta(missionId: string): MissionSideQuestMeta
   const raw =
     missionId === TUTORIAL_MISSION_ID
       ? TUTORIAL_SIDE_QUEST_META
-      : (SIDE_QUEST_CONFIGS[missionId]?.meta ??
-        SIDE_QUEST_CONFIGS['from-gene-to-signal'].meta);
+      : missionId === OXIDATION_RUN_MISSION_ID
+        ? OXIDATION_RUN_SIDE_QUEST_META
+        : (SIDE_QUEST_CONFIGS[missionId]?.meta ??
+          SIDE_QUEST_CONFIGS['from-gene-to-signal'].meta);
   return applySideQuestMetaModeCopy(raw);
 }
 
@@ -1770,7 +1776,9 @@ export function createMissionSideQuestEntities(
   overrideRing?: OuterRingSpec
 ): MoleculeEntity[] {
   const cfg =
-    SIDE_QUEST_CONFIGS[missionId] ?? SIDE_QUEST_CONFIGS['from-gene-to-signal'];
+    missionId === OXIDATION_RUN_MISSION_ID
+      ? SIDE_QUEST_CONFIGS['energy-crisis']
+      : (SIDE_QUEST_CONFIGS[missionId] ?? SIDE_QUEST_CONFIGS['from-gene-to-signal']);
   const activeRing = overrideRing ?? cfg.ring;
   const positions = computeOuterRingPositions(activeRing);
   const total = cfg.stations.length;

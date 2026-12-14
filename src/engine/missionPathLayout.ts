@@ -156,6 +156,13 @@ const MISSION_PATH_CONFIGS: Record<string, MissionArchetypeConfig> = {
     lateralScale: 1.18,
     elevationScale: 1.18,
   },
+  'mitochondrial-oxidation-run': {
+    archetype: 'serpentine_s',
+    handedness: 1,
+    stageSpacing: 10.5 * S,
+    lateralScale: 0.45,
+    elevationScale: 0.85,
+  },
 };
 
 function round2(n: number): number {

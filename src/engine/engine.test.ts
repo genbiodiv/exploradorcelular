@@ -10,6 +10,18 @@ import {
   evaluateMolecularInteraction,
 } from './molecularEngine';
 import {
+  AMBIENT_MACRO_MAX,
+  AMBIENT_MICRO_MAX,
+  AMBIENT_PRIMARY_MAX,
+  LOCAL_MOTE_SPAN_XZ,
+  computeMembraneUvDrift,
+  computeMicroMotePosition,
+  generateAmbientParticleSeeds,
+  generateMicroMoteSeeds,
+  getCytosolParticleBudgets,
+  wrapAroundCenter,
+} from './cytosolParticles';
+import {
   ENERGY_CRISIS_ZONES,
   GARBAGE_CLEANUP_ZONES,
   GENE_TO_SIGNAL_ZONES,
@@ -67,6 +79,7 @@ import {
   TERRAIN_LINEAR_SCALE,
 } from './topology';
 import { TUTORIAL_MISSION_ID } from '../data/missionTutorial';
+import { OXIDATION_RUN_MISSION_ID } from '../data/missionOxidationRun';
 import {
   POWERUP_ORDER,
   POWERUP_SPECS,
@@ -2202,7 +2215,150 @@ test('Cell Division animation is slower and drives enriched cellular components,
     }
   }
 });
+test('Lobby collision keeps player grounded at eye level (never ceiling-snapping) and swim pitch deadzone enables smooth level gliding', () => {
+  // Spawn starts at comfortable eye level above floor
+  const floorAtSpawn = getLobbyFloorHeight(LOBBY_SPAWN_POS.x, LOBBY_SPAWN_POS.z);
+  assert.ok(
+    LOBBY_SPAWN_POS.y >= floorAtSpawn + 1.5 && LOBBY_SPAWN_POS.y <= floorAtSpawn + 8.0,
+    `Lobby spawn Y (${LOBBY_SPAWN_POS.y}) should be near eye level above floor (${floorAtSpawn})`
+  );
 
+  // Moving forward from spawn with explicit minClearance=1.8 and maxY=48.0 must NEVER teleport to 58m ceiling!
+  const colliders = ORGANELLES.map((o) => ({ id: o.id, position: o.position, radius: o.radius * 0.85 }));
+  const stepped = resolveLobbyCollision(
+    { x: LOBBY_SPAWN_POS.x, y: LOBBY_SPAWN_POS.y, z: LOBBY_SPAWN_POS.z - 2.0 },
+    1.1,
+    LOBBY_CELL_RADIUS,
+    colliders,
+    1.8,
+    48.0
+  );
+  assert.ok(
+    stepped.y < 12.0 && stepped.y >= getLobbyFloorHeight(stepped.x, stepped.z) + 1.79,
+    `Expected grounded Lobby Y near 4–6m, got ${stepped.y}`
+  );
 
+  // Swimming forward within the horizontal pitch deadzone (0.36 rad) glides completely level at full speed
+  const levelVel = computeSwimVelocityTarget(0, -0.22, 1, 0, 0, 18.0, 10.0, 0.36);
+  assert.equal(levelVel.y, 0, 'Small downward/upward gaze inside pitch deadzone must glide cleanly level');
+  assert.ok(Math.abs(levelVel.z + 18.0) < 0.01, `Expected full forward speed -18, got ${levelVel.z}`);
 
+  // Pitching steeply beyond the deadzone smoothly climbs/dives in 3D
+  const climbVel = computeSwimVelocityTarget(0, 0.85, 1, 0, 0, 18.0, 10.0, 0.36);
+  assert.ok(climbVel.y > 4.0, `Steep upward pitch should swim upward smoothly, got vy=${climbVel.y}`);
+});
+
+test('3D Mitochondrial Oxidation Run plays end-to-end with core molecular tools, stays isolated from 13-mission division count, and keeps simple/process modes jargon-free', () => {
+  assert.equal(PLAYABLE_MISSION_LIST.length, 13, '3D Oxidation Run must not inflate the 13 core campaign missions');
+  assert.equal(isPlayableMissionId(OXIDATION_RUN_MISSION_ID), true);
+
+  const bp = getMissionBlueprint(OXIDATION_RUN_MISSION_ID);
+  assert.equal(bp.id, OXIDATION_RUN_MISSION_ID);
+  assert.equal(bp.biome, 'mitochondria_cristae');
+  assert.equal(bp.stages.length, 4);
+
+  const entities = bp.createEntities();
+  const atlasIds = new Set(MOLECULAR_ATLAS.map((a) => a.id));
+  for (const e of entities) {
+    assert.equal(
+      isInsideZones(e.position.x, e.position.z, bp.zones),
+      true,
+      `Oxidation Run entity ${e.id} out of walkable bounds`
+    );
+    assert.ok(atlasIds.has(e.atlasId), `Oxidation Run entity ${e.id} unknown atlasId ${e.atlasId}`);
+  }
+
+  // Play all 4 stations sequentially using standard molecular tools [5 -> 3 -> 2 -> 4]
+  let runtime = createMissionRuntime(
+    bp.id,
+    entities,
+    bp.stages.length,
+    bp.createInitialCellular(false)
+  );
+  let sawCompleted = false;
+  for (const stage of bp.stages) {
+    const target = runtime.entities.find((e) => e.id === stage.targetEntityId);
+    assert.ok(target, `Missing target ${stage.targetEntityId}`);
+    const res = evaluateMolecularInteraction(runtime, target.id, target.requiredTool);
+    assert.equal(res.feedback.ok, true, `Oxidation stage ${stage.index + 1} failed: ${res.feedback.message.en}`);
+    runtime = res.nextState;
+    if (stage.index === bp.stages.length - 1) {
+      sawCompleted = Boolean(res.feedback.missionCompleted);
+    }
+  }
+  assert.equal(sawCompleted, true);
+  assert.equal(runtime.completed, true);
+  assert.ok(runtime.cellular.atp >= 95, `Completing oxidation run should refill ATP near 100%, got ${runtime.cellular.atp}`);
+
+  // Verify welcome, reward, side-quest metadata, and contextual power-up pods
+  assert.equal(getMissionWelcome(OXIDATION_RUN_MISSION_ID).missionId, OXIDATION_RUN_MISSION_ID);
+  assert.equal(getMissionReward(OXIDATION_RUN_MISSION_ID).missionId, OXIDATION_RUN_MISSION_ID);
+  assert.equal(getMissionSideQuestMeta(OXIDATION_RUN_MISSION_ID).missionId, OXIDATION_RUN_MISSION_ID);
+  assert.ok(getMissionChallengePreviews(OXIDATION_RUN_MISSION_ID).length >= 2);
+
+  // Confirm zero raw gene/complex leaks in Simple & Process modes
+  const FORBIDDEN_OX = /(?<!\p{L})(?:MPC1|MPC2|PDH|NADH|FADH₂|FADH2|F₀F₁|Cytochrome|Citocromo)(?!\p{L})/iu;
+  for (const st of bp.stages) {
+    for (const lang of ['en', 'es'] as const) {
+      for (const mode of ['simple', 'process'] as const) {
+        const combined = `${t(st.title, lang, mode)} ${t(st.objective, lang, mode)} ${t(st.biologyNote, lang, mode)}`;
+        assert.equal(
+          FORBIDDEN_OX.test(combined),
+          false,
+          `Unexpected molecular jargon in Oxidation Run (${mode}/${lang}): ${combined}`
+        );
+      }
+    }
+  }
+});
+
+test('cytosolic particle layers scale cleanly by graphics preset, stay inside the plasma dome, wrap around player, and drift membrane UVs', () => {
+  const low = getCytosolParticleBudgets('low', false);
+  const ultra = getCytosolParticleBudgets('ultra', false);
+  const sw = getCytosolParticleBudgets('ultra', true);
+  assert.ok(low.primaryCount < ultra.primaryCount && ultra.primaryCount === AMBIENT_PRIMARY_MAX);
+  assert.ok(low.macroCount < ultra.macroCount && ultra.macroCount === AMBIENT_MACRO_MAX);
+  assert.ok(low.microCount < ultra.microCount && ultra.microCount === AMBIENT_MICRO_MAX);
+  assert.ok(
+    sw.primaryCount + sw.macroCount + sw.microCount >= 1200,
+    'Software WebGL budget should remain abundantly populated across all 3 particle layers'
+  );
+
+  // Spherical containment inside the 10x plasma membrane radius
+  const cellR = 215;
+  const seeds = generateAmbientParticleSeeds(AMBIENT_PRIMARY_MAX, cellR, 9187, 0.58, 1.85);
+  assert.equal(seeds.length, AMBIENT_PRIMARY_MAX);
+  let eyeLevelCount = 0;
+  for (const s of seeds) {
+    const radial = Math.hypot(s.x, s.z);
+    assert.ok(radial <= cellR - 13.5, `Particle radial ${radial} exceeded safe membrane margin`);
+    assert.ok(s.y >= 1.2 && s.y <= 90, `Particle y=${s.y} out of vertical dome range`);
+    if (s.y <= 28) eyeLevelCount++;
+  }
+  assert.ok(eyeLevelCount >= AMBIENT_PRIMARY_MAX * 0.55, 'Majority of particles should populate active eye-level cytosol');
+
+  // Player-following micro-motes wrap cleanly around any lobby or mission coordinate
+  const motes = generateMicroMoteSeeds(200, cellR, 27419);
+  const playerFar = { x: 145, y: 8, z: -92 };
+  const out = { x: 0, y: 0, z: 0 };
+  let localFound = 0;
+  for (const m of motes) {
+    computeMicroMotePosition(m, playerFar, 12.5, 1, false, out);
+    assert.ok(Number.isFinite(out.x) && Number.isFinite(out.y) && Number.isFinite(out.z));
+    if (m.followsPlayer) {
+      localFound++;
+      assert.ok(Math.abs(out.x - playerFar.x) <= LOCAL_MOTE_SPAN_XZ * 0.5 + 0.001);
+      assert.ok(Math.abs(out.z - playerFar.z) <= LOCAL_MOTE_SPAN_XZ * 0.5 + 0.001);
+      assert.ok(out.y >= 0.8);
+    }
+  }
+  assert.equal(localFound, 100);
+  assert.ok(Math.abs(wrapAroundCenter(250, 10, 100) - 50) < 1e-6);
+
+  // Fluid-mosaic UV drift advances smoothly when motionScale > 0 and freezes at 0
+  const uv0 = computeMembraneUvDrift(10, 0);
+  const uv1 = computeMembraneUvDrift(10, 1);
+  assert.equal(uv0.u, 0);
+  assert.ok(uv1.u > 0 && uv1.u < 1);
+});
 
