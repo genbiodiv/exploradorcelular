@@ -55,6 +55,8 @@ import {
   getLobbyFloorHeight,
   LOBBY_CELL_RADIUS,
   LOBBY_SPAWN_POS,
+  LOBBY_SWIM_PITCH_DEADZONE_RAD,
+  MISSION_SWIM_PITCH_DEADZONE_RAD,
   resolveKeyboardSwimAndRotate,
   TERRAIN_LINEAR_SCALE,
 } from '../engine/topology';
@@ -782,9 +784,9 @@ export class CellWorldRenderer {
       vertexColors: true,
       map: this.textures.floorCytoplasmAlbedo,
       bumpMap: this.textures.membraneBump,
-      bumpScale: 0.42,
-      roughness: 0.66,
-      metalness: 0.1,
+      bumpScale: 0.22,
+      roughness: 0.68,
+      metalness: 0.08,
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.receiveShadow = true;
@@ -814,20 +816,20 @@ export class CellWorldRenderer {
       this.lobbyGroup.add(ringTube);
     }
 
-    // 2. Translucent Plasma Membrane Double-Bilayer Enclosing Sphere (high-detail tiled lipid headgroups + cortical spectrin web)
+    // 2. Translucent Plasma Membrane Double-Bilayer Enclosing Sphere (clean, softly textured lipid dome)
     const domeGeo = new THREE.SphereGeometry(CELL_RADIUS, 48, 30);
     const domeMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: this.textures.membraneAlbedo,
       bumpMap: this.textures.membraneBump,
-      bumpScale: 1.15,
+      bumpScale: 0.32,
       roughnessMap: this.textures.membraneRoughness,
-      roughness: 0.54,
-      metalness: 0.14,
+      roughness: 0.56,
+      metalness: 0.12,
       emissive: new THREE.Color(0x0d506b),
-      emissiveIntensity: 0.36,
+      emissiveIntensity: 0.28,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.46,
       side: THREE.BackSide,
       depthWrite: false,
     });
@@ -3804,7 +3806,7 @@ export class CellWorldRenderer {
 
   public addTouchLook(dx: number, dy: number): void {
     if (this.screenState !== 'playing') return;
-    const sens = 0.0042 * this.settings.touchLookSensitivity * this.settings.cameraSensitivity;
+    const sens = 0.0026 * this.settings.touchLookSensitivity * this.settings.cameraSensitivity;
     this.playerYaw -= dx * sens;
     this.playerPitch = Math.max(-1.25, Math.min(1.25, this.playerPitch - dy * sens));
   }
@@ -3920,7 +3922,7 @@ export class CellWorldRenderer {
 
   private onMouseMove = (e: MouseEvent): void => {
     if (this.screenState !== 'playing') return;
-    const sens = 0.0022 * this.settings.cameraSensitivity;
+    const sens = 0.00145 * this.settings.cameraSensitivity;
     if (this.pointerLocked) {
       this.playerYaw -= e.movementX * sens;
       this.playerPitch = Math.max(-1.25, Math.min(1.25, this.playerPitch - e.movementY * sens));
@@ -3930,8 +3932,8 @@ export class CellWorldRenderer {
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
       this.dragMovedPx += Math.abs(dx) + Math.abs(dy);
-      this.playerYaw -= dx * sens * 1.35;
-      this.playerPitch = Math.max(-1.25, Math.min(1.25, this.playerPitch - dy * sens * 1.35));
+      this.playerYaw -= dx * sens * 1.1;
+      this.playerPitch = Math.max(-1.25, Math.min(1.25, this.playerPitch - dy * sens * 1.1));
     }
   };
 
@@ -4883,8 +4885,8 @@ export class CellWorldRenderer {
       // 2. Fluid 3D Cytosolic Swimming Locomotion + Shift-Direction Rotation + Buoyancy
       const kb = resolveKeyboardSwimAndRotate(this.keys);
       if (kb.rotateYaw !== 0 || kb.rotatePitch !== 0) {
-        const yawRate = 1.95 * this.settings.cameraSensitivity;
-        const pitchRate = 1.35 * this.settings.cameraSensitivity;
+        const yawRate = 1.45 * this.settings.cameraSensitivity;
+        const pitchRate = 1.05 * this.settings.cameraSensitivity;
         this.playerYaw += kb.rotateYaw * yawRate * dt;
         this.playerPitch = Math.max(
           -1.25,
@@ -4905,6 +4907,9 @@ export class CellWorldRenderer {
       const swimSpeed = (this.worldMode === 'lobby' ? 24.0 : 20.5) * this.powerUpSpeedCurrent;
       const vertSpeed = (this.worldMode === 'lobby' ? 11.2 : 9.2) * Math.min(1.35, this.powerUpSpeedCurrent);
 
+      const pitchDeadzone =
+        this.worldMode === 'lobby' ? LOBBY_SWIM_PITCH_DEADZONE_RAD : MISSION_SWIM_PITCH_DEADZONE_RAD;
+
       const targetVel = computeSwimVelocityTarget(
         yawTotal,
         pitchTotal,
@@ -4913,11 +4918,11 @@ export class CellWorldRenderer {
         moveY,
         swimSpeed,
         vertSpeed,
-        this.worldMode === 'lobby' ? 0.36 : 0.2
+        pitchDeadzone
       );
 
       // Exponential hydrodynamic drag so movement glides smoothly like swimming through cytosol
-      const fluidDamp = 1 - Math.exp(-6.8 * dt);
+      const fluidDamp = 1 - Math.exp(-7.4 * dt);
       this.playerVel.x += (targetVel.x - this.playerVel.x) * fluidDamp;
       this.playerVel.y += (targetVel.y - this.playerVel.y) * fluidDamp;
       this.playerVel.z += (targetVel.z - this.playerVel.z) * fluidDamp;
@@ -4935,13 +4940,6 @@ export class CellWorldRenderer {
         };
 
         if (this.worldMode === 'lobby') {
-          // Gently hug sculpted cytosolic contours when walking near the floor without explicit vertical thrust
-          if (Math.abs(moveY) < 0.05 && Math.abs(pitchTotal) <= 0.36) {
-            const targetEyeY = getLobbyFloorHeight(desired.x, desired.z) + 2.6;
-            if (desired.y <= targetEyeY + 4.5) {
-              desired.y += (targetEyeY - desired.y) * Math.min(1, dt * 4.5);
-            }
-          }
           this.playerPos = resolveLobbyCollision(
             desired,
             1.1,

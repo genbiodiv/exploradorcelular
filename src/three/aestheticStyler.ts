@@ -336,8 +336,8 @@ export class SceneAestheticStyler {
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, SIZE, SIZE);
 
-    // Very light warm ink wash so the curved membrane envelope has subtle sculptural volume
-    ctx.fillStyle = 'rgba(24, 24, 30, 0.05)';
+    // Very faint warm ink wash so the curved membrane envelope feels airy and uncluttered
+    ctx.fillStyle = 'rgba(24, 24, 30, 0.025)';
     ctx.fillRect(0, 0, SIZE, SIZE);
 
     let seed = 6133;
@@ -360,7 +360,7 @@ export class SceneAestheticStyler {
       }
     };
 
-    // 1. Polygonal cortical spectrin / actin pen web (seamless toroidal lattice)
+    // 1. Delicate polygonal cortical spectrin / actin pen web (seamless toroidal lattice)
     const gridN = 6;
     const step = SIZE / gridN;
     const nodes: Array<{ x: number; y: number }> = [];
@@ -391,8 +391,8 @@ export class SceneAestheticStyler {
           const y2 = a.y + dy;
           const mx = (a.x + x2) * 0.5 + (dy / Math.max(1, dist)) * 6;
           const my = (a.y + y2) * 0.5 - (dx / Math.max(1, dist)) * 6;
-          ctx.strokeStyle = (i + j) % 3 === 0 ? 'rgba(18, 18, 22, 0.58)' : 'rgba(26, 26, 32, 0.34)';
-          ctx.lineWidth = (i + j) % 3 === 0 ? 2.2 : 1.15;
+          ctx.strokeStyle = (i + j) % 3 === 0 ? 'rgba(18, 18, 22, 0.24)' : 'rgba(26, 26, 32, 0.13)';
+          ctx.lineWidth = (i + j) % 3 === 0 ? 1.35 : 0.75;
           for (const ox of [-SIZE, 0, SIZE]) {
             for (const oy of [-SIZE, 0, SIZE]) {
               if (a.x + ox < -90 || a.x + ox > SIZE + 90 || a.y + oy < -90 || a.y + oy > SIZE + 90) {
@@ -408,13 +408,13 @@ export class SceneAestheticStyler {
       }
     }
 
-    // 2. Packed phospholipid headgroup pen circles & double-crescent shading
-    for (let i = 0; i < 310; i++) {
+    // 2. Light phospholipid headgroup pen circles with airy spacing
+    for (let i = 0; i < 120; i++) {
       const x = rand() * SIZE;
       const y = rand() * SIZE;
-      const r = 6.5 + rand() * 11.5;
-      const weight = rand() > 0.72 ? 1.6 : 0.95;
-      const alpha = 0.24 + rand() * 0.3;
+      const r = 7.5 + rand() * 12;
+      const weight = rand() > 0.72 ? 1.0 : 0.65;
+      const alpha = 0.10 + rand() * 0.12;
       drawWrap(
         (ox, oy) => {
           const cx = x + ox;
@@ -425,9 +425,9 @@ export class SceneAestheticStyler {
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
           ctx.stroke();
 
-          // Inner pen crescent for tactile 3D pebble relief
-          ctx.strokeStyle = `rgba(18, 18, 22, ${(alpha * 0.75).toFixed(2)})`;
-          ctx.lineWidth = 0.85;
+          // Subtle inner pen crescent
+          ctx.strokeStyle = `rgba(18, 18, 22, ${(alpha * 0.55).toFixed(2)})`;
+          ctx.lineWidth = 0.6;
           ctx.beginPath();
           ctx.arc(cx, cy, r * 0.68, 0.45, 2.35);
           ctx.stroke();
@@ -438,28 +438,28 @@ export class SceneAestheticStyler {
       );
     }
 
-    // 3. Etched transmembrane pore rings with tiny radial hatching ticks
-    for (let i = 0; i < 20; i++) {
+    // 3. Subtle etched transmembrane pore rings
+    for (let i = 0; i < 10; i++) {
       const x = rand() * SIZE;
       const y = rand() * SIZE;
-      const r = 12 + rand() * 12;
+      const r = 12 + rand() * 11;
       drawWrap(
         (ox, oy) => {
           const cx = x + ox;
           const cy = y + oy;
-          ctx.strokeStyle = 'rgba(14, 14, 18, 0.64)';
-          ctx.lineWidth = 1.9;
+          ctx.strokeStyle = 'rgba(14, 14, 18, 0.28)';
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
           ctx.stroke();
 
-          ctx.fillStyle = 'rgba(18, 18, 24, 0.24)';
+          ctx.fillStyle = 'rgba(18, 18, 24, 0.10)';
           ctx.beginPath();
           ctx.arc(cx, cy, r * 0.46, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.strokeStyle = 'rgba(16, 16, 20, 0.45)';
-          ctx.lineWidth = 1.0;
+          ctx.strokeStyle = 'rgba(16, 16, 20, 0.18)';
+          ctx.lineWidth = 0.65;
           for (let k = 0; k < 8; k++) {
             const a = (k / 8) * Math.PI * 2;
             ctx.beginPath();
@@ -474,12 +474,12 @@ export class SceneAestheticStyler {
       );
     }
 
-    // 4. Fine botanical ink stipple dots across membrane surface
-    for (let i = 0; i < 1100; i++) {
+    // 4. Delicate botanical ink stipple dots across membrane surface
+    for (let i = 0; i < 320; i++) {
       const sx = rand() * SIZE;
       const sy = rand() * SIZE;
-      const sr = 0.7 + rand() * 1.4;
-      ctx.fillStyle = `rgba(16, 16, 20, ${(0.18 + rand() * 0.34).toFixed(2)})`;
+      const sr = 0.65 + rand() * 1.1;
+      ctx.fillStyle = `rgba(16, 16, 20, ${(0.07 + rand() * 0.10).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, sr, 0, Math.PI * 2);
       ctx.fill();
@@ -489,7 +489,7 @@ export class SceneAestheticStyler {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(16, 9);
+    tex.repeat.set(10, 6);
     tex.anisotropy = aniso;
     return tex;
   }
@@ -530,11 +530,11 @@ export class SceneAestheticStyler {
       }
     };
 
-    // Glowing phospholipid bubbles
-    for (let i = 0; i < 290; i++) {
+    // Soft glowing phospholipid bubbles
+    for (let i = 0; i < 140; i++) {
       const x = rand() * SIZE;
       const y = rand() * SIZE;
-      const r = 7 + rand() * 13;
+      const r = 8 + rand() * 14;
       const tint = i % 3;
       drawWrap(
         (ox, oy) => {
@@ -542,16 +542,16 @@ export class SceneAestheticStyler {
           const cy = y + oy;
           const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
           if (tint === 0) {
-            g.addColorStop(0, 'rgba(92, 240, 255, 0.45)');
-            g.addColorStop(0.65, 'rgba(124, 58, 237, 0.22)');
+            g.addColorStop(0, 'rgba(92, 240, 255, 0.24)');
+            g.addColorStop(0.65, 'rgba(124, 58, 237, 0.12)');
             g.addColorStop(1, 'rgba(30, 10, 72, 0)');
           } else if (tint === 1) {
-            g.addColorStop(0, 'rgba(232, 121, 249, 0.42)');
-            g.addColorStop(0.65, 'rgba(99, 102, 241, 0.20)');
+            g.addColorStop(0, 'rgba(232, 121, 249, 0.22)');
+            g.addColorStop(0.65, 'rgba(99, 102, 241, 0.11)');
             g.addColorStop(1, 'rgba(30, 10, 72, 0)');
           } else {
-            g.addColorStop(0, 'rgba(167, 139, 250, 0.40)');
-            g.addColorStop(0.65, 'rgba(56, 189, 248, 0.18)');
+            g.addColorStop(0, 'rgba(167, 139, 250, 0.20)');
+            g.addColorStop(0.65, 'rgba(56, 189, 248, 0.10)');
             g.addColorStop(1, 'rgba(30, 10, 72, 0)');
           }
           ctx.fillStyle = g;
@@ -565,7 +565,7 @@ export class SceneAestheticStyler {
       );
     }
 
-    // Luminous Voronoi-like spectrin filaments
+    // Delicate luminous Voronoi-like spectrin filaments
     const gridN = 6;
     const step = SIZE / gridN;
     const nodes: Array<{ x: number; y: number }> = [];
@@ -594,8 +594,8 @@ export class SceneAestheticStyler {
           const x2 = a.x + dx;
           const y2 = a.y + dy;
           ctx.strokeStyle =
-            (i + j) % 2 === 0 ? 'rgba(56, 242, 255, 0.52)' : 'rgba(244, 114, 255, 0.44)';
-          ctx.lineWidth = 2.0;
+            (i + j) % 2 === 0 ? 'rgba(56, 242, 255, 0.26)' : 'rgba(244, 114, 255, 0.22)';
+          ctx.lineWidth = 1.3;
           for (const ox of [-SIZE, 0, SIZE]) {
             for (const oy of [-SIZE, 0, SIZE]) {
               if (a.x + ox < -90 || a.x + ox > SIZE + 90 || a.y + oy < -90 || a.y + oy > SIZE + 90) {
@@ -615,7 +615,7 @@ export class SceneAestheticStyler {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(15, 8);
+    tex.repeat.set(10, 6);
     tex.anisotropy = aniso;
     return tex;
   }
@@ -1027,13 +1027,13 @@ export class SceneAestheticStyler {
       return { mat: floorMat, decision: null, attachOutline: false };
     }
 
-    // 2. Outer cell membrane dome -> engraved translucent phospholipid bilayer ink texture over crisp paper sky
+    // 2. Outer cell membrane dome -> delicate translucent phospholipid bilayer ink texture over crisp paper sky
     if (role === 'dome') {
       const domeMat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         map: this.inkMembraneDomeTexture,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.46,
         side: THREE.BackSide,
         depthWrite: false,
       });
@@ -1227,14 +1227,14 @@ export class SceneAestheticStyler {
         color: 0xffffff,
         map: this.cosmicMembraneDomeTexture,
         bumpMap: anyOrig.bumpMap ?? null,
-        bumpScale: 0.8,
+        bumpScale: 0.26,
         emissive: new THREE.Color(0x6d28d9),
         emissiveMap: this.cosmicMembraneDomeTexture,
-        emissiveIntensity: 0.65,
-        roughness: 0.24,
-        metalness: 0.18,
+        emissiveIntensity: 0.45,
+        roughness: 0.28,
+        metalness: 0.14,
         transparent: true,
-        opacity: 0.54,
+        opacity: 0.42,
         side: THREE.BackSide,
         depthWrite: false,
       });

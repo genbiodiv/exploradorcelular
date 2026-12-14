@@ -442,14 +442,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span>
                 {lang === 'en' ? 'Camera Sensitivity' : 'Sensibilidad de la cámara'}{' '}
                 <span className="font-mono-num text-xs text-[#7ddcd1]">
-                  {settings.cameraSensitivity.toFixed(1)}×
+                  {settings.cameraSensitivity.toFixed(2)}×
                 </span>
               </span>
               <input
                 type="range"
-                min={0.3}
-                max={2.4}
-                step={0.1}
+                min={0.2}
+                max={2.0}
+                step={0.05}
                 value={settings.cameraSensitivity}
                 onChange={(e) => onUpdate({ cameraSensitivity: Number(e.target.value) })}
                 className="w-40 accent-[#2db5a3]"

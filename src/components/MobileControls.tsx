@@ -64,7 +64,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
       const vy = rightStickVec.current.y;
       if (Math.abs(vx) > 0.04 || Math.abs(vy) > 0.04) {
         // Equivalent smooth pixels/sec feed into addTouchLook
-        const pxPerSec = 420;
+        const pxPerSec = 320;
         onLookDeltaRef.current(vx * pxPerSec * dt, vy * pxPerSec * dt);
       }
       rafId = window.requestAnimationFrame(loop);

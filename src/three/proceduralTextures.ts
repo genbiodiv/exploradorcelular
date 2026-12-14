@@ -42,21 +42,21 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
   }
 
   const headgroups: Array<{ x: number; y: number; r: number; tone: number }> = [];
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 185; i++) {
     headgroups.push({
       x: rand() * MEM_SIZE,
       y: rand() * MEM_SIZE,
-      r: 7 + rand() * 13,
+      r: 8 + rand() * 14,
       tone: rand(),
     });
   }
 
   const pores: Array<{ x: number; y: number; r: number }> = [];
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 14; i++) {
     pores.push({
       x: rand() * MEM_SIZE,
       y: rand() * MEM_SIZE,
-      r: 13 + rand() * 14,
+      r: 13 + rand() * 13,
     });
   }
 
@@ -127,24 +127,24 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
     }
   };
 
-  // 1. High-detail Phospholipid Bilayer Bump Map (512x512, linear)
+  // 1. Subtle Phospholipid Bilayer Bump Map (512x512, linear)
   const bumpCanvas = document.createElement('canvas');
   bumpCanvas.width = MEM_SIZE;
   bumpCanvas.height = MEM_SIZE;
   const bCtx = bumpCanvas.getContext('2d')!;
-  bCtx.fillStyle = '#5c5c5c';
+  bCtx.fillStyle = '#787878';
   bCtx.fillRect(0, 0, MEM_SIZE, MEM_SIZE);
 
-  // Subtle lipid microdomain swells
-  for (let i = 0; i < 36; i++) {
+  // Gentle lipid microdomain swells
+  for (let i = 0; i < 24; i++) {
     const x = rand() * MEM_SIZE;
     const y = rand() * MEM_SIZE;
-    const r = 34 + rand() * 52;
+    const r = 38 + rand() * 54;
     drawWrapped(
       (ox, oy) => {
         const g = bCtx.createRadialGradient(x + ox, y + oy, 4, x + ox, y + oy, r);
-        g.addColorStop(0, 'rgba(175,175,175,0.28)');
-        g.addColorStop(1, 'rgba(92,92,92,0)');
+        g.addColorStop(0, 'rgba(165,165,165,0.18)');
+        g.addColorStop(1, 'rgba(120,120,120,0)');
         bCtx.fillStyle = g;
         bCtx.beginPath();
         bCtx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
@@ -156,24 +156,24 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
     );
   }
 
-  // Packed phospholipid headgroup hemispheres with crisp crevice rings
+  // Soft phospholipid headgroup relief domes
   for (const h of headgroups) {
     drawWrapped(
       (ox, oy) => {
         const cx = h.x + ox;
         const cy = h.y + oy;
         const grad = bCtx.createRadialGradient(
-          cx - h.r * 0.22,
-          cy - h.r * 0.22,
+          cx - h.r * 0.2,
+          cy - h.r * 0.2,
           1,
           cx,
           cy,
           h.r
         );
-        grad.addColorStop(0, 'rgba(250,250,250,0.82)');
-        grad.addColorStop(0.58, 'rgba(182,182,182,0.52)');
-        grad.addColorStop(0.86, 'rgba(54,54,54,0.68)');
-        grad.addColorStop(1, 'rgba(54,54,54,0)');
+        grad.addColorStop(0, 'rgba(218,218,218,0.42)');
+        grad.addColorStop(0.6, 'rgba(166,166,166,0.24)');
+        grad.addColorStop(0.88, 'rgba(84,84,84,0.22)');
+        grad.addColorStop(1, 'rgba(120,120,120,0)');
         bCtx.fillStyle = grad;
         bCtx.beginPath();
         bCtx.arc(cx, cy, h.r, 0, Math.PI * 2);
@@ -185,21 +185,21 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
     );
   }
 
-  // Raised cortical spectrin/actin ridge lattice
-  drawSpectrinWeb(bCtx, 'rgba(242,242,242,0.52)', 4.5);
-  drawSpectrinWeb(bCtx, 'rgba(38,38,38,0.42)', 1.5);
+  // Delicate cortical spectrin/actin ridge lattice
+  drawSpectrinWeb(bCtx, 'rgba(215,215,215,0.22)', 2.6);
+  drawSpectrinWeb(bCtx, 'rgba(66,66,66,0.16)', 1.0);
 
-  // Transmembrane channel dimples (raised protein rim + recessed central pore)
+  // Soft transmembrane channel dimples
   for (const p of pores) {
     drawWrapped(
       (ox, oy) => {
         const cx = p.x + ox;
         const cy = p.y + oy;
         const ring = bCtx.createRadialGradient(cx, cy, p.r * 0.22, cx, cy, p.r);
-        ring.addColorStop(0, 'rgba(18,18,18,0.92)');
-        ring.addColorStop(0.45, 'rgba(245,245,245,0.85)');
-        ring.addColorStop(0.75, 'rgba(128,128,128,0.45)');
-        ring.addColorStop(1, 'rgba(92,92,92,0)');
+        ring.addColorStop(0, 'rgba(56,56,56,0.38)');
+        ring.addColorStop(0.48, 'rgba(205,205,205,0.34)');
+        ring.addColorStop(0.78, 'rgba(128,128,128,0.18)');
+        ring.addColorStop(1, 'rgba(120,120,120,0)');
         bCtx.fillStyle = ring;
         bCtx.beginPath();
         bCtx.arc(cx, cy, p.r, 0, Math.PI * 2);
@@ -214,34 +214,34 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
   const membraneBump = new THREE.CanvasTexture(bumpCanvas);
   membraneBump.wrapS = THREE.RepeatWrapping;
   membraneBump.wrapT = THREE.RepeatWrapping;
-  membraneBump.repeat.set(18, 10);
+  membraneBump.repeat.set(11, 6);
   membraneBump.anisotropy = aniso;
 
-  // 2. High-detail Phospholipid Bilayer Albedo Map (512x512, SRGB)
+  // 2. Clean Phospholipid Bilayer Albedo Map (512x512, SRGB)
   const memAlbedoCanvas = document.createElement('canvas');
   memAlbedoCanvas.width = MEM_SIZE;
   memAlbedoCanvas.height = MEM_SIZE;
   const mCtx = memAlbedoCanvas.getContext('2d')!;
-  mCtx.fillStyle = '#0d3b54';
+  mCtx.fillStyle = '#0f3e57';
   mCtx.fillRect(0, 0, MEM_SIZE, MEM_SIZE);
 
-  // Warm-amber & bioluminescent-teal cholesterol microdomains
-  for (let i = 0; i < 28; i++) {
+  // Soft warm-amber & bioluminescent-teal cholesterol microdomains
+  for (let i = 0; i < 20; i++) {
     const x = rand() * MEM_SIZE;
     const y = rand() * MEM_SIZE;
-    const r = 36 + rand() * 58;
+    const r = 42 + rand() * 62;
     const isRaftTint = i % 4 === 0;
     drawWrapped(
       (ox, oy) => {
         const g = mCtx.createRadialGradient(x + ox, y + oy, 3, x + ox, y + oy, r);
         if (isRaftTint) {
-          g.addColorStop(0, 'rgba(232, 178, 72, 0.24)');
-          g.addColorStop(0.6, 'rgba(92, 184, 176, 0.14)');
-          g.addColorStop(1, 'rgba(13, 59, 84, 0)');
+          g.addColorStop(0, 'rgba(226, 180, 92, 0.14)');
+          g.addColorStop(0.6, 'rgba(92, 184, 176, 0.08)');
+          g.addColorStop(1, 'rgba(15, 62, 87, 0)');
         } else {
-          g.addColorStop(0, 'rgba(72, 206, 232, 0.26)');
-          g.addColorStop(0.65, 'rgba(26, 118, 156, 0.14)');
-          g.addColorStop(1, 'rgba(13, 59, 84, 0)');
+          g.addColorStop(0, 'rgba(72, 206, 232, 0.16)');
+          g.addColorStop(0.65, 'rgba(26, 118, 156, 0.08)');
+          g.addColorStop(1, 'rgba(15, 62, 87, 0)');
         }
         mCtx.fillStyle = g;
         mCtx.beginPath();
@@ -254,7 +254,7 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
     );
   }
 
-  // Tightly packed phospholipid headgroup spheres
+  // Subtle phospholipid headgroup spheres
   for (const h of headgroups) {
     drawWrapped(
       (ox, oy) => {
@@ -269,19 +269,19 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
           h.r
         );
         if (h.tone > 0.82) {
-          grad.addColorStop(0, 'rgba(186, 245, 255, 0.68)');
-          grad.addColorStop(0.55, 'rgba(78, 198, 224, 0.44)');
-          grad.addColorStop(0.88, 'rgba(10, 42, 64, 0.62)');
+          grad.addColorStop(0, 'rgba(186, 245, 255, 0.32)');
+          grad.addColorStop(0.58, 'rgba(78, 198, 224, 0.18)');
+          grad.addColorStop(0.9, 'rgba(10, 42, 64, 0.20)');
           grad.addColorStop(1, 'rgba(10, 42, 64, 0)');
         } else if (h.tone < 0.18) {
-          grad.addColorStop(0, 'rgba(150, 238, 214, 0.56)');
-          grad.addColorStop(0.58, 'rgba(42, 152, 168, 0.36)');
-          grad.addColorStop(0.88, 'rgba(8, 36, 54, 0.58)');
+          grad.addColorStop(0, 'rgba(150, 238, 214, 0.28)');
+          grad.addColorStop(0.58, 'rgba(42, 152, 168, 0.16)');
+          grad.addColorStop(0.9, 'rgba(8, 36, 54, 0.18)');
           grad.addColorStop(1, 'rgba(8, 36, 54, 0)');
         } else {
-          grad.addColorStop(0, 'rgba(128, 224, 246, 0.52)');
-          grad.addColorStop(0.58, 'rgba(34, 134, 170, 0.36)');
-          grad.addColorStop(0.88, 'rgba(9, 38, 58, 0.6)');
+          grad.addColorStop(0, 'rgba(128, 224, 246, 0.24)');
+          grad.addColorStop(0.58, 'rgba(34, 134, 170, 0.15)');
+          grad.addColorStop(0.9, 'rgba(9, 38, 58, 0.18)');
           grad.addColorStop(1, 'rgba(9, 38, 58, 0)');
         }
         mCtx.fillStyle = grad;
@@ -295,9 +295,9 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
     );
   }
 
-  // Cortical spectrin/actin polygonal sub-membrane web veins
-  drawSpectrinWeb(mCtx, 'rgba(148, 238, 248, 0.38)', 4.2);
-  drawSpectrinWeb(mCtx, 'rgba(215, 252, 255, 0.52)', 1.5);
+  // Delicate cortical spectrin/actin polygonal sub-membrane veins
+  drawSpectrinWeb(mCtx, 'rgba(148, 238, 248, 0.16)', 2.4);
+  drawSpectrinWeb(mCtx, 'rgba(215, 252, 255, 0.22)', 1.0);
 
   // Subtle spectrin junction protein nodes
   for (const node of spectrinNodes) {
@@ -305,32 +305,32 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
       (ox, oy) => {
         const cx = node.x + ox;
         const cy = node.y + oy;
-        const g = mCtx.createRadialGradient(cx, cy, 1, cx, cy, 8);
-        g.addColorStop(0, 'rgba(232, 252, 255, 0.72)');
-        g.addColorStop(0.55, 'rgba(92, 214, 200, 0.35)');
-        g.addColorStop(1, 'rgba(13, 59, 84, 0)');
+        const g = mCtx.createRadialGradient(cx, cy, 1, cx, cy, 7);
+        g.addColorStop(0, 'rgba(232, 252, 255, 0.30)');
+        g.addColorStop(0.55, 'rgba(92, 214, 200, 0.14)');
+        g.addColorStop(1, 'rgba(15, 62, 87, 0)');
         mCtx.fillStyle = g;
         mCtx.beginPath();
-        mCtx.arc(cx, cy, 8, 0, Math.PI * 2);
+        mCtx.arc(cx, cy, 7, 0, Math.PI * 2);
         mCtx.fill();
       },
       node.x,
       node.y,
-      10
+      9
     );
   }
 
-  // Transmembrane pore rings
+  // Gentle transmembrane pore rings
   for (const p of pores) {
     drawWrapped(
       (ox, oy) => {
         const cx = p.x + ox;
         const cy = p.y + oy;
-        const ring = mCtx.createRadialGradient(cx, cy, p.r * 0.18, cx, cy, p.r);
-        ring.addColorStop(0, 'rgba(5, 20, 34, 0.85)');
-        ring.addColorStop(0.46, 'rgba(125, 236, 224, 0.62)');
-        ring.addColorStop(0.75, 'rgba(42, 146, 178, 0.32)');
-        ring.addColorStop(1, 'rgba(13, 59, 84, 0)');
+        const ring = mCtx.createRadialGradient(cx, cy, p.r * 0.2, cx, cy, p.r);
+        ring.addColorStop(0, 'rgba(6, 24, 40, 0.38)');
+        ring.addColorStop(0.48, 'rgba(125, 236, 224, 0.26)');
+        ring.addColorStop(0.76, 'rgba(42, 146, 178, 0.14)');
+        ring.addColorStop(1, 'rgba(15, 62, 87, 0)');
         mCtx.fillStyle = ring;
         mCtx.beginPath();
         mCtx.arc(cx, cy, p.r, 0, Math.PI * 2);
@@ -342,11 +342,11 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
     );
   }
 
-  // Fine organic micro-grain so the bilayer reads tactile at close range
-  for (let i = 0; i < 950; i++) {
+  // Light organic micro-grain
+  for (let i = 0; i < 280; i++) {
     const gx = rand() * MEM_SIZE;
     const gy = rand() * MEM_SIZE;
-    mCtx.fillStyle = rand() > 0.48 ? 'rgba(200, 248, 255, 0.14)' : 'rgba(6, 24, 38, 0.18)';
+    mCtx.fillStyle = rand() > 0.48 ? 'rgba(200, 248, 255, 0.06)' : 'rgba(6, 24, 38, 0.07)';
     mCtx.fillRect(gx, gy, 2, 2);
   }
 
@@ -354,16 +354,15 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
   membraneAlbedo.colorSpace = THREE.SRGBColorSpace;
   membraneAlbedo.wrapS = THREE.RepeatWrapping;
   membraneAlbedo.wrapT = THREE.RepeatWrapping;
-  membraneAlbedo.repeat.set(18, 10);
+  membraneAlbedo.repeat.set(11, 6);
   membraneAlbedo.anisotropy = aniso;
 
-  // 3. Phospholipid Bilayer Roughness Map (512x512, linear)
-  // Glossy lipid domes (~0.32) vs matte crevices & spectrin fibers (~0.78)
+  // 3. Soft Phospholipid Bilayer Roughness Map (512x512, linear)
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = MEM_SIZE;
   roughCanvas.height = MEM_SIZE;
   const rCtx = roughCanvas.getContext('2d')!;
-  rCtx.fillStyle = '#c4c4c4';
+  rCtx.fillStyle = '#b4b4b4';
   rCtx.fillRect(0, 0, MEM_SIZE, MEM_SIZE);
 
   for (const h of headgroups) {
@@ -372,9 +371,9 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
         const cx = h.x + ox;
         const cy = h.y + oy;
         const grad = rCtx.createRadialGradient(cx, cy, 1, cx, cy, h.r);
-        grad.addColorStop(0, 'rgba(64,64,64,0.85)');
-        grad.addColorStop(0.7, 'rgba(128,128,128,0.45)');
-        grad.addColorStop(1, 'rgba(210,210,210,0)');
+        grad.addColorStop(0, 'rgba(104,104,104,0.45)');
+        grad.addColorStop(0.7, 'rgba(148,148,148,0.22)');
+        grad.addColorStop(1, 'rgba(180,180,180,0)');
         rCtx.fillStyle = grad;
         rCtx.beginPath();
         rCtx.arc(cx, cy, h.r, 0, Math.PI * 2);
@@ -385,12 +384,12 @@ export function createBioTextureLibrary(maxAnisotropy: number): BioTextureLibrar
       h.r + 2
     );
   }
-  drawSpectrinWeb(rCtx, 'rgba(230,230,230,0.65)', 3.6);
+  drawSpectrinWeb(rCtx, 'rgba(205,205,205,0.28)', 2.2);
 
   const membraneRoughness = new THREE.CanvasTexture(roughCanvas);
   membraneRoughness.wrapS = THREE.RepeatWrapping;
   membraneRoughness.wrapT = THREE.RepeatWrapping;
-  membraneRoughness.repeat.set(18, 10);
+  membraneRoughness.repeat.set(11, 6);
   membraneRoughness.anisotropy = aniso;
 
   // 4. Organelle striated micro-relief bump map

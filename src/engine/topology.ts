@@ -84,11 +84,14 @@ export function getLabyrinthFloorHeight(
   return Math.max(-0.6, Math.min(2.2, macroFold + microRipple + outerRim + 0.45));
 }
 
+/** Micro horizontal deadzone (~1.4°) so dead-level gaze glides flat while any slight tilt swims effortlessly in 3D */
+export const LOBBY_SWIM_PITCH_DEADZONE_RAD = 0.025;
+export const MISSION_SWIM_PITCH_DEADZONE_RAD = 0.02;
+
 /**
  * Computes fluid 3D swimming displacement vector from player look pitch/yaw and input axes.
- * When levelPitchDeadzoneRad > 0 (used in the open Living Cell Lobby), looking within that
- * comfortable horizontal cone glides cleanly at level height without accidental floor-diving
- * or sky-drifting, while steeper pitch or explicit Rise/Dive inputs smoothly swim in full 3D.
+ * Forward movement follows your 3D gaze angle effortlessly so looking slightly up or down
+ * smoothly climbs or dives toward your reticle.
  */
 export function computeSwimVelocityTarget(
   yaw: number,
@@ -100,23 +103,27 @@ export function computeSwimVelocityTarget(
   verticalSpeed: number,
   levelPitchDeadzoneRad = 0
 ): Vec3 {
-  const clampedPitch = Math.max(-1.18, Math.min(1.18, pitch));
+  const clampedPitch = Math.max(-1.22, Math.min(1.22, pitch));
   let effectivePitch = clampedPitch;
   if (levelPitchDeadzoneRad > 0) {
-    if (Math.abs(clampedPitch) <= levelPitchDeadzoneRad) {
+    const absP = Math.abs(clampedPitch);
+    if (absP <= levelPitchDeadzoneRad) {
       effectivePitch = 0;
     } else {
       const sign = clampedPitch >= 0 ? 1 : -1;
-      effectivePitch = sign * (Math.abs(clampedPitch) - levelPitchDeadzoneRad);
+      const excess = absP - levelPitchDeadzoneRad;
+      // Smoothly blend back to true gaze pitch right outside the micro deadzone
+      const ramp = Math.min(1, excess / Math.max(0.04, levelPitchDeadzoneRad * 1.5));
+      effectivePitch = sign * (excess + levelPitchDeadzoneRad * ramp * 0.9);
     }
   }
 
   const cosP = Math.cos(effectivePitch);
   const sinP = Math.sin(effectivePitch);
 
-  // Forward direction follows 3D gaze (level inside deadzone for effortless lobby walking)
+  // Responsive 3D gaze vector (gentle 1.15x vertical assist makes angled climbing/diving feel effortless)
   const fwdX = -Math.sin(yaw) * cosP;
-  const fwdY = sinP * 0.85;
+  const fwdY = Math.max(-1, Math.min(1, sinP * 1.15));
   const fwdZ = -Math.cos(yaw) * cosP;
 
   // Strafe remains level horizontally for intuitive control

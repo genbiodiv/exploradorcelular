@@ -75,6 +75,8 @@ import {
   getLobbyFloorHeight,
   LOBBY_CELL_RADIUS,
   LOBBY_SPAWN_POS,
+  LOBBY_SWIM_PITCH_DEADZONE_RAD,
+  MISSION_SWIM_PITCH_DEADZONE_RAD,
   resolveKeyboardSwimAndRotate,
   TERRAIN_LINEAR_SCALE,
 } from './topology';
@@ -2745,6 +2747,36 @@ test('all 3 cinematics run at slower pace and perform a suspended full-360° pan
   assert.equal(vicHoldMid.isHolding360, true);
   assert.equal(vicHoldMid.relicVisible, true);
 });
+
+test('angled 3D swimming responds smoothly to gentle upward/downward gaze and default camera sensitivity is calmer', () => {
+  // Subtle deadzones allow effortless angled swimming even at gentle ~12-15° pitch
+  assert.ok(LOBBY_SWIM_PITCH_DEADZONE_RAD <= 0.08, `Lobby deadzone should stay subtle, got ${LOBBY_SWIM_PITCH_DEADZONE_RAD}`);
+  assert.ok(MISSION_SWIM_PITCH_DEADZONE_RAD <= 0.06, `Mission deadzone should stay subtle, got ${MISSION_SWIM_PITCH_DEADZONE_RAD}`);
+
+  // Looking straight ahead glides completely level
+  const straight = computeSwimVelocityTarget(0, 0.02, 1, 0, 0, 24.0, 11.2, LOBBY_SWIM_PITCH_DEADZONE_RAD);
+  assert.equal(straight.y, 0);
+
+  // Looking gently upward (~14° = 0.24 rad) climbs smoothly along the look angle
+  const gentleUp = computeSwimVelocityTarget(0, 0.24, 1, 0, 0, 24.0, 11.2, LOBBY_SWIM_PITCH_DEADZONE_RAD);
+  assert.ok(gentleUp.y > 4.5, `Expected smooth upward climb at gentle 14° pitch, got vy=${gentleUp.y}`);
+
+  // Looking gently downward (~14° = -0.24 rad) dives symmetrically
+  const gentleDown = computeSwimVelocityTarget(0, -0.24, 1, 0, 0, 24.0, 11.2, LOBBY_SWIM_PITCH_DEADZONE_RAD);
+  assert.ok(gentleDown.y < -4.5, `Expected smooth downward dive at gentle -14° pitch, got vy=${gentleDown.y}`);
+  assert.ok(Math.abs(gentleUp.y + gentleDown.y) < 0.001, 'Upward and downward angled swimming must be symmetric');
+
+  // Default look sensitivities are calmer so looking around never spins too fast
+  assert.ok(
+    DEFAULT_SETTINGS.cameraSensitivity <= 0.65 && DEFAULT_SETTINGS.cameraSensitivity >= 0.4,
+    `Expected calm default cameraSensitivity (~0.6), got ${DEFAULT_SETTINGS.cameraSensitivity}`
+  );
+  assert.ok(
+    DEFAULT_SETTINGS.touchLookSensitivity <= 0.75 && DEFAULT_SETTINGS.touchLookSensitivity >= 0.5,
+    `Expected calm default touchLookSensitivity (~0.7), got ${DEFAULT_SETTINGS.touchLookSensitivity}`
+  );
+});
+
 
 
 

@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   graphicsPreset: 'high',
   resolutionScale: 1.0,
   autoResolution: true,
-  cameraSensitivity: 1.0,
+  cameraSensitivity: 0.6,
   fov: 72,
   showFps: false,
   fpsLimit: 0,
@@ -34,10 +34,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   cameraMode: 'first_person',
   sensorMode: 'touch_only',
   sensorSmoothing: 0.22,
-  sensorSensitivity: 1.0,
+  sensorSensitivity: 0.75,
   touchControlSize: 1.0,
   touchControlOpacity: 0.78,
-  touchLookSensitivity: 1.0,
+  touchLookSensitivity: 0.7,
 };
 
 export const DEFAULT_SAVE: SaveData = {
