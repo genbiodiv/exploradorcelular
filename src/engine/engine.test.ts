@@ -120,11 +120,23 @@ import {
 } from './cellDivisionCinematics';
 import {
   GUIDE_DELAY_THRESHOLD_SEC,
+  GUIDE_IDLE_GREEN_THRESHOLD_SEC,
+  GUIDE_IDLE_RED_THRESHOLD_SEC,
   GUIDE_MOVING_AWAY_THRESHOLD_SEC,
   GUIDE_OFF_PATH_THRESHOLD_M,
   computeDistanceToSpine,
+  computeGuideThreadHex,
   evaluateGuideThreadAlert,
 } from './guideThread';
+import * as THREE from 'three';
+import {
+  MOLECULE_BOB_FREQ,
+  MOLECULE_IDLE_ROTATION_SPEED,
+  MOLECULE_TRANSITION_DAMP,
+  animateMoleculeComplex,
+  buildMoleculeModel,
+} from '../three/moleculeBuilders';
+import type { BioTextureLibrary } from '../three/proceduralTextures';
 import { computeMembraneDriftAngles } from '../three/membraneBuilder';
 import {
   OXIDATION_MODAL_COPY,
@@ -133,6 +145,9 @@ import {
   createOxidationMinigameState,
 } from './oxidationMinigame';
 import {
+  PROBLEM_DEFAULT_TIME_LIMIT_SEC,
+  PROBLEM_MITO_POS,
+  PROBLEM_NUCLEUS_POS,
   PROBLEM_SCENARIOS,
   PROBLEM_SCENARIO_LIST,
   createProblemsState,
@@ -140,6 +155,23 @@ import {
   stepProblemsSimulation,
   triggerProblemShield,
 } from './problemsMode';
+import {
+  PROBLEM_CINEMATIC_ACTION_SEC,
+  PROBLEM_CINEMATIC_BEATS,
+  PROBLEM_CINEMATIC_DURATION_SEC,
+  PROBLEM_CINEMATIC_HOLD_SEC,
+  PROBLEM_CINEMATIC_REDUCED_SEC,
+  computeProblemCinematicFrame,
+} from './problemCinematics';
+import {
+  TOOL_ACTION_DESCRIPTORS,
+  ToolActionVfxRig,
+} from '../three/toolActionVfx';
+import {
+  ProblemCinematicRig,
+  computeProblemCinematicCameraPose,
+} from '../three/problemCinematicRig';
+import type { MolecularToolId } from '../types/game';
 import {
   BIOLOGICAL_ZOOM_ORDER,
   BIOLOGICAL_ZOOM_SPECS,
@@ -1994,57 +2026,114 @@ test('10x expanded playable terrain scales Lobby dome, spawn, organelles, and mi
   }
 });
 
-test('guide thread (hilo conductor) turns red when player is delayed, moving away, or off-path', () => {
+test('guide thread (hilo conductor) shifts gray -> green at 15s idle and green -> red at 25s idle or when lost', () => {
+  assert.equal(GUIDE_IDLE_GREEN_THRESHOLD_SEC, 15);
+  assert.equal(GUIDE_IDLE_RED_THRESHOLD_SEC, 25);
+  assert.equal(GUIDE_DELAY_THRESHOLD_SEC, 25);
+
+  // 0-14.99s without moving stays neutral gray
   const normal = evaluateGuideThreadAlert({
-    timeSinceProgressSec: 4,
+    idleSec: 12,
+    timeSinceProgressSec: 12,
     movingAwaySec: 0,
     distanceToTarget: 55,
     offPathDistance: 5,
     withinArrivalRadius: false,
   });
+  assert.equal(normal.stage, 'gray');
+  assert.equal(normal.isGreenHint, false);
   assert.equal(normal.isRedAlert, false);
   assert.equal(normal.reason, 'normal');
 
-  const delayed = evaluateGuideThreadAlert({
-    timeSinceProgressSec: GUIDE_DELAY_THRESHOLD_SEC + 4,
+  // 15s..24.99s without moving transitions gray -> green
+  const greenAt15 = evaluateGuideThreadAlert({
+    idleSec: 15,
+    timeSinceProgressSec: 15,
     movingAwaySec: 0,
     distanceToTarget: 65,
     offPathDistance: 4,
     withinArrivalRadius: false,
   });
-  assert.equal(delayed.isRedAlert, true);
-  assert.equal(delayed.reason, 'delayed');
-  assert.ok(delayed.urgency >= 0.55);
+  assert.equal(greenAt15.stage, 'green');
+  assert.equal(greenAt15.isGreenHint, true);
+  assert.equal(greenAt15.isRedAlert, false);
+  assert.equal(greenAt15.reason, 'idle_green');
+  assert.ok(greenAt15.urgency >= 0.3 && greenAt15.urgency <= 0.7);
 
+  const stillGreenAt24 = evaluateGuideThreadAlert({
+    idleSec: 24.5,
+    timeSinceProgressSec: 24.5,
+    movingAwaySec: 0,
+    distanceToTarget: 65,
+    offPathDistance: 4,
+    withinArrivalRadius: false,
+  });
+  assert.equal(stillGreenAt24.stage, 'green');
+  assert.equal(stillGreenAt24.isGreenHint, true);
+  assert.equal(stillGreenAt24.isRedAlert, false);
+
+  // 25s+ without moving transitions green -> red
+  const redAt25 = evaluateGuideThreadAlert({
+    idleSec: 25,
+    timeSinceProgressSec: 25,
+    movingAwaySec: 0,
+    distanceToTarget: 65,
+    offPathDistance: 4,
+    withinArrivalRadius: false,
+  });
+  assert.equal(redAt25.stage, 'red');
+  assert.equal(redAt25.isGreenHint, false);
+  assert.equal(redAt25.isRedAlert, true);
+  assert.equal(redAt25.reason, 'delayed');
+  assert.ok(redAt25.urgency >= 0.6);
+
+  // Actively walking away or far off-path still triggers red alert
   const walkingAway = evaluateGuideThreadAlert({
+    idleSec: 0,
     timeSinceProgressSec: 6,
     movingAwaySec: GUIDE_MOVING_AWAY_THRESHOLD_SEC + 1,
     distanceToTarget: 90,
     offPathDistance: 8,
     withinArrivalRadius: false,
   });
+  assert.equal(walkingAway.stage, 'red');
   assert.equal(walkingAway.isRedAlert, true);
   assert.equal(walkingAway.reason, 'lost');
 
   const offPath = evaluateGuideThreadAlert({
+    idleSec: 0,
     timeSinceProgressSec: 2,
     movingAwaySec: 0,
     distanceToTarget: 70,
     offPathDistance: GUIDE_OFF_PATH_THRESHOLD_M + 5,
     withinArrivalRadius: false,
   });
+  assert.equal(offPath.stage, 'red');
   assert.equal(offPath.isRedAlert, true);
   assert.equal(offPath.reason, 'lost');
 
-  // Already arrived at target never triggers red alert
+  // Already arrived at target stays neutral gray
   const arrived = evaluateGuideThreadAlert({
+    idleSec: 40,
     timeSinceProgressSec: 40,
     movingAwaySec: 10,
     distanceToTarget: 6,
     offPathDistance: 40,
     withinArrivalRadius: true,
   });
+  assert.equal(arrived.stage, 'gray');
+  assert.equal(arrived.isGreenHint, false);
   assert.equal(arrived.isRedAlert, false);
+
+  // Calibrated gray/green/red hex colors exist and are distinct for all 3 visual aesthetics
+  for (const aesthetic of VISUAL_AESTHETIC_ORDER) {
+    const gray = computeGuideThreadHex('gray', aesthetic);
+    const green = computeGuideThreadHex('green', aesthetic);
+    const red = computeGuideThreadHex('red', aesthetic);
+    assert.notEqual(gray.mainHex, green.mainHex);
+    assert.notEqual(green.mainHex, red.mainHex);
+    assert.notEqual(gray.mainHex, red.mainHex);
+  }
 
   // Spine distance computation
   const spineDist = computeDistanceToSpine(10, 20, [
@@ -2139,28 +2228,75 @@ test('Problems Mode unlocks after completing Cell Division and all 3 crises (Vir
   }
   assert.equal(rad.status, 'victory');
 
-  // 3) Programmed Apoptosis: 4 mito pores -> 4 caspase complexes -> 4 disassembly targets
+  // 3) Programmed Apoptosis: 7 mito pores -> massive cytochrome c flood + active escort & demolition caspases -> 5 nuclear dismantling targets
   let apop = createProblemsState('apoptosis_protocol');
   assert.equal(apop.subPhase, 0);
-  assert.equal(apop.actors.filter((a) => a.kind === 'mito_pore').length, 4);
-  for (let i = 0; i < 4; i++) {
+  assert.equal(apop.targetScore, 12);
+  const initialPores = apop.actors.filter((a) => a.kind === 'mito_pore');
+  assert.equal(initialPores.length, 7, 'Apoptosis must start with 7 outer-membrane mitochondrial pores');
+  for (const p of initialPores) {
+    const distToMito = Math.hypot(
+      p.position.x - PROBLEM_MITO_POS.x,
+      p.position.z - PROBLEM_MITO_POS.z
+    );
+    assert.ok(distToMito <= 22, `Mito pore ${p.id} should surround the Mitochondria (dist=${distToMito})`);
+  }
+  for (let i = 0; i < 7; i++) {
     const pore = apop.actors.find((a) => a.kind === 'mito_pore')!;
     apop = interactWithProblemActor(apop, pore.id).nextState;
   }
-  assert.equal(apop.subPhase, 1);
-  assert.equal(apop.actors.filter((a) => a.kind === 'caspase_node').length, 4);
-  assert.ok(apop.actors.some((a) => a.kind === 'cytochrome_orb'), 'Opening pores must release cytochrome c orbs');
-  for (let i = 0; i < 4; i++) {
-    const casp = apop.actors.find((a) => a.kind === 'caspase_node')!;
-    apop = interactWithProblemActor(apop, casp.id).nextState;
+  assert.equal(apop.subPhase, 1, 'Opening all 7 mitochondrial pores must automatically activate caspases & Phase 2');
+  const cytoOrbs = apop.actors.filter((a) => a.kind === 'cytochrome_orb');
+  assert.ok(
+    cytoOrbs.length >= 40,
+    `Expected massive cytochrome c flood (>= 40 orbs), got ${cytoOrbs.length}`
+  );
+  const escortCaspases = apop.actors.filter((a) => a.kind === 'caspase_escort');
+  const workerCaspases = apop.actors.filter((a) => a.kind === 'caspase_worker');
+  const nuclearTargets = apop.actors.filter((a) => a.kind === 'disassembly_node');
+  assert.equal(escortCaspases.length, 3, 'Expected 3 nuclear escort caspases marching from Mitochondria to Nucleus');
+  assert.equal(workerCaspases.length, 4, 'Expected 4 cytosolic demolition caspases dismantling cellular organelles');
+  assert.equal(nuclearTargets.length, 5, 'Expected 5 nuclear dismantling targets surrounding & crowning the Nucleus');
+  for (const nt of nuclearTargets) {
+    const distToNucleus = Math.hypot(
+      nt.position.x - PROBLEM_NUCLEUS_POS.x,
+      nt.position.z - PROBLEM_NUCLEUS_POS.z
+    );
+    assert.ok(
+      distToNucleus <= 20,
+      `Nuclear dismantling target ${nt.id} should be anchored at the Nucleus (dist=${distToNucleus})`
+    );
   }
-  assert.equal(apop.subPhase, 2);
-  assert.equal(apop.actors.filter((a) => a.kind === 'disassembly_node').length, 4);
-  for (let i = 0; i < 4; i++) {
+
+  // Stepping the simulation must march escort caspases closer to the Nucleus and shed apoptotic debris as worker caspases dismantle the cell!
+  const escort0StartDist = Math.hypot(
+    escortCaspases[0].position.x - PROBLEM_NUCLEUS_POS.x,
+    escortCaspases[0].position.z - PROBLEM_NUCLEUS_POS.z
+  );
+  for (let s = 0; s < 20; s++) {
+    apop = stepProblemsSimulation(apop, 0.1);
+  }
+  const escort0After = apop.actors.find((a) => a.id === escortCaspases[0].id)!;
+  const escort0EndDist = Math.hypot(
+    escort0After.position.x - PROBLEM_NUCLEUS_POS.x,
+    escort0After.position.z - PROBLEM_NUCLEUS_POS.z
+  );
+  assert.ok(
+    escort0EndDist < escort0StartDist - 15,
+    `Escort caspases must visibly march toward the Nucleus (${escort0StartDist.toFixed(1)} -> ${escort0EndDist.toFixed(1)})`
+  );
+  assert.ok(
+    apop.actors.some((a) => a.kind === 'cell_debris'),
+    'Cytosolic demolition caspases must shed visible apoptotic debris while dismantling the cell'
+  );
+
+  // Dismantle all 5 nuclear targets alongside the escort caspases to complete clean apoptosis!
+  for (let i = 0; i < 5; i++) {
     const dis = apop.actors.find((a) => a.kind === 'disassembly_node')!;
     apop = interactWithProblemActor(apop, dis.id).nextState;
   }
   assert.equal(apop.status, 'victory');
+  assert.equal(apop.score, 12);
 });
 
 test('Cell Division animation is slower and drives enriched cellular components, while power-ups have shorter crisp durations', () => {
@@ -2361,4 +2497,255 @@ test('cytosolic particle layers scale cleanly by graphics preset, stay inside th
   assert.equal(uv0.u, 0);
   assert.ok(uv1.u > 0 && uv1.u < 1);
 });
+
+test('all mission station 3D molecular models build rich anatomical geometry and animate at calm museum pace', () => {
+  assert.ok(MOLECULE_IDLE_ROTATION_SPEED <= 0.14, 'Station idle rotation should be calm and slow');
+  assert.ok(MOLECULE_TRANSITION_DAMP <= 1.6, 'Station state transition should glide gently');
+  assert.ok(MOLECULE_BOB_FREQ <= 0.95, 'Station vertical float frequency should be calm');
+
+  const dummyTex = new THREE.Texture();
+  const stubTextures = {
+    contactShadowTexture: dummyTex,
+    membraneAlbedoTexture: dummyTex,
+    membraneRoughnessTexture: dummyTex,
+    membraneBumpTexture: dummyTex,
+    organelleTexture: dummyTex,
+    floorTexture: dummyTex,
+    particleTexture: dummyTex,
+    dispose: () => {},
+  } as unknown as BioTextureLibrary;
+
+  const seenKinds = new Set<string>();
+  const allEntities = [
+    ...PLAYABLE_MISSION_LIST.flatMap((bp) => bp.createEntities()),
+    ...TUTORIAL_MISSION_BLUEPRINT.createEntities(),
+  ];
+
+  for (const entity of allEntities) {
+    if (seenKinds.has(entity.visualKind)) continue;
+    seenKinds.add(entity.visualKind);
+
+    const handle = buildMoleculeModel(entity, stubTextures);
+    let meshCount = 0;
+    handle.coreGroup.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) meshCount++;
+    });
+    assert.ok(
+      meshCount >= 10,
+      `Expected illustrative anatomical detail (>= 10 sub-meshes) for ${entity.visualKind}, got ${meshCount}`
+    );
+
+    // Animate across both idle (0) and completed (1) states without NaN
+    handle.targetProgress = 0;
+    animateMoleculeComplex(handle, 0.016, 4.2, 1, seenKinds.size);
+    handle.targetProgress = 1;
+    animateMoleculeComplex(handle, 0.25, 9.5, 1, seenKinds.size);
+    assert.ok(Number.isFinite(handle.coreGroup.rotation.y));
+    assert.ok(Number.isFinite(handle.coreGroup.position.y));
+  }
+
+  assert.ok(seenKinds.size >= 24, `Expected >= 24 distinct station visualKinds tested, got ${seenKinds.size}`);
+});
+
+test('all 6 molecular tools trigger distinct non-shooting 3D physical action animations and arm gestures', () => {
+  const tools: MolecularToolId[] = [
+    'scanner',
+    'binder',
+    'catalyst',
+    'chaperone',
+    'transporter',
+    'degrader',
+  ];
+  const visualKinds = new Set<string>();
+  const armGestures = new Set<string>();
+  const rig = new ToolActionVfxRig();
+
+  for (const tool of tools) {
+    const desc = TOOL_ACTION_DESCRIPTORS[tool];
+    assert.ok(desc, `Missing descriptor for tool ${tool}`);
+    visualKinds.add(desc.visualKind);
+    armGestures.add(desc.armGesture);
+    assert.ok(desc.durationSec >= 0.9, `Tool ${tool} animation should be clearly readable`);
+
+    rig.trigger(tool, true, { x: 0, y: 2, z: 6 }, { x: 0, y: 2.5, z: -2 });
+    assert.equal(rig.state.active, true);
+    assert.equal(rig.state.kind, desc.visualKind);
+    assert.equal(rig.root.visible, true);
+
+    // Step across the full duration and verify clean completion with finite transforms
+    for (let step = 0; step < 12; step++) {
+      rig.update(0.12, { x: 0, y: 2, z: 6 });
+    }
+    assert.equal(rig.state.active, false, `Tool ${tool} VFX should cleanly finish & deactivate`);
+    assert.equal(rig.root.visible, false);
+  }
+
+  assert.equal(visualKinds.size, 6, 'Every tool must have its own distinct 3D visual animation kind');
+  assert.equal(armGestures.size, 6, 'Every tool must have its own distinct manipulator arm gesture');
+
+  // Error ripple works cleanly too
+  rig.trigger('catalyst', false, { x: 0, y: 2, z: 6 }, { x: 0, y: 2, z: 0 });
+  assert.equal(rig.state.kind, 'error_ripple');
+  for (let s = 0; s < 10; s++) rig.update(0.1);
+  assert.equal(rig.state.active, false);
+  rig.dispose();
+});
+
+test('Problems Mode enforces a 60-second timer with timeout defeat and fires external piercing radiation rays', () => {
+  assert.equal(PROBLEM_DEFAULT_TIME_LIMIT_SEC, 60);
+
+  // Radiation attack starts immediately with >= 3 external ionizing rays originating outside the plasma membrane
+  let rad = createProblemsState('radiation_attack');
+  assert.equal(rad.timeLimitSec, 60);
+  assert.equal(rad.timeRemainingSec, 60);
+  const initialRays = rad.actors.filter((a) => a.kind === 'radiation_beam');
+  assert.ok(initialRays.length >= 3, `Expected >= 3 initial radiation rays, got ${initialRays.length}`);
+  for (const ray of initialRays) {
+    const radialDist = Math.hypot(
+      ray.position.x - PROBLEM_NUCLEUS_POS.x,
+      ray.position.z - PROBLEM_NUCLEUS_POS.z
+    );
+    assert.ok(radialDist >= 200, `Radiation ray must originate outside plasma membrane, got r=${radialDist}`);
+    assert.ok((ray.maxLifeSec ?? 0) > 0, 'Radiation ray should track maxLifeSec for strike animation');
+  }
+
+  // Verify timer counts down accurately and triggers timeout defeat when time expires (e.g. short 5s limit)
+  let timedViral = createProblemsState('viral_invasion', 5);
+  assert.equal(timedViral.timeRemainingSec, 5);
+  for (let i = 0; i < 60 && timedViral.status === 'active'; i++) {
+    timedViral = stepProblemsSimulation(timedViral, 0.1);
+  }
+  assert.equal(timedViral.status, 'defeat');
+  assert.equal(timedViral.defeatReason, 'timeout');
+  assert.equal(timedViral.timeRemainingSec, 0);
+
+  // Periodic radiation volley continues spawning external rays
+  let sawFreshVolley = false;
+  for (let i = 0; i < 35 && rad.status === 'active'; i++) {
+    rad = stepProblemsSimulation(rad, 0.1);
+    if (rad.actors.filter((a) => a.kind === 'radiation_beam').length >= 3 && i >= 22) {
+      sawFreshVolley = true;
+    }
+  }
+  assert.equal(sawFreshVolley, true, 'Radiation crisis should fire recurring multi-ray ionizing volleys');
+});
+
+test('Problems Mode plays 3-beat victory and failure ending cinematics for all 3 crises with clean terminology', () => {
+  const rig = new ProblemCinematicRig();
+  const FORBIDDEN_SIMPLE = /(?<!\p{L})(?:Cytochrome|Citocromo|Apoptosome|Apoptosoma|Caspase|Caspasa|Oncogenic|Oncogénic)/iu;
+
+  for (const sc of PROBLEM_SCENARIO_LIST) {
+    for (const outcome of ['victory', 'defeat'] as const) {
+      const beats = PROBLEM_CINEMATIC_BEATS[sc.id][outcome];
+      assert.equal(beats.length, 3, `${sc.id}/${outcome} must have 3 cinematic narrative beats`);
+
+      rig.start(sc.id, outcome);
+      assert.equal(rig.root.visible, true);
+
+      const fStart = computeProblemCinematicFrame(sc.id, outcome, 0, false);
+      const fMid = computeProblemCinematicFrame(sc.id, outcome, PROBLEM_CINEMATIC_DURATION_SEC * 0.5, false);
+      const fEnd = computeProblemCinematicFrame(sc.id, outcome, PROBLEM_CINEMATIC_DURATION_SEC, false);
+      const fReducedEnd = computeProblemCinematicFrame(sc.id, outcome, PROBLEM_CINEMATIC_REDUCED_SEC, true);
+
+      assert.equal(fStart.beatIndex, 0);
+      assert.equal(fStart.showResultCard, false);
+      assert.equal(fMid.beatIndex, 1);
+      assert.equal(fMid.showResultCard, false);
+      assert.equal(fEnd.beatIndex, 2);
+      assert.equal(fEnd.showResultCard, true);
+      assert.equal(fReducedEnd.showResultCard, true);
+
+      for (const f of [fStart, fMid, fEnd]) {
+        rig.update(f, f.progress * 6.5);
+        const cam = computeProblemCinematicCameraPose(f);
+        assert.ok(Number.isFinite(cam.position.x) && Number.isFinite(cam.lookAt.z));
+      }
+
+      // Verify clean plain-language copy in simple mode (zero leaked molecular jargon)
+      for (const beat of beats) {
+        for (const lang of ['en', 'es'] as const) {
+          const textSimple = `${t(beat.title, lang, 'simple')} ${t(beat.caption, lang, 'simple')}`;
+          assert.equal(
+            FORBIDDEN_SIMPLE.test(textSimple),
+            false,
+            `Simple-mode jargon leak in ${sc.id}/${outcome}/${lang}: ${textSimple}`
+          );
+        }
+      }
+    }
+  }
+
+  rig.stop();
+  assert.equal(rig.root.visible, false);
+  rig.dispose();
+});
+
+test('all 3 cinematics run at slower pace and perform a suspended full-360° pan before showing summary cards', () => {
+  // 1) Durations are noticeably slower and include generous post-finale hold time
+  assert.ok(VICTORY_CELEBRATION_DURATION_SEC >= 28, `Victory celebration should be >= 28s, got ${VICTORY_CELEBRATION_DURATION_SEC}`);
+  assert.ok(CELL_DIVISION_DURATION_SEC >= 42, `Cell division should be >= 42s, got ${CELL_DIVISION_DURATION_SEC}`);
+  assert.ok(PROBLEM_CINEMATIC_ACTION_SEC >= 12, `Problems ending action beats should be >= 12s, got ${PROBLEM_CINEMATIC_ACTION_SEC}`);
+  assert.ok(PROBLEM_CINEMATIC_HOLD_SEC >= 5, `Problems ending 360° hold should be >= 5s, got ${PROBLEM_CINEMATIC_HOLD_SEC}`);
+  assert.ok(PROBLEM_CINEMATIC_DURATION_SEC >= 18, `Problems ending total duration should be >= 18s, got ${PROBLEM_CINEMATIC_DURATION_SEC}`);
+
+  // 2) Problems Mode ending: holds suspended at actionProgress=1 during full 360° pan BEFORE showResultCard=true
+  const probHoldMid = computeProblemCinematicFrame(
+    'apoptosis_protocol',
+    'victory',
+    PROBLEM_CINEMATIC_ACTION_SEC + PROBLEM_CINEMATIC_HOLD_SEC * 0.5,
+    false
+  );
+  assert.equal(probHoldMid.actionProgress, 1);
+  assert.equal(probHoldMid.isHolding360, true);
+  assert.equal(probHoldMid.showResultCard, false, 'Result summary modal must NOT appear until the 360° hold finishes');
+
+  const probXs: number[] = [];
+  const probZs: number[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const tSec = PROBLEM_CINEMATIC_ACTION_SEC + (i / 16) * PROBLEM_CINEMATIC_HOLD_SEC * 0.96;
+    const f = computeProblemCinematicFrame('viral_invasion', 'victory', tSec, false);
+    assert.equal(f.showResultCard, false);
+    const pose = computeProblemCinematicCameraPose(f);
+    probXs.push(pose.position.x - pose.lookAt.x);
+    probZs.push(pose.position.z - pose.lookAt.z);
+  }
+  assert.ok(Math.max(...probXs) > 25 && Math.min(...probXs) < -25, 'Problems 360° hold must sweep both left and right');
+  assert.ok(Math.max(...probZs) > 25 && Math.min(...probZs) < -25, 'Problems 360° hold must sweep both front and back');
+
+  // Post-completion background orbit keeps drifting smoothly behind the result modal
+  const probEnd = computeProblemCinematicFrame('viral_invasion', 'victory', PROBLEM_CINEMATIC_DURATION_SEC, false);
+  assert.equal(probEnd.showResultCard, true);
+  const p0 = computeProblemCinematicCameraPose(probEnd, 0);
+  const pLater = computeProblemCinematicCameraPose(probEnd, 4.0);
+  assert.notEqual(p0.position.x, pLater.position.x);
+
+  // 3) Cell Division: holds separated twin daughter cells suspended through full 360° pan BEFORE showCompletionCard=true
+  const divHoldStart = computeCellDivisionFrame(0.84);
+  assert.equal(divHoldStart.phase, 'complete');
+  assert.equal(divHoldStart.isHolding360, true);
+  assert.equal(divHoldStart.showCompletionCard, false, 'Cell Division summary card must wait for the 360° pan');
+  assert.ok(divHoldStart.cellSeparationX >= 14.5, 'Twin daughter cells must already be fully separated during 360° hold');
+  const divXs: number[] = [];
+  const divZs: number[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const f = computeCellDivisionFrame(0.82 + (i / 16) * 0.17);
+    assert.equal(f.showCompletionCard, false);
+    divXs.push(f.cameraPos.x);
+    divZs.push(f.cameraPos.z);
+  }
+  assert.ok(Math.max(...divXs) > 25 && Math.min(...divXs) < -25, 'Cell Division 360° hold must sweep both +/- X');
+  assert.ok(Math.max(...divZs) > 25 && Math.min(...divZs) < -25, 'Cell Division 360° hold must sweep both +/- Z');
+
+  // 4) Mission Victory Celebration: enters isHolding360 during Act 3 and sweeps a full 360° around the hero + relic
+  const bp = PLAYABLE_MISSIONS['the-silent-gene'];
+  const entities = bp.createEntities();
+  const hero = { x: 0, y: 2.2, z: -50 };
+  const vicHoldMid = computeVictoryCelebrationFrame(0.86, bp.stages, entities, hero, 0);
+  assert.equal(vicHoldMid.phase, 'orbit');
+  assert.equal(vicHoldMid.isHolding360, true);
+  assert.equal(vicHoldMid.relicVisible, true);
+});
+
+
+
 

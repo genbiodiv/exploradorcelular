@@ -8,6 +8,7 @@ import { UI_STRINGS, t } from '../i18n/translations';
 export interface VictoryCelebrationHudState {
   phase: VictoryCelebrationPhase;
   progress: number;
+  isHolding360?: boolean;
   activeRecapStageIndex: number;
 }
 
@@ -70,9 +71,13 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
           )}
           <span>
             {isOrbit
-              ? lang === 'en'
-                ? 'Molecular Relic Acquired!'
-                : '¡Nueva reliquia obtenida!'
+              ? state.isHolding360
+                ? lang === 'en'
+                  ? 'Molecular Relic Acquired · 360° Showcase'
+                  : '¡Reliquia obtenida! · Paneo 360°'
+                : lang === 'en'
+                  ? 'Molecular Relic Acquired!'
+                  : '¡Nueva reliquia obtenida!'
               : isCascade
                 ? t(UI_STRINGS.cascadePhaseBanner, lang)
                 : lang === 'en'

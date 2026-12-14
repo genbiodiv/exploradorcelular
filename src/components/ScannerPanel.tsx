@@ -27,7 +27,7 @@ export const ScannerPanel: React.FC<ScannerPanelProps> = ({
       role="dialog"
       data-testid="structure-reader-panel"
       aria-label={t(UI_STRINGS.scannerTitle, lang)}
-      className={`fixed bottom-28 right-4 z-30 w-[min(370px,92vw)] max-h-[calc(100vh-10rem)] flex flex-col rounded-xl overflow-hidden shadow-2xl pointer-events-auto ${
+      className={`fixed bottom-20 right-3 sm:right-4 z-30 w-[min(350px,90vw)] max-h-[calc(100vh-19rem)] flex flex-col rounded-xl overflow-hidden shadow-2xl pointer-events-auto ${
         isInk
           ? 'bg-[#fbf9f3] border-2 border-[#111113] text-[#111113] shadow-[4px_4px_0_#111113]'
           : isCosmic

@@ -59,6 +59,12 @@ import {
   type ProblemsSimulationState,
 } from './engine/problemsMode';
 import {
+  computeProblemCinematicFrame,
+  PROBLEM_CINEMATIC_DURATION_SEC,
+  type ProblemCinematicFrame,
+  type ProblemCinematicOutcome,
+} from './engine/problemCinematics';
+import {
   CellWorldRenderer,
   type RendererHudSnapshot,
 } from './three/CellWorldRenderer';
@@ -179,6 +185,8 @@ export default function App() {
   const [energyAwareCharged, setEnergyAwareCharged] = useState<boolean>(false);
   const [pendingEnergyMissionId, setPendingEnergyMissionId] = useState<string | null>(null);
   const [problemsState, setProblemsState] = useState<ProblemsSimulationState | null>(null);
+  const [problemCinematicFrame, setProblemCinematicFrame] =
+    useState<ProblemCinematicFrame | null>(null);
 
   const [hudSnap, setHudSnap] = useState<RendererHudSnapshot>({
     fps: 60,
@@ -190,6 +198,8 @@ export default function App() {
     organelleLabels: [],
     pointerLocked: false,
     guideThreadAlert: {
+      stage: 'gray',
+      isGreenHint: false,
       isRedAlert: false,
       urgency: 0,
       reason: 'normal',
@@ -489,6 +499,22 @@ export default function App() {
           if (nextState.status === 'victory') {
             bioAudio.playMissionComplete();
             recordCompletedProblemScenario(nextState.scenarioId);
+            if (rendererRef.current) {
+              rendererRef.current.startProblemCinematic(
+                nextState.scenarioId,
+                'victory',
+                (frame) => setProblemCinematicFrame(frame)
+              );
+            } else {
+              setProblemCinematicFrame(
+                computeProblemCinematicFrame(
+                  nextState.scenarioId,
+                  'victory',
+                  PROBLEM_CINEMATIC_DURATION_SEC,
+                  settingsRef.current.reducedMotion
+                )
+              );
+            }
           } else {
             bioAudio.playSuccess(nextState.score);
           }
@@ -784,7 +810,7 @@ export default function App() {
             const next = stepZoomLevel(zoomLevelRef.current, direction);
             handleSetZoomLevel(next);
           },
-          onCellularTick: (dt) => {
+          onCellularTick: (dt, wallDt) => {
             const isMission = worldModeRef.current === 'mission';
             const nextCell = tickCellularDynamics(
               isMission ? missionRuntimeRef.current.cellular : cellularRef.current,
@@ -803,17 +829,39 @@ export default function App() {
               rendererRef.current?.setPowerUpMultipliers(getPlayerPowerUpMultipliers(nextPwr));
             }
 
-            // Advance active Problems Mode simulation at full simulation cadence
+            // Advance active Problems Mode simulation in true wall-clock seconds (sub-stepped <= 0.1s)
             if (problemsStateRef.current && problemsStateRef.current.status === 'active') {
-              const nextProb = stepProblemsSimulation(problemsStateRef.current, dt);
+              let nextProb = problemsStateRef.current;
+              let remWall = Math.min(1.0, wallDt ?? dt);
+              while (remWall > 0.0005 && nextProb.status === 'active') {
+                const step = Math.min(0.1, remWall);
+                nextProb = stepProblemsSimulation(nextProb, step);
+                remWall -= step;
+              }
               problemsStateRef.current = nextProb;
               rendererRef.current?.syncProblemsState(nextProb);
-              problemsSyncAccumRef.current += dt;
+              problemsSyncAccumRef.current += wallDt ?? dt;
               if (nextProb.status !== 'active' || problemsSyncAccumRef.current >= 0.12) {
                 problemsSyncAccumRef.current = 0;
                 setProblemsState(nextProb);
                 if (nextProb.status === 'defeat') {
                   bioAudio.playError();
+                  if (rendererRef.current) {
+                    rendererRef.current.startProblemCinematic(
+                      nextProb.scenarioId,
+                      'defeat',
+                      (frame) => setProblemCinematicFrame(frame)
+                    );
+                  } else {
+                    setProblemCinematicFrame(
+                      computeProblemCinematicFrame(
+                        nextProb.scenarioId,
+                        'defeat',
+                        PROBLEM_CINEMATIC_DURATION_SEC,
+                        settingsRef.current.reducedMotion
+                      )
+                    );
+                  }
                 }
               }
             }
@@ -1013,6 +1061,8 @@ export default function App() {
     setPendingEnergyMissionId(null);
     problemsStateRef.current = null;
     setProblemsState(null);
+    setProblemCinematicFrame(null);
+    rendererRef.current?.clearProblemCinematic();
     rendererRef.current?.syncProblemsState(null);
     const defaultWp: OrganelleId =
       settingsRef.current.gameMode === 'energy_aware' ? 'mitochondria' : 'nucleus';
@@ -1076,8 +1126,10 @@ export default function App() {
 
   const handleOpenProblemsHub = useCallback(() => {
     rendererRef.current?.clearCellDivisionVisuals();
+    rendererRef.current?.clearProblemCinematic();
     problemsStateRef.current = null;
     setProblemsState(null);
+    setProblemCinematicFrame(null);
     rendererRef.current?.syncProblemsState(null);
     setWorldMode('lobby');
     rendererRef.current?.setWorldMode('lobby', { ...LOBBY_SPAWN_POS }, 0);
@@ -1090,6 +1142,7 @@ export default function App() {
     const nextState = createProblemsState(scenarioId);
     problemsStateRef.current = nextState;
     setProblemsState(nextState);
+    setProblemCinematicFrame(null);
     setActiveOverlay('none');
     setScannedTarget(null);
     setFeedback(null);
@@ -1097,6 +1150,7 @@ export default function App() {
     setWorldMode('lobby');
     setScreenState('playing');
     rendererRef.current?.clearCellDivisionVisuals();
+    rendererRef.current?.clearProblemCinematic();
     rendererRef.current?.setWorldMode('lobby', { ...meta.spawnPos }, meta.spawnYaw);
     rendererRef.current?.syncProblemsState(nextState);
     rendererRef.current?.setScreenState('playing');
@@ -1104,14 +1158,44 @@ export default function App() {
   }, []);
 
   const handleExitProblemScenario = useCallback(() => {
+    rendererRef.current?.clearProblemCinematic();
     problemsStateRef.current = null;
     setProblemsState(null);
+    setProblemCinematicFrame(null);
     rendererRef.current?.syncProblemsState(null);
     setActiveOverlay('none');
     if (!detectTouchViewport()) {
       setHudDrawerOpen(true);
     }
     rendererRef.current?.setWorldMode('lobby', { ...LOBBY_SPAWN_POS }, 0);
+  }, []);
+
+  const handleSkipProblemCinematic = useCallback(() => {
+    if (rendererRef.current) {
+      rendererRef.current.skipProblemCinematic();
+    } else if (problemsStateRef.current && problemsStateRef.current.status !== 'active') {
+      const outcome: ProblemCinematicOutcome =
+        problemsStateRef.current.status === 'victory' ? 'victory' : 'defeat';
+      setProblemCinematicFrame(
+        computeProblemCinematicFrame(
+          problemsStateRef.current.scenarioId,
+          outcome,
+          PROBLEM_CINEMATIC_DURATION_SEC,
+          settingsRef.current.reducedMotion
+        )
+      );
+    }
+  }, []);
+
+  const handleReplayProblemCinematic = useCallback(() => {
+    const cur = problemsStateRef.current;
+    if (!cur || cur.status === 'active') return;
+    const outcome: ProblemCinematicOutcome = cur.status === 'victory' ? 'victory' : 'defeat';
+    if (rendererRef.current) {
+      rendererRef.current.startProblemCinematic(cur.scenarioId, outcome, (frame) =>
+        setProblemCinematicFrame(frame)
+      );
+    }
   }, []);
 
   const handleTriggerProblemShield = useCallback(() => {
@@ -1753,16 +1837,19 @@ export default function App() {
         }}
       />
 
-      {/* PROBLEMS / CRISIS MODE: SCENARIO SELECTOR & LIVE 3D CRISIS HUD */}
+      {/* PROBLEMS / CRISIS MODE: SCENARIO SELECTOR, LIVE 3D CRISIS HUD & ENDING CINEMATICS */}
       <ProblemsModeOverlay
         selectorOpen={activeOverlay === 'problems'}
         activeState={screenState === 'playing' && activeOverlay === 'none' ? problemsState : null}
+        cinematicFrame={problemCinematicFrame}
         lang={lang}
         completedProblemIds={saveData.completedProblemIds ?? []}
         onStartScenario={handleStartProblemScenario}
         onCloseSelector={() => setActiveOverlay('none')}
         onFireAction={() => rendererRef.current?.triggerInteract()}
         onTriggerShield={handleTriggerProblemShield}
+        onSkipCinematic={handleSkipProblemCinematic}
+        onReplayCinematic={handleReplayProblemCinematic}
         onExitScenario={handleExitProblemScenario}
       />
 

@@ -7,9 +7,9 @@ export type CellDivisionPhase =
   | 'cytokinesis'
   | 'complete';
 
-/** Slower, richer duration so the player can appreciate every mitotic structure and organelle split. */
-export const CELL_DIVISION_DURATION_SEC = 34;
-export const CELL_DIVISION_REDUCED_SEC = 12;
+/** Slower, richer duration (~44s) including an unhurried ~8s suspended 360° pan after cleavage before the summary card appears. */
+export const CELL_DIVISION_DURATION_SEC = 44;
+export const CELL_DIVISION_REDUCED_SEC = 18;
 
 export interface CellDivisionPhaseInfo {
   id: CellDivisionPhase;
@@ -213,6 +213,8 @@ export interface CellDivisionFrame {
   organellePartitionProgress: number;
   /** Glowing central midbody microtubule bridge during late cytokinesis cleavage */
   midbodyIntensity: number;
+  /** True while holding the completed twin daughter cells suspended during the slow 360° showcase pan */
+  isHolding360: boolean;
   /** Whether the completion action card should be shown */
   showCompletionCard: boolean;
 }
@@ -236,102 +238,115 @@ function subPhase(progress: number, start: number, end: number): number {
 }
 
 /**
- * Pure deterministic choreographer for the detailed 34-second 3D Mitosis & Cytokinesis Grand Finale.
+ * Pure deterministic choreographer for the detailed 44-second 3D Mitosis & Cytokinesis Grand Finale.
  * Drives chromosomes, kinetochores, nuclear envelope vesicles, astral & spindle fibers,
  * partitioning cytoplasmic organelles (mitochondria, ER, Golgi, ribosomes), contractile cleavage ring,
- * and the glowing midbody bridge across 5 rich biological phases:
- *   0.00 - 0.22: Prophase (condensation, nuclear envelope vesicle breakdown, centrosome & aster migration)
- *   0.22 - 0.44: Metaphase (kinetochore tension & equatorial alignment of chromosome pairs)
- *   0.44 - 0.68: Anaphase (sister chromatid separation, organelle partitioning, cell elongation)
- *   0.68 - 0.90: Telophase & Cytokinesis (contractile ring cleavage, midbody bridge, daughter nuclei reform)
- *   0.90 - 1.00: Complete (two thriving separated daughter cells + celebratory gentle orbit)
+ * and the glowing midbody bridge across 4 biological phases (0.00..0.82) followed by a suspended
+ * ~8-second full 360° orbital showcase pan (0.82..1.00) BEFORE the summary card appears:
+ *   0.00 - 0.20: Prophase (condensation, nuclear envelope vesicle breakdown, centrosome & aster migration)
+ *   0.20 - 0.41: Metaphase (kinetochore tension & equatorial alignment of chromosome pairs)
+ *   0.41 - 0.62: Anaphase (sister chromatid separation, organelle partitioning, cell elongation)
+ *   0.62 - 0.82: Telophase & Cytokinesis (contractile ring cleavage, midbody bridge, daughter nuclei reform)
+ *   0.82 - 1.00: Complete (two thriving separated daughter cells held suspended during a full 360° pan)
  */
 export function computeCellDivisionFrame(
   rawProgress: number,
   showcaseOrbitSec = 0
 ): CellDivisionFrame {
   const progress = clamp01(rawProgress);
+  const HOLD_START = 0.82;
 
   let phase: CellDivisionPhase;
-  if (progress < 0.22) {
+  if (progress < 0.2) {
     phase = 'prophase';
-  } else if (progress < 0.44) {
+  } else if (progress < 0.41) {
     phase = 'metaphase';
-  } else if (progress < 0.68) {
+  } else if (progress < 0.62) {
     phase = 'anaphase';
-  } else if (progress < 0.9) {
+  } else if (progress < HOLD_START) {
     phase = 'cytokinesis';
   } else {
     phase = 'complete';
   }
 
+  // Remap biological mitosis progression smoothly across 0..HOLD_START so cleavage finishes cleanly before the 360° hold!
+  const bio = clamp01(progress / HOLD_START);
+
   // Chromosomes condense early in prophase
-  const chromosomeScale = lerp(0.35, 1.0, subPhase(progress, 0.0, 0.21));
+  const chromosomeScale = lerp(0.35, 1.0, subPhase(bio, 0.0, 0.24));
   // Original nuclear envelope breaks down during prophase into dispersing vesicles
-  const parentNucleusOpacity = lerp(0.88, 0, subPhase(progress, 0.06, 0.24));
-  const envelopeBreakIn = subPhase(progress, 0.07, 0.25);
-  const envelopeReabsorbOut = 1 - subPhase(progress, 0.72, 0.9);
+  const parentNucleusOpacity = lerp(0.88, 0, subPhase(bio, 0.06, 0.26));
+  const envelopeBreakIn = subPhase(bio, 0.07, 0.27);
+  const envelopeReabsorbOut = 1 - subPhase(bio, 0.78, 0.96);
   const nuclearEnvelopeFragmentation = envelopeBreakIn * envelopeReabsorbOut;
 
   // Chromosomes align cleanly onto the central metaphase plate
-  const metaphaseAlignment = subPhase(progress, 0.17, 0.41);
+  const metaphaseAlignment = subPhase(bio, 0.18, 0.44);
 
   // Kinetochore clasps glow brightly while under spindle tension from late prophase through anaphase
-  const kinIn = subPhase(progress, 0.16, 0.3);
-  const kinOut = 1 - subPhase(progress, 0.68, 0.82);
+  const kinIn = subPhase(bio, 0.17, 0.32);
+  const kinOut = 1 - subPhase(bio, 0.72, 0.88);
   const kinetochoreGlow = kinIn * kinOut;
 
   // Centrosomes migrate to opposite poles, radiating astral rays
   const poleOffsetX =
-    lerp(2.6, 10.6, subPhase(progress, 0.0, 0.26)) +
-    lerp(0, 5.6, subPhase(progress, 0.44, 0.88));
-  const asterIn = subPhase(progress, 0.05, 0.24);
-  const asterOut = 1 - subPhase(progress, 0.78, 0.94);
+    lerp(2.6, 10.6, subPhase(bio, 0.0, 0.28)) +
+    lerp(0, 5.6, subPhase(bio, 0.48, 0.94));
+  const asterIn = subPhase(bio, 0.05, 0.26);
+  const asterOut = 1 - subPhase(bio, 0.82, 0.98);
   const asterRaySpread = asterIn * asterOut;
 
   // Mitotic spindle builds in prophase/metaphase, stays bright in anaphase, fades during cytokinesis
-  const spindleIn = subPhase(progress, 0.08, 0.28);
-  const spindleOut = 1 - subPhase(progress, 0.72, 0.9);
+  const spindleIn = subPhase(bio, 0.08, 0.3);
+  const spindleOut = 1 - subPhase(bio, 0.76, 0.95);
   const spindleOpacity = spindleIn * spindleOut;
 
   // Sister chromatids pull apart during anaphase and settle into daughter centers
   const chromatidSeparationX =
-    lerp(0, 9.8, subPhase(progress, 0.44, 0.68)) +
-    lerp(0, 5.1, subPhase(progress, 0.68, 0.92));
+    lerp(0, 9.8, subPhase(bio, 0.48, 0.74)) +
+    lerp(0, 5.1, subPhase(bio, 0.74, 0.98));
 
   // Mitochondria, ER lamellae, Golgi stacks, and ribosomes partition symmetrically into both halves
-  const organellePartitionProgress = subPhase(progress, 0.36, 0.9);
+  const organellePartitionProgress = subPhase(bio, 0.4, 0.96);
 
   // Cell stretches during anaphase and pinches into two separated daughter cells in cytokinesis
-  const parentStretchX = lerp(1.0, 1.66, subPhase(progress, 0.44, 0.78));
-  const splitT = subPhase(progress, 0.64, 0.92);
+  const parentStretchX = lerp(1.0, 1.66, subPhase(bio, 0.48, 0.84));
+  const splitT = subPhase(bio, 0.68, 0.98);
   const cellSeparationX = lerp(0, 15.0, splitT);
-  const parentMembraneOpacity = lerp(1, 0, subPhase(progress, 0.68, 0.87));
-  const daughterMembraneBlend = subPhase(progress, 0.6, 0.87);
+  const parentMembraneOpacity = lerp(1, 0, subPhase(bio, 0.74, 0.94));
+  const daughterMembraneBlend = subPhase(bio, 0.64, 0.94);
 
   // Actomyosin contractile cleavage ring appears around the equator and constricts tightly
-  const ringIn = subPhase(progress, 0.61, 0.72);
-  const ringPinch = subPhase(progress, 0.68, 0.9);
-  const ringOut = 1 - subPhase(progress, 0.87, 0.96);
+  const ringIn = subPhase(bio, 0.65, 0.77);
+  const ringPinch = subPhase(bio, 0.72, 0.96);
+  const ringOut = 1 - subPhase(bio, 0.91, 1.0);
   const contractileRingRadius = lerp(12.0, 0.4, ringPinch);
   const contractileRingOpacity = ringIn * ringOut;
 
   // Glowing midbody bridge appears at the pinched equator during late cytokinesis
-  const midIn = subPhase(progress, 0.74, 0.83);
-  const midOut = 1 - subPhase(progress, 0.89, 0.97);
+  const midIn = subPhase(bio, 0.74, 0.85);
+  const midOut = 1 - subPhase(bio, 0.975, 1.0);
   const midbodyIntensity = midIn * midOut;
 
   // Two daughter nuclei reform around the separated chromosome sets
-  const daughterNucleusScale = subPhase(progress, 0.73, 0.94);
+  const daughterNucleusScale = subPhase(bio, 0.78, 0.99);
 
   // Orbiting halo of the 13 collected artifacts expands around the twin cells
   const artifactOrbitRadius = lerp(17.0, 26.5, splitT);
 
-  // Sweeping, unhurried cinematic camera with slight dwell on metaphase plate and cleavage furrow
-  const baseAngle = progress * Math.PI * 1.25 - 0.38 + (progress >= 1 ? showcaseOrbitSec * 0.2 : 0);
-  const camRadius = lerp(28.5, 45.5, subPhase(progress, 0.42, 0.92));
+  // Sweeping cinematic camera during mitosis, followed by a smooth full 360° suspended orbital pan (0.82..1.00) BEFORE the summary card appears!
+  const holdT = progress > HOLD_START ? (progress - HOLD_START) / (1 - HOLD_START) : 0;
+  const isHolding360 = progress >= HOLD_START && progress < 0.995;
+  const bioAngle = bio * Math.PI * 0.95 - 0.38;
+  const holdOrbit360 = smoothstep(holdT) * Math.PI * 2;
+  const baseAngle = bioAngle + holdOrbit360 + (progress >= 1 ? showcaseOrbitSec * 0.18 : 0);
+
+  const camRadius =
+    lerp(28.5, 46.0, subPhase(bio, 0.42, 0.96)) + Math.sin(holdT * Math.PI) * 3.5;
   const camHeight =
-    lerp(8.2, 13.8, subPhase(progress, 0.2, 0.86)) + Math.sin(baseAngle * 1.4) * 1.8;
+    lerp(8.2, 13.8, subPhase(bio, 0.2, 0.9)) +
+    Math.sin(baseAngle * 1.1) * 2.1 +
+    Math.sin(holdT * Math.PI) * 2.4;
 
   const cameraPos: Vec3 = {
     x: Math.sin(baseAngle) * camRadius,
@@ -369,6 +384,7 @@ export function computeCellDivisionFrame(
     asterRaySpread,
     organellePartitionProgress,
     midbodyIntensity,
-    showCompletionCard: progress >= 0.9,
+    isHolding360,
+    showCompletionCard: progress >= 0.995,
   };
 }

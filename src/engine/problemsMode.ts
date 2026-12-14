@@ -7,6 +7,9 @@ export type ProblemActorKind =
   | 'mito_pore'
   | 'cytochrome_orb'
   | 'caspase_node'
+  | 'caspase_escort'
+  | 'caspase_worker'
+  | 'cell_debris'
   | 'disassembly_node';
 
 export interface ProblemActor {
@@ -22,6 +25,8 @@ export interface ProblemActor {
   color: string;
   /** Used for radiation beams / pulsing timers */
   lifeSec: number;
+  /** Initial lifetime for rays/beams so 3D visuals can animate travel progress 0..1 */
+  maxLifeSec?: number;
   active: boolean;
 }
 
@@ -42,7 +47,12 @@ export interface ProblemScenarioMeta {
 export interface ProblemsSimulationState {
   scenarioId: ProblemScenarioId;
   status: 'active' | 'victory' | 'defeat';
+  defeatReason?: 'timeout' | 'threat';
   elapsedSec: number;
+  /** Total time limit in seconds for this crisis (default 60s = 1 minute) */
+  timeLimitSec: number;
+  /** Countdown seconds remaining before crisis failure animation triggers */
+  timeRemainingSec: number;
   /** Primary objective counter (e.g., neutralized virions, repaired breaks, apoptosis steps) */
   score: number;
   targetScore: number;
@@ -63,10 +73,16 @@ export interface ProblemsSimulationState {
   statusBanner: LocalizedText;
 }
 
+/** Default 1-minute countdown limit for Problems Mode crises */
+export const PROBLEM_DEFAULT_TIME_LIMIT_SEC = 60;
+
 // Anchors synchronized with the 10x expanded Living Cell Lobby coordinates
 export const PROBLEM_NUCLEUS_POS: Vec3 = { x: 0, y: 9.2, z: -44.2 };
 export const PROBLEM_RIBOSOMES_POS: Vec3 = { x: 56.9, y: 6.4, z: 45.8 };
 export const PROBLEM_MITO_POS: Vec3 = { x: -98.0, y: 14.5, z: 26.9 };
+export const PROBLEM_CYTOSKELETON_POS: Vec3 = { x: -30.0, y: 7.8, z: 44.2 };
+export const PROBLEM_ROUGH_ER_POS: Vec3 = { x: 80.6, y: 8.6, z: -42.7 };
+export const PROBLEM_LYSOSOME_POS: Vec3 = { x: -96.4, y: 7.2, z: -71.1 };
 
 export const PROBLEM_SCENARIOS: Record<ProblemScenarioId, ProblemScenarioMeta> = {
   viral_invasion: {
@@ -203,8 +219,8 @@ export const PROBLEM_SCENARIOS: Record<ProblemScenarioId, ProblemScenarioMeta> =
     id: 'apoptosis_protocol',
     order: 3,
     accentColor: '#a855f7',
-    spawnPos: { x: -58, y: 12.5, z: 30 },
-    spawnYaw: Math.PI * 0.48,
+    spawnPos: { x: -58, y: 13.0, z: 34 },
+    spawnYaw: Math.PI * 0.44,
     title: {
       en: 'Crisis 3: Programmed Apoptosis (Prevent Cancer)',
       es: 'Crisis 3: Apoptosis programada (evitar cáncer)',
@@ -216,51 +232,51 @@ export const PROBLEM_SCENARIOS: Record<ProblemScenarioId, ProblemScenarioMeta> =
       es: 'Apoptosis vs. cáncer',
     },
     briefing: {
-      en: 'Irreparable oncogenic mutations threaten uncontrolled cancerous growth. Execute clean apoptosis in 3 stages: (1) Open 4 outer mitochondrial pores to release cytochrome c, (2) Assemble 4 caspase complexes, and (3) Dismantle 4 core structures cleanly!',
-      es: 'Mutaciones oncogénicas irreparables amenazan con desatar un crecimiento canceroso sin control. Ejecuta una apoptosis ordenada en 3 pasos: (1) Abre 4 poros en la mitocondria para liberar citocromo c, (2) Ensambla 4 complejos de caspasas y (3) Desmonta 4 estructuras clave.',
+      en: 'Irreparable mutations threaten cancerous growth. Go to the Mitochondria and open 7 outer-membrane pores so massive waves of cytochrome c flood the cytoplasm and activate executioner caspases. Watch the caspases dismantle the cell, accompany the vanguard to the Nucleus, and dismantle all 5 nuclear targets!',
+      es: 'Mutaciones irreparables amenazan con provocar cáncer. Ve a la mitocondria y abre 7 poros en su membrana externa para liberar grandes cantidades de citocromo c y activar las caspasas. Observa cómo desmantelan la célula, acompaña a las caspasas hasta el núcleo y desmantela sus 5 objetivos.',
       simple: {
-        en: 'This cell is too damaged to divide safely—if it keeps growing, it could harm the whole body! Help it shut down cleanly in 3 steps: (1) Open 4 release gates at the power plant, (2) Build 4 tidy recycling crews, and (3) Dismantle 4 cell frames safely.',
-        es: 'Esta célula está demasiado dañada para dividirse sin peligro: ¡podría convertirse en cáncer! Ayúdala a desmontarse con orden en 3 pasos: (1) Abre 4 compuertas en la mitocondria, (2) Ensambla 4 equipos de desmontaje y (3) Desarma 4 estructuras de forma segura.',
+        en: 'This cell is too damaged to divide safely—if it keeps growing, it could harm the body! Go to the power plant and open 7 release gates to flood the cell with alarm sparks, awaken the dismantling crews, follow them to the control center, and pack away all 5 vault frames safely!',
+        es: 'Esta célula está demasiado dañada para dividirse sin peligro: ¡podría convertirse en cáncer! Ve a la mitocondria y abre 7 compuertas para inundar la célula de señales, despertar a los equipos de desmontaje, acompañarlos al centro de control y desarmar sus 5 estructuras.',
       },
       process: {
-        en: 'Severe damage risks cancerous proliferation. Carry out programmed self-destruction in 3 phases: (1) Open 4 mitochondrial release pores, (2) Assemble 4 demolition enzyme complexes, and (3) Dismantle 4 cellular targets cleanly.',
-        es: 'El daño severo amenaza con una división descontrolada. Ejecuta la autodestrucción ordenada en 3 fases: (1) Abre 4 poros mitocondriales de señal, (2) Ensambla 4 complejos desmontadores y (3) Desarma 4 objetivos internos.',
+        en: 'Severe damage risks cancerous proliferation. Open 7 mitochondrial release pores to unleash a massive wave of alarm signals that activates dismantling caspases across the cell, then accompany the vanguard to the Nucleus and dismantle its 5 core structures.',
+        es: 'El daño severo amenaza con una división cancerosa. Abre 7 poros en la mitocondria para liberar una oleada masiva de señales que activa las caspasas por toda la célula, luego acompáñalas al núcleo y desmantela sus 5 estructuras.',
       },
     },
     objectiveHint: {
-      en: 'Phase 1: Open mitochondrial pores → Phase 2: Assemble caspases → Phase 3: Cleanly dismantle the cell.',
-      es: 'Fase 1: Abrir poros mitocondriales → Fase 2: Ensamblar caspasas → Fase 3: Desmontar la célula.',
+      en: '1. Open 7 mitochondrial pores → Massive cytochrome c flood & caspases → 2. Accompany caspases & dismantle the Nucleus (5).',
+      es: '1. Abre 7 poros mitocondriales → Oleada de citocromo c y caspasas → 2. Acompáñalas y desmantela el núcleo (5).',
       simple: {
-        en: '1. Open power-plant gates → 2. Build dismantling crews → 3. Tidy up the cell safely.',
-        es: '1. Abrir compuertas de la mitocondria → 2. Armar equipos de desmontaje → 3. Desarmar con orden.',
+        en: '1. Open 7 power-plant gates → 2. Follow the dismantling crews to the control center and pack it away!',
+        es: '1. Abre 7 compuertas en la mitocondria → 2. Acompaña a los equipos al centro de control y desármalo.',
       },
       process: {
-        en: '1. Open mitochondrial pores → 2. Assemble demolition complexes → 3. Dismantle internal targets.',
-        es: '1. Abrir poros mitocondriales → 2. Ensamblar complejos desmontadores → 3. Desmontar objetivos.',
+        en: '1. Open 7 mitochondrial pores → 2. Follow the active caspases to the Nucleus and dismantle all 5 targets.',
+        es: '1. Abre 7 poros mitocondriales → 2. Acompaña a las caspasas al núcleo y desmantela los 5 objetivos.',
       },
     },
     victoryMessage: {
-      en: 'Clean apoptosis completed! Mitochondrial pore opening and caspase disassembly packaged the damaged cell safely, preventing cancer.',
-      es: '¡Apoptosis completada con limpieza! La apertura mitocondrial y las caspasas empaquetaron la célula dañada sin inflamar el tejido, evitando el cáncer.',
+      en: 'Clean apoptosis completed! Opening the mitochondrial pores unleashed cytochrome c, activated executioner caspases across the cell, and safely dismantled the Nucleus to prevent cancer.',
+      es: '¡Apoptosis completada con limpieza! La apertura de los poros liberó citocromo c, activó las caspasas que desmantelaron la célula y desmontó el núcleo con seguridad para evitar el cáncer.',
       simple: {
-        en: 'Safe shutdown complete! The damaged cell packed itself away neatly so the rest of the body stays healthy and free of cancer.',
-        es: '¡Desmontaje seguro completado! La célula dañada se empaquetó con orden para proteger al resto del organismo frente al cáncer.',
+        en: 'Safe shutdown complete! The power-plant gates sounded the alarm, the crews dismantled the damaged cell and control center neatly, and the body stays safe from cancer.',
+        es: '¡Desmontaje seguro completado! Las compuertas lanzaron la señal, los equipos desarmaron la célula y el centro de control con orden y protegieron al cuerpo del cáncer.',
       },
       process: {
-        en: 'Programmed self-destruction succeeded: mitochondrial signals assembled the dismantling cascade and prevented uncontrolled cancerous growth.',
-        es: 'La autodestrucción programada tuvo éxito: las señales mitocondriales activaron la cascada de desmontaje y evitaron un crecimiento canceroso.',
+        en: 'Programmed self-destruction succeeded: mitochondrial release activated the dismantling caspases, broke down organelles, and cleanly dismantled the Nucleus.',
+        es: 'La autodestrucción programada tuvo éxito: la liberación mitocondrial activó las caspasas, desmanteló los orgánulos y desmontó el núcleo con orden.',
       },
     },
     defeatMessage: {
-      en: 'The damaged cell escaped into uncontrolled division! Restart the apoptosis protocol and open the mitochondrial pores faster.',
-      es: '¡La célula dañada escapó hacia una división descontrolada! Reinicia el protocolo de apoptosis y abre antes los poros mitocondriales.',
+      en: 'The damaged cell escaped into uncontrolled division! Restart the apoptosis protocol and open all 7 mitochondrial pores faster.',
+      es: '¡La célula dañada escapó hacia una división descontrolada! Reinicia el protocolo de apoptosis y abre más rápido los 7 poros mitocondriales.',
       simple: {
-        en: 'The damaged cell began multiplying out of control! Try again and open the power-plant gates quickly.',
-        es: '¡La célula dañada empezó a multiplicarse sin control! Inténtalo de nuevo abriendo rápido las compuertas.',
+        en: 'The damaged cell began multiplying out of control! Try again and open all 7 power-plant gates quickly.',
+        es: '¡La célula dañada empezó a multiplicarse sin control! Inténtalo de nuevo abriendo rápido las 7 compuertas.',
       },
       process: {
-        en: 'Uncontrolled proliferation overtook the cell. Retry and trigger the mitochondrial release pores sooner.',
-        es: 'La proliferación descontrolada ganó terreno. Reintenta activando antes los poros de liberación mitocondrial.',
+        en: 'Uncontrolled proliferation overtook the cell. Retry and open all 7 mitochondrial release pores sooner.',
+        es: 'La proliferación descontrolada ganó terreno. Reintenta abriendo antes los 7 poros mitocondriales.',
       },
     },
   },
@@ -338,14 +354,21 @@ function createDnaBreakActor(seq: number): ProblemActor {
   };
 }
 
-function createRadiationBeamActor(seq: number): ProblemActor {
-  const angle = ((seq * 1.17) % 1) * Math.PI * 2;
-  const startR = 195;
+function createRadiationBeamActor(seq: number, impactPos?: Vec3): ProblemActor {
+  const angle = ((seq * 0.6180339887) % 1) * Math.PI * 2;
+  const startR = 228;
   const startPos: Vec3 = {
     x: PROBLEM_NUCLEUS_POS.x + Math.cos(angle) * startR,
-    y: 42 + (seq % 3) * 10,
+    y: 52 + (seq % 4) * 11,
     z: PROBLEM_NUCLEUS_POS.z + Math.sin(angle) * startR,
   };
+  const target: Vec3 = impactPos
+    ? { ...impactPos }
+    : {
+        x: PROBLEM_NUCLEUS_POS.x + Math.cos(angle) * 14,
+        y: PROBLEM_NUCLEUS_POS.y + (seq % 3) * 2.2,
+        z: PROBLEM_NUCLEUS_POS.z + Math.sin(angle) * 14,
+      };
   return {
     id: `rad-beam-${seq}`,
     kind: 'radiation_beam',
@@ -356,23 +379,28 @@ function createRadiationBeamActor(seq: number): ProblemActor {
       process: { en: 'External Radiation Beam', es: 'Haz de radiación externa' },
     },
     position: startPos,
-    targetPosition: { ...PROBLEM_NUCLEUS_POS },
+    targetPosition: target,
     radius: 3.5,
     hp: 1,
     maxHp: 1,
     speed: 0,
     color: '#fde047',
-    lifeSec: 2.8,
+    lifeSec: 3.2,
+    maxLifeSec: 3.2,
     active: true,
   };
 }
 
 function createApoptosisMitoPores(): ProblemActor[] {
+  // 7 BAX/BAK outer-membrane pores ringing the Mitochondria so the player clearly opens multiple gates
   const offsets: Vec3[] = [
-    { x: 14, y: 1.5, z: -6 },
-    { x: 14, y: 4.5, z: 8 },
-    { x: -13, y: 2.5, z: 10 },
-    { x: -12, y: 3.5, z: -11 },
+    { x: 15.5, y: 1.5, z: -2.0 },
+    { x: 13.0, y: 4.8, z: 9.5 },
+    { x: 3.5, y: 6.2, z: 14.5 },
+    { x: -10.5, y: 3.5, z: 12.0 },
+    { x: -15.5, y: 1.8, z: -1.5 },
+    { x: -9.5, y: 4.5, z: -13.0 },
+    { x: 6.5, y: 5.0, z: -13.5 },
   ];
   return offsets.map((off, idx) => {
     const pos = {
@@ -397,7 +425,7 @@ function createApoptosisMitoPores(): ProblemActor[] {
       },
       position: pos,
       targetPosition: { ...pos },
-      radius: 5.2,
+      radius: 5.0,
       hp: 1,
       maxHp: 1,
       speed: 0,
@@ -408,75 +436,246 @@ function createApoptosisMitoPores(): ProblemActor[] {
   });
 }
 
-function createApoptosisCaspaseNodes(): ProblemActor[] {
-  const positions: Vec3[] = [
-    { x: -64, y: 11.5, z: 14 },
-    { x: -48, y: 13.0, z: -8 },
-    { x: -34, y: 10.5, z: 24 },
-    { x: -24, y: 12.0, z: -20 },
-  ];
-  return positions.map((pos, idx) => ({
-    id: `caspase-node-${idx + 1}`,
-    kind: 'caspase_node',
-    label: {
-      en: `Apoptosome & Caspase Complex #${idx + 1}`,
-      es: `Apoptosoma y complejo de caspasas n.º ${idx + 1}`,
-      simple: {
-        en: `Safe Dismantling Crew #${idx + 1}`,
-        es: `Equipo de desmontaje seguro #${idx + 1}`,
+function createCytochromeBurst(
+  origin: Vec3,
+  count: number,
+  idPrefix: string,
+  wideFlood = false
+): ProblemActor[] {
+  const orbs: ProblemActor[] = [];
+  for (let k = 0; k < count; k++) {
+    const goldenAngle = ((k * 0.6180339887 + (wideFlood ? 0.13 : 0.05)) % 1) * Math.PI * 2;
+    const dist = wideFlood ? 32 + (k % 6) * 20 : 18 + (k % 4) * 10;
+    // Bias a rich golden river toward the cell interior & Nucleus while spraying all around the Mitochondria
+    const biasToNucleus = wideFlood ? (k % 3 === 0 ? 0.62 : 0.25) : 0.3;
+    const rawTargetX = origin.x + Math.cos(goldenAngle) * dist;
+    const rawTargetZ = origin.z + Math.sin(goldenAngle) * dist;
+    const targetX = rawTargetX * (1 - biasToNucleus) + PROBLEM_NUCLEUS_POS.x * biasToNucleus;
+    const targetZ = rawTargetZ * (1 - biasToNucleus) + PROBLEM_NUCLEUS_POS.z * biasToNucleus;
+    const targetY = 7.5 + (k % 5) * 3.8;
+    orbs.push({
+      id: `${idPrefix}-${k}`,
+      kind: 'cytochrome_orb',
+      label: {
+        en: 'Released Cytochrome c Wave',
+        es: 'Oleada de citocromo c',
+        simple: { en: 'Shutdown Alarm Spark', es: 'Chispa de aviso de desmontaje' },
+        process: { en: 'Mitochondrial Release Signal', es: 'Señal liberada por mitocondria' },
       },
-      process: {
-        en: `Demolition Enzyme Complex #${idx + 1}`,
-        es: `Complejo desmontador #${idx + 1}`,
+      position: {
+        x: origin.x + Math.cos(goldenAngle) * 2.2,
+        y: origin.y + ((k % 3) - 1) * 1.4,
+        z: origin.z + Math.sin(goldenAngle) * 2.2,
       },
-    },
-    position: { ...pos },
-    targetPosition: { ...pos },
-    radius: 5.5,
-    hp: 1,
-    maxHp: 1,
-    speed: 0,
-    color: '#c084fc',
-    lifeSec: 0,
-    active: true,
-  }));
+      targetPosition: { x: targetX, y: targetY, z: targetZ },
+      radius: 1.8,
+      hp: 1,
+      maxHp: 1,
+      speed: wideFlood ? 16 + (k % 5) * 3.2 : 12 + (k % 3) * 2.5,
+      color: '#fde047',
+      lifeSec: k * 0.27,
+      active: true,
+    });
+  }
+  return orbs;
 }
 
-function createApoptosisDisassemblyNodes(): ProblemActor[] {
-  const positions: Vec3[] = [
-    { x: -12, y: 11.5, z: -30 },
-    { x: 16, y: 12.0, z: -32 },
-    { x: 0, y: 13.5, z: -16 },
-    { x: 24, y: 10.0, z: 18 },
+function createActivatedCaspases(): ProblemActor[] {
+  const caspases: ProblemActor[] = [];
+
+  // 3 Nuclear Escort Caspases: form right outside the Mitochondria and march visibly toward the Nucleus so the player accompanies them!
+  const escortStartOffsets: Vec3[] = [
+    { x: 16, y: 2.0, z: -10 },
+    { x: 22, y: 4.5, z: -2 },
+    { x: 14, y: 0.5, z: -18 },
   ];
-  return positions.map((pos, idx) => ({
-    id: `disassembly-node-${idx + 1}`,
-    kind: 'disassembly_node',
-    label: {
-      en: `Controlled Caspase Disassembly Target #${idx + 1}`,
-      es: `Objetivo de desmontaje por caspasas n.º ${idx + 1}`,
-      simple: {
-        en: `Cell Frame to Pack Away #${idx + 1}`,
-        es: `Estructura celular para empaquetar #${idx + 1}`,
+  const escortNucleusSlots: Vec3[] = [
+    { x: PROBLEM_NUCLEUS_POS.x - 14, y: PROBLEM_NUCLEUS_POS.y + 3.5, z: PROBLEM_NUCLEUS_POS.z + 10 },
+    { x: PROBLEM_NUCLEUS_POS.x + 14, y: PROBLEM_NUCLEUS_POS.y + 5.0, z: PROBLEM_NUCLEUS_POS.z + 8 },
+    { x: PROBLEM_NUCLEUS_POS.x, y: PROBLEM_NUCLEUS_POS.y + 9.0, z: PROBLEM_NUCLEUS_POS.z - 12 },
+  ];
+  escortStartOffsets.forEach((off, idx) => {
+    caspases.push({
+      id: `caspase-escort-${idx + 1}`,
+      kind: 'caspase_escort',
+      label: {
+        en: `Active Executioner Caspase → Nucleus #${idx + 1}`,
+        es: `Caspasa ejecutora activa → Núcleo n.º ${idx + 1}`,
+        simple: {
+          en: `Dismantling Crew → Control Center #${idx + 1}`,
+          es: `Equipo de desmontaje → Centro de control #${idx + 1}`,
+        },
+        process: {
+          en: `Active Caspase Marching to Nucleus #${idx + 1}`,
+          es: `Caspasa activa rumbo al núcleo n.º ${idx + 1}`,
+        },
       },
-      process: {
-        en: `Apoptotic Disassembly Target #${idx + 1}`,
-        es: `Objetivo de desmontaje ordenado #${idx + 1}`,
+      position: {
+        x: PROBLEM_MITO_POS.x + off.x,
+        y: PROBLEM_MITO_POS.y + off.y,
+        z: PROBLEM_MITO_POS.z + off.z,
       },
-    },
-    position: { ...pos },
-    targetPosition: { ...pos },
-    radius: 5.8,
-    hp: 1,
-    maxHp: 1,
-    speed: 0,
-    color: '#38bdf8',
-    lifeSec: 0,
-    active: true,
-  }));
+      targetPosition: { ...escortNucleusSlots[idx] },
+      radius: 3.8,
+      hp: 1,
+      maxHp: 1,
+      speed: 16.5 + idx * 1.4,
+      color: '#c084fc',
+      lifeSec: idx * 0.9,
+      active: true,
+    });
+  });
+
+  // 4 Cytosolic Demolition Caspases: fan out to visible organelles (Cytoskeleton, Ribosomes, Rough ER, Lysosomes) and visibly dismantle the cell!
+  const workerTargets: Array<{ key: string; pos: Vec3 }> = [
+    { key: 'cytoskeleton', pos: PROBLEM_CYTOSKELETON_POS },
+    { key: 'ribosomes', pos: PROBLEM_RIBOSOMES_POS },
+    { key: 'rough_er', pos: PROBLEM_ROUGH_ER_POS },
+    { key: 'lysosomes', pos: PROBLEM_LYSOSOME_POS },
+  ];
+  workerTargets.forEach((wt, idx) => {
+    const startAngle = (idx / workerTargets.length) * Math.PI * 2;
+    caspases.push({
+      id: `caspase-worker-${wt.key}`,
+      kind: 'caspase_worker',
+      label: {
+        en: 'Active Caspase Dismantling Cytoplasm',
+        es: 'Caspasa activa desmantelando la célula',
+        simple: {
+          en: 'Dismantling Crew Packing Cell Frames',
+          es: 'Equipo desarmando la célula',
+        },
+        process: {
+          en: 'Active Caspase Breaking Down Organelles',
+          es: 'Caspasa desmontando orgánulos celulares',
+        },
+      },
+      position: {
+        x: PROBLEM_MITO_POS.x + Math.cos(startAngle) * 18,
+        y: PROBLEM_MITO_POS.y + 3 + (idx % 2) * 3,
+        z: PROBLEM_MITO_POS.z + Math.sin(startAngle) * 18,
+      },
+      targetPosition: { ...wt.pos },
+      radius: 3.6,
+      hp: 1,
+      maxHp: 1,
+      speed: 24 + idx * 2.5,
+      color: '#e879f9',
+      lifeSec: idx * 0.7,
+      active: true,
+    });
+  });
+
+  return caspases;
 }
 
-export function createProblemsState(scenarioId: ProblemScenarioId): ProblemsSimulationState {
+function createApoptosisNuclearTargets(): ProblemActor[] {
+  // 5 Nuclear Dismantling Targets surrounding and crowning the Nucleus (4 Nuclear Lamina segments + 1 Chromatin Core)
+  const specs: Array<{ off: Vec3; nameEn: string; nameEs: string; simpleEn: string; simpleEs: string }> = [
+    {
+      off: { x: -14.5, y: 2.5, z: 6.0 },
+      nameEn: 'Nuclear Lamina Envelope — West',
+      nameEs: 'Lámina nuclear — Oeste',
+      simpleEn: 'Control Vault Wall — West',
+      simpleEs: 'Pared del centro de control — Oeste',
+    },
+    {
+      off: { x: 14.5, y: 3.0, z: 6.0 },
+      nameEn: 'Nuclear Lamina Envelope — East',
+      nameEs: 'Lámina nuclear — Este',
+      simpleEn: 'Control Vault Wall — East',
+      simpleEs: 'Pared del centro de control — Este',
+    },
+    {
+      off: { x: 0.0, y: 3.5, z: 15.0 },
+      nameEn: 'Nuclear Lamina Envelope — Front',
+      nameEs: 'Lámina nuclear — Frente',
+      simpleEn: 'Control Vault Gate — Front',
+      simpleEs: 'Compuerta del centro de control — Frente',
+    },
+    {
+      off: { x: 0.0, y: 3.0, z: -15.0 },
+      nameEn: 'Nuclear Lamina Envelope — Rear',
+      nameEs: 'Lámina nuclear — Fondo',
+      simpleEn: 'Control Vault Wall — Rear',
+      simpleEs: 'Pared del centro de control — Fondo',
+    },
+    {
+      off: { x: 0.0, y: 12.0, z: 0.0 },
+      nameEn: 'Nuclear Chromatin Core (Condensation)',
+      nameEs: 'Núcleo de cromatina (condensación)',
+      simpleEn: 'Central Genetic Core to Pack Away',
+      simpleEs: 'Centro genético por empaquetar',
+    },
+  ];
+  return specs.map((sp, idx) => {
+    const pos = {
+      x: PROBLEM_NUCLEUS_POS.x + sp.off.x,
+      y: PROBLEM_NUCLEUS_POS.y + sp.off.y,
+      z: PROBLEM_NUCLEUS_POS.z + sp.off.z,
+    };
+    return {
+      id: `disassembly-node-${idx + 1}`,
+      kind: 'disassembly_node',
+      label: {
+        en: sp.nameEn,
+        es: sp.nameEs,
+        simple: { en: sp.simpleEn, es: sp.simpleEs },
+        process: {
+          en: `Nuclear Dismantling Target #${idx + 1}`,
+          es: `Objetivo nuclear a desmantelar n.º ${idx + 1}`,
+        },
+      },
+      position: pos,
+      targetPosition: { ...pos },
+      radius: 5.5,
+      hp: 1,
+      maxHp: 1,
+      speed: 0,
+      color: '#38bdf8',
+      lifeSec: 0,
+      active: true,
+    };
+  });
+}
+
+function createApoptoticDebrisBurst(origin: Vec3, count: number, idPrefix: string): ProblemActor[] {
+  const debris: ProblemActor[] = [];
+  for (let i = 0; i < count; i++) {
+    const a = ((i * 2.39996 + origin.x * 0.13) % (Math.PI * 2));
+    const r = 10 + (i % 3) * 6;
+    debris.push({
+      id: `${idPrefix}-${i}`,
+      kind: 'cell_debris',
+      label: {
+        en: 'Sealed Apoptotic Fragment',
+        es: 'Fragmento apoptótico sellado',
+        simple: { en: 'Packed Cell Parcel', es: 'Paquete celular seguro' },
+        process: { en: 'Packaged Cellular Debris', es: 'Fragmento celular empaquetado' },
+      },
+      position: { ...origin },
+      targetPosition: {
+        x: origin.x + Math.cos(a) * r,
+        y: origin.y + 4.5 + (i % 3) * 3.5,
+        z: origin.z + Math.sin(a) * r,
+      },
+      radius: 1.9,
+      hp: 1,
+      maxHp: 1,
+      speed: 5.2 + (i % 3) * 1.4,
+      color: '#38bdf8',
+      lifeSec: 7.5,
+      maxLifeSec: 7.5,
+      active: true,
+    });
+  }
+  return debris;
+}
+
+export function createProblemsState(
+  scenarioId: ProblemScenarioId,
+  timeLimitSec = PROBLEM_DEFAULT_TIME_LIMIT_SEC
+): ProblemsSimulationState {
   if (scenarioId === 'viral_invasion') {
     const initialVirions = [
       createVirionActor(1, true),
@@ -488,6 +687,8 @@ export function createProblemsState(scenarioId: ProblemScenarioId): ProblemsSimu
       scenarioId,
       status: 'active',
       elapsedSec: 0,
+      timeLimitSec,
+      timeRemainingSec: timeLimitSec,
       score: 0,
       targetScore: 10,
       threatPct: 0,
@@ -503,10 +704,14 @@ export function createProblemsState(scenarioId: ProblemScenarioId): ProblemsSimu
   }
 
   if (scenarioId === 'radiation_attack') {
+    const break1 = createDnaBreakActor(1);
+    const break2 = createDnaBreakActor(2);
     return {
       scenarioId,
       status: 'active',
       elapsedSec: 0,
+      timeLimitSec,
+      timeRemainingSec: timeLimitSec,
       score: 0,
       targetScore: 8,
       threatPct: 12,
@@ -514,22 +719,26 @@ export function createProblemsState(scenarioId: ProblemScenarioId): ProblemsSimu
       subPhase: 0,
       shieldActiveSec: 0,
       shieldCooldownSec: 0,
-      spawnTimerSec: 1.5,
-      nextActorSeq: 4,
+      spawnTimerSec: 0.6,
+      nextActorSeq: 6,
       actors: [
-        createDnaBreakActor(1),
-        createDnaBreakActor(2),
-        createRadiationBeamActor(1),
+        break1,
+        break2,
+        createRadiationBeamActor(1, break1.position),
+        createRadiationBeamActor(2, break2.position),
+        createRadiationBeamActor(3),
       ],
       statusBanner: PROBLEM_SCENARIOS.radiation_attack.objectiveHint,
     };
   }
 
-  // apoptosis_protocol: 3 stages x 4 nodes = 12 actions total
+  // apoptosis_protocol: 7 mitochondrial pores -> massive cytochrome c flood + active caspases -> 5 nuclear dismantling targets (12 actions total)
   return {
     scenarioId,
     status: 'active',
     elapsedSec: 0,
+    timeLimitSec,
+    timeRemainingSec: timeLimitSec,
     score: 0,
     targetScore: 12,
     threatPct: 10,
@@ -538,18 +747,18 @@ export function createProblemsState(scenarioId: ProblemScenarioId): ProblemsSimu
     shieldActiveSec: 0,
     shieldCooldownSec: 0,
     spawnTimerSec: 0,
-    nextActorSeq: 5,
+    nextActorSeq: 8,
     actors: createApoptosisMitoPores(),
     statusBanner: {
-      en: 'Stage 1/3: Open all 4 mitochondrial outer-membrane pores to release cytochrome c signals!',
-      es: 'Fase 1/3: ¡Abre los 4 poros de la membrana mitocondrial para liberar las señales de citocromo c!',
+      en: 'Phase 1/2: Go to the Mitochondria and open all 7 outer-membrane pores to flood the cell with cytochrome c!',
+      es: 'Fase 1/2: ¡Ve a la mitocondria y abre los 7 poros externos para liberar citocromo c en grandes cantidades!',
       simple: {
-        en: 'Step 1/3: Open all 4 release gates around the power plant to sound the safe-shutdown alarm!',
-        es: 'Paso 1/3: ¡Abre las 4 compuertas de la mitocondria para lanzar la señal de desmontaje seguro!',
+        en: 'Step 1/2: Go to the power plant and open all 7 release gates to flood the cell with shutdown sparks!',
+        es: 'Paso 1/2: ¡Ve a la mitocondria y abre las 7 compuertas para inundar la célula de chispas de desmontaje!',
       },
       process: {
-        en: 'Phase 1/3: Open all 4 mitochondrial pores to release the internal self-destruction signals!',
-        es: 'Fase 1/3: ¡Abre los 4 poros mitocondriales para liberar las señales de autodestrucción!',
+        en: 'Phase 1/2: Open all 7 mitochondrial pores to flood the cytoplasm with activation signals!',
+        es: 'Fase 1/2: ¡Abre los 7 poros mitocondriales para inundar el citoplasma de señales de activación!',
       },
     },
   };
@@ -566,6 +775,7 @@ export function stepProblemsSimulation(
   const dt = Math.min(0.1, Math.max(0, rawDt));
 
   const elapsedSec = state.elapsedSec + dt;
+  const timeRemainingSec = Math.max(0, state.timeRemainingSec - dt);
   const shieldActiveSec = Math.max(0, state.shieldActiveSec - dt);
   const shieldCooldownSec = Math.max(0, state.shieldCooldownSec - dt);
   let threatPct = state.threatPct;
@@ -610,7 +820,7 @@ export function stepProblemsSimulation(
     const shieldFactor = shieldActiveSec > 0 ? 0.25 : 1.0;
     threatPct = Math.min(100, threatPct + activeBreaks.length * 1.15 * shieldFactor * dt);
 
-    // Expire visual radiation beams
+    // Expire visual radiation rays
     for (const actor of actors) {
       if (actor.kind === 'radiation_beam') {
         actor.lifeSec -= dt;
@@ -619,18 +829,28 @@ export function stepProblemsSimulation(
     }
     actors = actors.filter((a) => a.active);
 
-    // Periodically fire a fresh external radiation beam that creates a new DNA break if unshielded
-    if (spawnTimerSec >= 4.4) {
+    // Fire dramatic multi-ray ionizing volleys from outside the plasma membrane into the Nucleus!
+    if (spawnTimerSec >= 2.6) {
       spawnTimerSec = 0;
-      actors.push(createRadiationBeamActor(nextActorSeq++));
+      let newBreak: ProblemActor | null = null;
       if (shieldActiveSec > 0) {
-        // Shield deflected the radiation wave!
+        // Shield deflected the radiation volley!
         threatPct = Math.max(0, threatPct - 6);
       } else {
-        threatPct = Math.min(100, threatPct + 7.5);
+        threatPct = Math.min(100, threatPct + 6.5);
         if (activeBreaks.length < 4) {
-          actors.push(createDnaBreakActor(nextActorSeq++));
+          newBreak = createDnaBreakActor(nextActorSeq++);
+          actors.push(newBreak);
         }
+      }
+      // Spawn a visible volley of 2-3 piercing external gamma/UV rays hitting the Nucleus & break site
+      const volleyCount = 3;
+      for (let v = 0; v < volleyCount; v++) {
+        const impact =
+          v === 0 && newBreak
+            ? newBreak.position
+            : activeBreaks[v % Math.max(1, activeBreaks.length)]?.position;
+        actors.push(createRadiationBeamActor(nextActorSeq++, impact));
       }
     }
     // Guarantee at least one break exists while under targetScore so player can always finish
@@ -642,36 +862,125 @@ export function stepProblemsSimulation(
     }
   } else if (state.scenarioId === 'apoptosis_protocol') {
     // Uncontrolled oncogenic proliferation risk ticks up gradually until apoptosis completes
-    const riskRate = state.subPhase === 0 ? 1.5 : state.subPhase === 1 ? 1.3 : 1.1;
+    const riskRate = state.subPhase === 0 ? 1.15 : 0.95;
     const shieldFactor = shieldActiveSec > 0 ? 0.35 : 1.0;
     threatPct = Math.min(100, threatPct + riskRate * shieldFactor * dt);
 
-    // Gently float cytochrome c release orbs outward from Mitochondria toward the center
+    const newlySpawnedDebris: ProblemActor[] = [];
+    let currentDebrisCount = actors.filter((a) => a.active && a.kind === 'cell_debris').length;
+
     for (const actor of actors) {
-      if (actor.kind === 'cytochrome_orb' && actor.active) {
+      if (!actor.active) continue;
+
+      if (actor.kind === 'cytochrome_orb') {
+        // Massive cytochrome c wave floods rapidly out of Mitochondria, then swirls gently in the cytoplasm
         actor.lifeSec += dt;
         const dx = actor.targetPosition.x - actor.position.x;
         const dy = actor.targetPosition.y - actor.position.y;
         const dz = actor.targetPosition.z - actor.position.z;
         const dist = Math.hypot(dx, dy, dz);
-        if (dist > 1.5) {
+        if (dist > 1.8) {
+          const step = Math.min(dist, actor.speed * dt);
+          actor.position.x += (dx / dist) * step;
+          actor.position.y += (dy / dist) * step + Math.sin(actor.lifeSec * 3.2) * dt * 1.4;
+          actor.position.z += (dz / dist) * step;
+        } else {
+          actor.position.x += Math.cos(actor.lifeSec * 1.4) * dt * 1.6;
+          actor.position.y += Math.sin(actor.lifeSec * 1.9) * dt * 0.9;
+          actor.position.z += Math.sin(actor.lifeSec * 1.4) * dt * 1.6;
+        }
+      } else if (actor.kind === 'caspase_escort') {
+        // Escort caspases visibly march from the Mitochondria straight to the Nucleus, then orbit & cleave the nuclear envelope!
+        actor.lifeSec += dt;
+        const dx = actor.targetPosition.x - actor.position.x;
+        const dy = actor.targetPosition.y - actor.position.y;
+        const dz = actor.targetPosition.z - actor.position.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > 3.5) {
+          const step = Math.min(dist, actor.speed * dt);
+          actor.position.x += (dx / dist) * step;
+          actor.position.y += (dy / dist) * step + Math.sin(actor.lifeSec * 3.8) * dt * 1.1;
+          actor.position.z += (dz / dist) * step;
+        } else {
+          // Arrived at Nucleus: orbit tightly around the nuclear envelope slicing lamina!
+          const orbitAngle = actor.lifeSec * 1.35;
+          const orbitR = 16.5;
+          actor.position.x = PROBLEM_NUCLEUS_POS.x + Math.cos(orbitAngle) * orbitR;
+          actor.position.y = PROBLEM_NUCLEUS_POS.y + 4.5 + Math.sin(orbitAngle * 1.7) * 3.5;
+          actor.position.z = PROBLEM_NUCLEUS_POS.z + Math.sin(orbitAngle) * orbitR;
+        }
+      } else if (actor.kind === 'caspase_worker') {
+        // Cytosolic demolition caspases fly to organelles (ER, Ribosomes, Cytoskeleton, Lysosomes), orbit them, and shed apoptotic debris!
+        actor.lifeSec += dt;
+        const dx = actor.targetPosition.x - actor.position.x;
+        const dy = actor.targetPosition.y - actor.position.y;
+        const dz = actor.targetPosition.z - actor.position.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > 14.0) {
           const step = Math.min(dist, actor.speed * dt);
           actor.position.x += (dx / dist) * step;
           actor.position.y += (dy / dist) * step;
           actor.position.z += (dz / dist) * step;
+        } else {
+          const orbitAngle = actor.lifeSec * 2.1;
+          const orbitR = 11.5;
+          actor.position.x = actor.targetPosition.x + Math.cos(orbitAngle) * orbitR;
+          actor.position.y = actor.targetPosition.y + 3.5 + Math.sin(orbitAngle * 2.0) * 2.5;
+          actor.position.z = actor.targetPosition.z + Math.sin(orbitAngle) * orbitR;
+        }
+      } else if (actor.kind === 'cell_debris') {
+        // Sealed apoptotic bleb fragments drift gently outward & fade
+        actor.lifeSec -= dt;
+        if (actor.lifeSec <= 0) {
+          actor.active = false;
+        } else {
+          const dx = actor.targetPosition.x - actor.position.x;
+          const dy = actor.targetPosition.y - actor.position.y;
+          const dz = actor.targetPosition.z - actor.position.z;
+          const dist = Math.hypot(dx, dy, dz);
+          if (dist > 0.8) {
+            const step = Math.min(dist, actor.speed * dt);
+            actor.position.x += (dx / dist) * step;
+            actor.position.y += (dy / dist) * step;
+            actor.position.z += (dz / dist) * step;
+          }
         }
       }
     }
+
+    // Periodically shed visible apoptotic debris from active cytosolic demolition caspases
+    if (state.subPhase >= 1 && spawnTimerSec >= 1.35 && currentDebrisCount < 24) {
+      spawnTimerSec = 0;
+      const workers = actors.filter((a) => a.active && a.kind === 'caspase_worker');
+      if (workers.length > 0) {
+        const w = workers[nextActorSeq % workers.length];
+        newlySpawnedDebris.push(
+          ...createApoptoticDebrisBurst(w.position, 2, `debris-w-${nextActorSeq++}`)
+        );
+        currentDebrisCount += 2;
+      }
+    }
+
+    actors = [...actors.filter((a) => a.active), ...newlySpawnedDebris];
   }
 
   const integrityPct = Math.max(0, Math.round(100 - threatPct));
+  const timedOut = timeRemainingSec <= 0;
+  const threatOverwhelmed = threatPct >= 100;
   const status: ProblemsSimulationState['status'] =
-    threatPct >= 100 ? 'defeat' : state.status;
+    timedOut || threatOverwhelmed ? 'defeat' : state.status;
+  const defeatReason: ProblemsSimulationState['defeatReason'] = timedOut
+    ? 'timeout'
+    : threatOverwhelmed
+      ? 'threat'
+      : state.defeatReason;
 
   return {
     ...state,
     status,
+    defeatReason,
     elapsedSec,
+    timeRemainingSec,
     threatPct,
     integrityPct,
     shieldActiveSec,
@@ -761,67 +1070,72 @@ export function interactWithProblemActor(
 
   if (state.scenarioId === 'apoptosis_protocol') {
     if (hitActor.kind === 'mito_pore') {
-      // Opening a mitochondrial pore releases glowing cytochrome c alarm orbs into the cytosol!
-      for (let k = 0; k < 2; k++) {
-        nextActors.push({
-          id: `cyto-orb-${hitActor.id}-${k}`,
-          kind: 'cytochrome_orb',
-          label: {
-            en: 'Released Cytochrome c Signal',
-            es: 'Señal liberada de citocromo c',
-            simple: { en: 'Shutdown Alarm Spark', es: 'Chispa de aviso de desmontaje' },
-            process: { en: 'Mitochondrial Release Signal', es: 'Señal liberada por mitocondria' },
-          },
-          position: { ...hitActor.position },
-          targetPosition: {
-            x: -46 + k * 14,
-            y: 12 + k * 2,
-            z: 8 - k * 14,
-          },
-          radius: 2.2,
-          hp: 1,
-          maxHp: 1,
-          speed: 14,
-          color: '#fbbf24',
-          lifeSec: 0,
-          active: true,
-        });
-      }
+      // Opening each mitochondrial pore blasts 4 glowing golden cytochrome c orbs out into the cytosol!
+      nextActors = [
+        ...nextActors,
+        ...createCytochromeBurst(hitActor.position, 4, `cyto-pore-${hitActor.id}`, false),
+      ];
       const poresLeft = nextActors.filter((a) => a.kind === 'mito_pore').length;
+      const poresOpened = 7 - poresLeft;
       if (poresLeft === 0) {
+        // Final pore opens -> MASSIVE cytochrome c flood (+18 orbs = 46 total!) + automatic caspase activation + escort to Nucleus!
         nextSubPhase = 1;
-        nextActors = [...nextActors, ...createApoptosisCaspaseNodes()];
+        nextActors = [
+          ...nextActors,
+          ...createCytochromeBurst(PROBLEM_MITO_POS, 18, `cyto-flood-${state.nextActorSeq}`, true),
+          ...createActivatedCaspases(),
+          ...createApoptosisNuclearTargets(),
+        ];
         statusBanner = {
-          en: 'Stage 2/3: Cytochrome c released! Assemble all 4 caspase disassembly complexes toward the cell center.',
-          es: 'Fase 2/3: ¡Citocromo c liberado! Ensambla los 4 complejos de caspasas rumbo al centro celular.',
+          en: 'Phase 2/2: Massive cytochrome c flood! Caspases are active and dismantling the cell — accompany them to the Nucleus and dismantle all 5 nuclear targets!',
+          es: 'Fase 2/2: ¡Sale citocromo c en grandes cantidades y se activan las caspasas! Mira cómo desmantelan la célula: acompáñalas al núcleo y desmantela sus 5 objetivos.',
           simple: {
-            en: 'Step 2/3: Alarm sparks are out! Now activate all 4 safe dismantling crews floating nearby.',
-            es: 'Paso 2/3: ¡Lanzaste la señal! Ahora activa los 4 equipos de desmontaje que flotan cerca.',
+            en: 'Step 2/2: Alarm sparks flood the cell and the dismantling crews wake up! Follow them to the control center and pack away all 5 vault frames!',
+            es: 'Paso 2/2: ¡Las chispas inundan la célula y despiertan los equipos de desmontaje! Acompáñalos al centro de control y desarma sus 5 estructuras.',
           },
           process: {
-            en: 'Phase 2/3: Mitochondrial signals released! Assemble all 4 demolition complexes.',
-            es: 'Fase 2/3: ¡Señales liberadas! Ensambla los 4 complejos desmontadores.',
+            en: 'Phase 2/2: Massive release wave activated dismantling caspases across the cell! Follow the vanguard to the Nucleus and dismantle all 5 targets.',
+            es: 'Fase 2/2: ¡La oleada masiva activó las caspasas por toda la célula! Acompáñalas hasta el núcleo y desmantela los 5 objetivos.',
+          },
+        };
+      } else {
+        statusBanner = {
+          en: `Mitochondrial pore opened! (${poresOpened}/7) Cytochrome c pouring out — open ${poresLeft} more pore${poresLeft === 1 ? '' : 's'}!`,
+          es: `¡Poro mitocondrial abierto! (${poresOpened}/7) Sale citocromo c: abre ${poresLeft} poro${poresLeft === 1 ? '' : 's'} más.`,
+          simple: {
+            en: `Power-plant gate opened! (${poresOpened}/7) Alarm sparks pouring out — open ${poresLeft} more!`,
+            es: `¡Compuerta abierta! (${poresOpened}/7) Salen chispas de aviso: abre ${poresLeft} más.`,
+          },
+          process: {
+            en: `Mitochondrial pore opened (${poresOpened}/7). Release signals pouring out — ${poresLeft} left!`,
+            es: `Poro mitocondrial abierto (${poresOpened}/7). Señales saliendo: faltan ${poresLeft}.`,
           },
         };
       }
-    } else if (hitActor.kind === 'caspase_node') {
-      const caspasesLeft = nextActors.filter((a) => a.kind === 'caspase_node').length;
-      if (caspasesLeft === 0) {
-        nextSubPhase = 2;
-        nextActors = [...nextActors, ...createApoptosisDisassemblyNodes()];
-        statusBanner = {
-          en: 'Stage 3/3: Caspase cascade active! Dismantle the final 4 compromised targets cleanly to prevent cancer.',
-          es: 'Fase 3/3: ¡Cascada de caspasas activa! Desmonta los 4 objetivos finales con orden para evitar cáncer.',
-          simple: {
-            en: 'Step 3/3: Crews ready! Dismantle the final 4 cell frames safely so the body stays protected.',
-            es: 'Paso 3/3: ¡Equipos listos! Desarma las 4 estructuras finales con seguridad para proteger al cuerpo.',
-          },
-          process: {
-            en: 'Phase 3/3: Disassembly cascade active! Clear the final 4 targets cleanly.',
-            es: 'Fase 3/3: ¡Cascada activa! Desmonta con orden los 4 objetivos finales.',
-          },
-        };
-      }
+    } else if (hitActor.kind === 'disassembly_node') {
+      // Dismantling each nuclear target bursts sealed nuclear apoptotic fragments!
+      nextActors = [
+        ...nextActors,
+        ...createApoptoticDebrisBurst(
+          hitActor.position,
+          3,
+          `debris-nuc-${hitActor.id}`
+        ),
+      ];
+      const nuclearLeft = nextActors.filter((a) => a.kind === 'disassembly_node').length;
+      const nuclearDone = 5 - nuclearLeft;
+      statusBanner = {
+        en: `Nuclear structure dismantled! (${nuclearDone}/5) Stay with the caspases to finish dismantling the Nucleus.`,
+        es: `¡Estructura nuclear desmantelada! (${nuclearDone}/5) Sigue con las caspasas hasta desmantelar todo el núcleo.`,
+        simple: {
+          en: `Control-center frame packed safely! (${nuclearDone}/5) Stay with the crews to finish the vault.`,
+          es: `¡Estructura del centro de control empaquetada! (${nuclearDone}/5) Termina el desmontaje con los equipos.`,
+        },
+        process: {
+          en: `Nuclear target cleaved cleanly (${nuclearDone}/5). Complete nuclear dismantling with the caspases.`,
+          es: `Objetivo nuclear desmontado (${nuclearDone}/5). Completa el desmontaje del núcleo con las caspasas.`,
+        },
+      };
     }
   } else if (state.scenarioId === 'viral_invasion') {
     statusBanner = {
@@ -838,6 +1152,15 @@ export function interactWithProblemActor(
     };
   } else if (state.scenarioId === 'radiation_attack') {
     nextThreat = Math.max(0, state.threatPct - 6.5);
+    const remainingBreaks = nextActors.filter((a) => a.kind === 'dna_break').length;
+    if (remainingBreaks === 0 && nextScore < state.targetScore) {
+      const freshBreak = createDnaBreakActor(state.nextActorSeq + nextScore);
+      nextActors = [
+        ...nextActors,
+        freshBreak,
+        createRadiationBeamActor(state.nextActorSeq + nextScore + 100, freshBreak.position),
+      ];
+    }
     statusBanner = {
       en: `DNA break repaired! (${nextScore}/${state.targetScore}) Stay alert for external radiation waves.`,
       es: `¡Rotura de ADN reparada! (${nextScore}/${state.targetScore}) Atento a nuevas ráfagas de radiación.`,

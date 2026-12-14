@@ -10,6 +10,9 @@ import {
   Biohazard,
   Radiation,
   Flame,
+  Clock,
+  SkipForward,
+  Play,
 } from 'lucide-react';
 import type { Language, ProblemScenarioId } from '../types/game';
 import {
@@ -17,18 +20,30 @@ import {
   PROBLEM_SCENARIO_LIST,
   type ProblemsSimulationState,
 } from '../engine/problemsMode';
+import type { ProblemCinematicFrame } from '../engine/problemCinematics';
 import { UI_STRINGS, t } from '../i18n/translations';
 
 interface ProblemsModeOverlayProps {
   selectorOpen: boolean;
   activeState: ProblemsSimulationState | null;
+  cinematicFrame: ProblemCinematicFrame | null;
   lang: Language;
   completedProblemIds: ProblemScenarioId[];
   onStartScenario: (id: ProblemScenarioId) => void;
   onCloseSelector: () => void;
   onFireAction: () => void;
   onTriggerShield: () => void;
+  onSkipCinematic: () => void;
+  onReplayCinematic: () => void;
   onExitScenario: () => void;
+}
+
+export function formatProblemTimer(seconds: number): string {
+  if (seconds <= 0) return '0:00';
+  const whole = seconds >= 59.95 ? Math.round(seconds) : Math.max(1, Math.floor(seconds));
+  const mins = Math.floor(whole / 60);
+  const secs = whole % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 function renderScenarioIcon(id: ProblemScenarioId, color: string) {
@@ -44,12 +59,15 @@ function renderScenarioIcon(id: ProblemScenarioId, color: string) {
 export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
   selectorOpen,
   activeState,
+  cinematicFrame,
   lang,
   completedProblemIds,
   onStartScenario,
   onCloseSelector,
   onFireAction,
   onTriggerShield,
+  onSkipCinematic,
+  onReplayCinematic,
   onExitScenario,
 }) => {
   // 1) Crisis Scenario Hub Selector Modal
@@ -68,8 +86,8 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>
                   {lang === 'en'
-                    ? 'Unlocked After Cell Division · Crisis Mode'
-                    : 'Desbloqueado tras la división celular · Modo Problemas'}
+                    ? 'Unlocked After Cell Division · Timed Crisis Mode (1:00)'
+                    : 'Desbloqueado tras la división celular · Modo Problemas con tiempo (1:00)'}
                 </span>
               </div>
               <h2 className="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">
@@ -91,8 +109,8 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
           <div className="flex-1 min-h-0 p-6 overflow-y-auto bio-scroll space-y-4">
             <p className="text-xs sm:text-sm text-[#d4e3ec] leading-relaxed">
               {lang === 'en'
-                ? 'Now that you have divided a cell and mastered its daily life, defend it against real cellular crises inside the expanded 3D cell: shoot down invading viruses, shield and repair DNA under external radiation, and execute clean apoptosis to prevent cancer.'
-                : 'Ahora que lograste dividir una célula y conoces su vida interna, defiéndela ante crisis reales dentro del espacio 3D: dispara a virus invasores, protege y repara el ADN bajo radiación externa, y coordina la apoptosis para evitar el cáncer.'}
+                ? 'Defend your expanded 3D cell against three timed 1-minute biological emergencies: shoot down invading viruses, block piercing external radiation rays while mending DNA, and coordinate clean apoptosis to prevent cancer. Each crisis finishes with an animated biological outcome!'
+                : 'Defiende tu célula 3D ante tres emergencias biológicas contrarreloj (1:00 min): dispara a virus invasores, bloquea rayos de radiación externa mientras reparas el ADN y coordina la apoptosis para evitar el cáncer. ¡Cada crisis muestra una animación final según si la resuelves o fallas!'}
             </p>
 
             <div className="space-y-3">
@@ -117,12 +135,18 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
                         </div>
                       </div>
 
-                      {isDone && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#06382b] border border-[#34d399]/50 text-[11px] font-semibold text-[#6ee7b7]">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{t(UI_STRINGS.completed, lang)}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/8 border border-white/15 text-[11px] font-mono-num text-[#fde68a]">
+                          <Clock className="w-3 h-3" />
+                          <span>1:00</span>
                         </span>
-                      )}
+                        {isDone && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#06382b] border border-[#34d399]/50 text-[11px] font-semibold text-[#6ee7b7]">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{t(UI_STRINGS.completed, lang)}</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <p className="text-xs text-[#c3d9e4] leading-relaxed mt-2.5">
@@ -153,7 +177,7 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
     );
   }
 
-  // 2) Active 3D Crisis HUD Overlay
+  // 2) Active 3D Crisis HUD Overlay or Finale Cinematic / Result Modal
   if (!activeState) return null;
 
   const meta = PROBLEM_SCENARIOS[activeState.scenarioId];
@@ -161,6 +185,16 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
   const threatRounded = Math.min(100, Math.round(activeState.threatPct));
   const threatColor =
     threatRounded >= 70 ? '#ef4444' : threatRounded >= 40 ? '#f59e0b' : '#34d399';
+  const timeLeftSec = activeState.timeRemainingSec;
+  const timerUrgent = timeLeftSec <= 10;
+  const timerWarn = timeLeftSec <= 20 && !timerUrgent;
+  const isPlayingCinematic =
+    activeState.status !== 'active' &&
+    cinematicFrame !== null &&
+    !cinematicFrame.showResultCard;
+  const showResultModal =
+    activeState.status !== 'active' &&
+    (cinematicFrame === null || cinematicFrame.showResultCard);
 
   const fireBtnLabel =
     activeState.scenarioId === 'viral_invasion'
@@ -175,88 +209,99 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
           ? lang === 'en'
             ? 'Open Mito Pore [E]'
             : 'Abrir poro [E]'
-          : activeState.subPhase === 1
-            ? lang === 'en'
-              ? 'Assemble Caspase [E]'
-              : 'Ensamblar caspasa [E]'
-            : lang === 'en'
-              ? 'Dismantle Target [E]'
-              : 'Desmontar objetivo [E]';
+          : lang === 'en'
+            ? 'Dismantle Nucleus [E]'
+            : 'Desmantelar núcleo [E]';
 
   return (
     <div
       data-testid="problems-active-hud"
       className="fixed inset-0 z-25 pointer-events-none"
     >
-      {/* Top-left-aligned Crisis Status Strip (cleanly clear of collapsed 34px left tab AND top-right utility bar) */}
-      <div className="fixed top-2.5 left-12 w-[min(410px,calc(100vw-60px))] pointer-events-auto">
-        <div
-          className="rounded-xl bg-[#0d1420]/94 border px-3.5 py-2.5 shadow-xl space-y-1.5"
-          style={{ borderColor: `${meta.accentColor}77` }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              {renderScenarioIcon(activeState.scenarioId, meta.accentColor)}
-              <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
-                {t(meta.title, lang)}
-              </span>
+      {/* Top-left-aligned Crisis Status Strip (shown while actively fighting the crisis) */}
+      {activeState.status === 'active' && (
+        <div className="fixed top-2.5 left-12 w-[min(430px,calc(100vw-60px))] pointer-events-auto">
+          <div
+            className="rounded-xl bg-[#0d1420]/94 border px-3.5 py-2.5 shadow-xl space-y-1.5"
+            style={{ borderColor: `${meta.accentColor}77` }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {renderScenarioIcon(activeState.scenarioId, meta.accentColor)}
+                <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
+                  {t(meta.title, lang)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  data-testid="problem-timer-readout"
+                  className={`inline-flex items-center gap-1 font-mono-num text-xs font-bold px-2 py-0.5 rounded border ${
+                    timerUrgent
+                      ? 'bg-[#450a0a] text-[#fca5a5] border-[#ef4444]/75'
+                      : timerWarn
+                        ? 'bg-[#451a03] text-[#fde68a] border-[#f59e0b]/70'
+                        : 'bg-[#0b2738] text-[#7dd3fc] border-[#38bdf8]/45'
+                  }`}
+                >
+                  <Clock className="w-3 h-3" />
+                  <span>{formatProblemTimer(timeLeftSec)}</span>
+                </span>
+                <span
+                  data-testid="problem-score-readout"
+                  className="font-mono-num text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-[#fde68a]"
+                >
+                  {activeState.score}/{activeState.targetScore}
+                </span>
+                <button
+                  type="button"
+                  data-testid="problem-exit-btn"
+                  onClick={onExitScenario}
+                  aria-label={t(UI_STRINGS.close, lang)}
+                  title={lang === 'en' ? 'Exit Crisis Mode' : 'Salir de Modo Problemas'}
+                  className="p-1 rounded-md bg-white/8 hover:bg-white/15 text-[#c7d9e4] hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span
-                data-testid="problem-score-readout"
-                className="font-mono-num text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-[#fde68a]"
-              >
-                {activeState.score}/{activeState.targetScore}
-              </span>
-              <button
-                type="button"
-                data-testid="problem-exit-btn"
-                onClick={onExitScenario}
-                aria-label={t(UI_STRINGS.close, lang)}
-                title={lang === 'en' ? 'Exit Crisis Mode' : 'Salir de Modo Problemas'}
-                className="p-1 rounded-md bg-white/8 hover:bg-white/15 text-[#c7d9e4] hover:text-white cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
 
-          {/* Threat Danger Meter */}
-          <div className="space-y-0.5">
-            <div className="flex items-center justify-between text-[10px] font-mono-num">
-              <span className="text-[#c7d9e4]">
-                {activeState.scenarioId === 'viral_invasion'
-                  ? lang === 'en'
-                    ? 'Viral Colonization'
-                    : 'Colonización viral'
-                  : activeState.scenarioId === 'radiation_attack'
+            {/* Threat Danger Meter */}
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between text-[10px] font-mono-num">
+                <span className="text-[#c7d9e4]">
+                  {activeState.scenarioId === 'viral_invasion'
                     ? lang === 'en'
-                      ? 'Mutation Load'
-                      : 'Carga de mutaciones'
-                    : lang === 'en'
-                      ? 'Uncontrolled Cancer Risk'
-                      : 'Riesgo de crecimiento canceroso'}
-              </span>
-              <span style={{ color: threatColor }} className="font-bold">
-                {threatRounded}%
-              </span>
+                      ? 'Viral Colonization'
+                      : 'Colonización viral'
+                    : activeState.scenarioId === 'radiation_attack'
+                      ? lang === 'en'
+                        ? 'Mutation Load'
+                        : 'Carga de mutaciones'
+                      : lang === 'en'
+                        ? 'Uncontrolled Cancer Risk'
+                        : 'Riesgo de crecimiento canceroso'}
+                </span>
+                <span style={{ color: threatColor }} className="font-bold">
+                  {threatRounded}%
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-[#1a2434] overflow-hidden">
+                <div
+                  className="h-full transition-all duration-150"
+                  style={{
+                    width: `${Math.max(2, threatRounded)}%`,
+                    backgroundColor: threatColor,
+                  }}
+                />
+              </div>
             </div>
-            <div className="h-1.5 rounded-full bg-[#1a2434] overflow-hidden">
-              <div
-                className="h-full transition-all duration-150"
-                style={{
-                  width: `${Math.max(2, threatRounded)}%`,
-                  backgroundColor: threatColor,
-                }}
-              />
-            </div>
-          </div>
 
-          <p className="text-[11px] text-[#e0eef5] leading-snug">
-            {t(activeState.statusBanner, lang)}
-          </p>
+            <p className="text-[11px] text-[#e0eef5] leading-snug">
+              {t(activeState.statusBanner, lang)}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Bottom-center Crisis Action Controls (Fire / Shield) while active */}
       {activeState.status === 'active' && (
@@ -305,8 +350,90 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
         </div>
       )}
 
-      {/* Victory / Defeat Result Modal */}
-      {activeState.status !== 'active' && (
+      {/* 3D Ending Animation Caption Bar (non-obstructing bottom strip while Victory or Failure animation plays!) */}
+      {isPlayingCinematic && cinematicFrame && (
+        <div
+          data-testid="problem-cinematic-overlay"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[min(680px,calc(100vw-24px))] pointer-events-auto"
+        >
+          <div
+            className="rounded-xl bg-[#08121d]/94 border px-4 py-3 shadow-2xl space-y-2"
+            style={{
+              borderColor:
+                cinematicFrame.outcome === 'victory'
+                  ? 'rgba(52, 211, 153, 0.7)'
+                  : 'rgba(244, 63, 94, 0.75)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="text-[10px] font-mono-num uppercase tracking-wider font-bold px-2 py-0.5 rounded"
+                  style={{
+                    backgroundColor:
+                      cinematicFrame.outcome === 'victory'
+                        ? 'rgba(16, 185, 129, 0.2)'
+                        : 'rgba(244, 63, 94, 0.22)',
+                    color: cinematicFrame.outcome === 'victory' ? '#6ee7b7' : '#fda4af',
+                  }}
+                >
+                  {cinematicFrame.outcome === 'victory'
+                    ? lang === 'en'
+                      ? 'Outcome · Crisis Resolved'
+                      : 'Resultado · Crisis resuelta'
+                    : activeState.defeatReason === 'timeout'
+                      ? lang === 'en'
+                        ? 'Time Expired · Failure Consequence'
+                        : 'Tiempo agotado · Consecuencia'
+                      : lang === 'en'
+                        ? 'Threshold Breached · Failure Consequence'
+                        : 'Límite superado · Consecuencia'}
+                </span>
+                <span className="text-[10px] font-mono-num text-[#9ab7c7]">
+                  {cinematicFrame.isHolding360
+                    ? lang === 'en'
+                      ? '360° · Final Pan'
+                      : '360° · Vista final'
+                    : `${cinematicFrame.beatIndex + 1}/3`}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                data-testid="skip-problem-cinematic-btn"
+                onClick={onSkipCinematic}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/18 text-[11px] font-semibold text-[#e2f1f7] cursor-pointer shrink-0"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+                <span>{lang === 'en' ? 'Skip' : 'Saltar'}</span>
+              </button>
+            </div>
+
+            <div>
+              <h3 className="font-display text-base sm:text-lg font-extrabold text-white leading-tight">
+                {t(cinematicFrame.beat.title, lang)}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#d2e6f0] leading-snug mt-0.5">
+                {t(cinematicFrame.beat.caption, lang)}
+              </p>
+            </div>
+
+            <div className="h-1.5 rounded-full bg-[#152434] overflow-hidden">
+              <div
+                className="h-full transition-all duration-100"
+                style={{
+                  width: `${Math.round(cinematicFrame.progress * 100)}%`,
+                  backgroundColor:
+                    cinematicFrame.outcome === 'victory' ? '#34d399' : '#f43f5e',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Victory / Defeat Result Modal (shown right after the 3D finale animation completes or is skipped) */}
+      {showResultModal && (
         <div
           data-testid="problem-result-modal"
           className="fixed inset-0 bg-[#040c14]/78 flex items-center justify-center p-4 pointer-events-auto"
@@ -330,9 +457,13 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
                 ? lang === 'en'
                   ? 'Crisis Resolved'
                   : 'Crisis resuelta'
-                : lang === 'en'
-                  ? 'Cellular Threshold Exceeded'
-                  : 'Límite celular superado'}
+                : activeState.defeatReason === 'timeout'
+                  ? lang === 'en'
+                    ? 'Time Expired (1:00) · Mission Failed'
+                    : 'Tiempo agotado (1:00) · Misión fallida'
+                  : lang === 'en'
+                    ? 'Cellular Threshold Exceeded'
+                    : 'Límite celular superado'}
             </div>
             <h3 className="font-display text-2xl font-extrabold text-white">
               {t(meta.title, lang)}
@@ -343,6 +474,16 @@ export const ProblemsModeOverlay: React.FC<ProblemsModeOverlayProps> = ({
                 : t(meta.defeatMessage, lang)}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                data-testid="replay-problem-cinematic-btn"
+                onClick={onReplayCinematic}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#112436] hover:bg-[#1a344c] border border-[#38bdf8]/35 text-xs sm:text-sm font-semibold text-[#93c5fd] cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>{lang === 'en' ? 'Replay Outcome' : 'Ver animación'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => onStartScenario(activeState.scenarioId)}

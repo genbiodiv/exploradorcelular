@@ -11,6 +11,7 @@ import type {
   MolecularToolId,
   MoleculeEntity,
   OrganelleId,
+  ProblemScenarioId,
   SensorNavigationMode,
   Vec3,
   VisualAestheticMode,
@@ -71,10 +72,24 @@ import {
 } from '../engine/cellDivisionCinematics';
 import {
   computeDistanceToSpine,
+  computeGuideThreadHex,
   evaluateGuideThreadAlert,
   type GuideThreadAlertState,
+  type GuideThreadColorStage,
 } from '../engine/guideThread';
 import type { ProblemActor, ProblemsSimulationState } from '../engine/problemsMode';
+import {
+  computeProblemCinematicFrame,
+  PROBLEM_CINEMATIC_DURATION_SEC,
+  PROBLEM_CINEMATIC_REDUCED_SEC,
+  type ProblemCinematicFrame,
+  type ProblemCinematicOutcome,
+} from '../engine/problemCinematics';
+import { ToolActionVfxRig } from './toolActionVfx';
+import {
+  ProblemCinematicRig,
+  computeProblemCinematicCameraPose,
+} from './problemCinematicRig';
 import { buildRelicModel } from './relicBuilder';
 import {
   buildPlasmaMembraneFeatures,
@@ -146,7 +161,7 @@ export interface CellWorldCallbacks {
   onHudUpdate: (snapshot: RendererHudSnapshot) => void;
   onInteractRequest: (target: InspectedTarget | null) => void;
   onInspectRequest: (target: InspectedTarget | null) => void;
-  onCellularTick: (dt: number) => void;
+  onCellularTick: (dt: number, wallDt?: number) => void;
   onZoomWheelRequest?: (direction: 1 | -1) => void;
 }
 
@@ -236,11 +251,20 @@ export class CellWorldRenderer {
   private lobbyGuideBeadMat!: THREE.MeshBasicMaterial;
   private lobbyGuideCordMat!: THREE.MeshBasicMaterial;
   private guideTimeSinceProgressSec = 0;
+  private guideIdleSec = 0;
+  private guideLastPlayerPos: Vec3 = { ...LOBBY_SPAWN_POS };
+  private guideLastPosInitialized = false;
   private guideMovingAwaySec = 0;
   private guidePrevDistToTarget = 0;
   private guideLastStageIdx = -1;
   private guideLastWaypointId: OrganelleId | null = null;
+  private guideCurrentColor = new THREE.Color(0x6b7280);
+  private guideCurrentEmissive = new THREE.Color(0x4b5563);
+  private guideTargetColor = new THREE.Color(0x6b7280);
+  private guideTargetEmissive = new THREE.Color(0x4b5563);
   private guideAlertState: GuideThreadAlertState = {
+    stage: 'gray',
+    isGreenHint: false,
     isRedAlert: false,
     urgency: 0,
     reason: 'normal',
@@ -253,6 +277,16 @@ export class CellWorldRenderer {
   private problemShieldMesh!: THREE.Mesh;
   private problemsActiveState: ProblemsSimulationState | null = null;
   private crisisBeams: Array<{ mesh: THREE.Mesh; life: number; maxLife: number }> = [];
+  private toolActionVfx!: ToolActionVfxRig;
+  private problemCinematicRig!: ProblemCinematicRig;
+  private problemCinematicActive = false;
+  private problemCinematicScenario: ProblemScenarioId = 'viral_invasion';
+  private problemCinematicOutcome: ProblemCinematicOutcome = 'victory';
+  private problemCinematicElapsed = 0;
+  private problemCinematicPostOrbitSec = 0;
+  private problemCinematicLastEmit = 0;
+  private problemCinematicFinished = false;
+  private problemCinematicOnProgress: ((frame: ProblemCinematicFrame) => void) | null = null;
   private outerRingCurve: THREE.CatmullRomCurve3 | null = null;
   private outerRingFlowBeads: Array<{ mesh: THREE.Mesh; offset: number }> = [];
 
@@ -573,6 +607,15 @@ export class CellWorldRenderer {
     );
     this.problemShieldMesh.visible = false;
     this.problemsGroup.add(this.problemShieldMesh);
+
+    // Distinct biological 3D tool action VFX rig (replaces generic colored shooting lasers)
+    this.toolActionVfx = new ToolActionVfxRig();
+    this.scene.add(this.toolActionVfx.root);
+
+    // Problems Mode victory & defeat ending cinematic rig
+    this.problemCinematicRig = new ProblemCinematicRig();
+    this.scene.add(this.problemCinematicRig.root);
+
     this.zoomFovCurrent = initialSettings.fov;
 
     this.applyVisualAesthetic(initialSettings.visualAesthetic ?? 'ink_paper');
@@ -1226,26 +1269,55 @@ export class CellWorldRenderer {
       }
     }
 
-    // Trigger directed tool beam + expanding shockwave ring + subtle camera feedback
-    this.actionBeamTarget = { ...pos };
-    this.actionBeamMaxLife = success ? 0.52 : 0.34;
-    this.actionBeamLife = this.actionBeamMaxLife;
-    (this.actionBeamMesh.material as THREE.MeshBasicMaterial).color.setHex(toolHex);
-    this.actionBeamMesh.visible = true;
+    // Compute live player emitter origin for tool-specific physical VFX (no generic shooting lasers!)
+    if (this.avatar && this.avatar.worldGroup.visible) {
+      this.avatar.worldGroup.updateMatrixWorld(true);
+      this.avatar.worldEmitterTip.getWorldPosition(_beamStart);
+    } else if (this.avatar && this.avatar.firstPersonGroup.visible) {
+      this.camera.updateMatrixWorld(true);
+      this.avatar.fpEmitterTip.getWorldPosition(_beamStart);
+    } else {
+      const yawTotal = this.playerYaw + this.sensorYawOffset;
+      _forward.set(-Math.sin(yawTotal), 0, -Math.cos(yawTotal));
+      _right.set(Math.cos(yawTotal), 0, -Math.sin(yawTotal));
+      _beamStart.set(
+        this.playerPos.x + _right.x * 0.48 + _forward.x * 0.55,
+        this.playerPos.y - 0.34,
+        this.playerPos.z + _right.z * 0.48 + _forward.z * 0.55
+      );
+    }
 
-    this.shockwaveMaxLife = success ? 0.68 : 0.38;
-    this.shockwaveLife = this.shockwaveMaxLife;
-    this.shockwaveMesh.position.set(pos.x, pos.y, pos.z);
-    this.shockwaveMesh.rotation.set(tool === 'scanner' ? Math.PI / 2 : Math.PI / 2.2, 0, 0);
-    (this.shockwaveMesh.material as THREE.MeshBasicMaterial).color.setHex(toolHex);
-    this.shockwaveMesh.visible = true;
+    // Trigger bespoke biological 3D tool animation (tomography rings, docking clamps, helical enzyme arcs,
+    // folding cage, coated vesicle rail, or proteasome shredder vortex)
+    this.toolActionVfx.trigger(
+      tool,
+      success,
+      { x: _beamStart.x, y: _beamStart.y, z: _beamStart.z },
+      pos
+    );
+    this.actionBeamLife = 0;
+    this.actionBeamMesh.visible = false;
+
+    // Subtle complementary pulse ring only for catalytic sparks or error rejection
+    if (!success || tool === 'catalyst') {
+      this.shockwaveMaxLife = success ? 0.56 : 0.38;
+      this.shockwaveLife = this.shockwaveMaxLife;
+      this.shockwaveMesh.position.set(pos.x, pos.y, pos.z);
+      this.shockwaveMesh.rotation.set(Math.PI / 2.2, 0, 0);
+      (this.shockwaveMesh.material as THREE.MeshBasicMaterial).color.setHex(toolHex);
+      this.shockwaveMesh.visible = true;
+    } else {
+      this.shockwaveLife = 0;
+      this.shockwaveMesh.visible = false;
+    }
 
     if (this.avatar) {
+      this.avatar.actionTool = tool;
       this.avatar.actionPulse = 1.0;
     }
 
     if (!this.settings.reducedMotion) {
-      this.cameraTrauma = Math.min(1, this.cameraTrauma + (success ? 0.24 : 0.42));
+      this.cameraTrauma = Math.min(1, this.cameraTrauma + (success ? 0.16 : 0.38));
     }
 
     // Tool-specific particle choreography
@@ -2916,14 +2988,34 @@ export class CellWorldRenderer {
 
   private resetGuideAlertTimers(): void {
     this.guideTimeSinceProgressSec = 0;
+    this.guideIdleSec = 0;
+    this.guideLastPosInitialized = false;
     this.guideMovingAwaySec = 0;
     this.guidePrevDistToTarget = 0;
     this.guideAlertState = {
+      stage: 'gray',
+      isGreenHint: false,
       isRedAlert: false,
       urgency: 0,
       reason: 'normal',
       distanceToTarget: 0,
     };
+  }
+
+  private isNonInteractiveProblemActor(kind: ProblemActor['kind']): boolean {
+    return (
+      kind === 'radiation_beam' ||
+      kind === 'cytochrome_orb' ||
+      kind === 'caspase_escort' ||
+      kind === 'caspase_worker' ||
+      kind === 'cell_debris'
+    );
+  }
+
+  private resetLobbyOrganelleDismantleVisuals(): void {
+    for (const h of this.organelleHandles) {
+      h.group.scale.setScalar(1.0);
+    }
   }
 
   public syncProblemsState(state: ProblemsSimulationState | null): void {
@@ -2936,7 +3028,12 @@ export class CellWorldRenderer {
         this.problemsGroup.remove(entry.hitProxy);
       }
       this.problemActorVisuals.clear();
+      this.resetLobbyOrganelleDismantleVisuals();
       return;
+    }
+
+    if (state.scenarioId !== 'apoptosis_protocol' || state.subPhase === 0) {
+      this.resetLobbyOrganelleDismantleVisuals();
     }
 
     this.problemsGroup.visible = true;
@@ -2960,14 +3057,22 @@ export class CellWorldRenderer {
       if (actor.kind === 'radiation_beam') {
         _beamStart.set(actor.position.x, actor.position.y, actor.position.z);
         _beamEnd.set(actor.targetPosition.x, actor.targetPosition.y, actor.targetPosition.z);
-        _beamMid.addVectors(_beamStart, _beamEnd).multiplyScalar(0.5);
+        const maxLife = Math.max(0.5, actor.maxLifeSec ?? 3.2);
+        const age = Math.max(0, maxLife - actor.lifeSec);
+        // Fast piercing strike extension from outside the plasma membrane into the Nucleus/DNA!
+        const strikeFrac = Math.min(1, age / 0.28);
+        // When shield is active, deflect rays short of the DNA target
+        const shieldStopFrac = state.shieldActiveSec > 0 ? 0.72 : 1.0;
+        const tipFrac = strikeFrac * shieldStopFrac;
         _beamDir.subVectors(_beamEnd, _beamStart);
-        const len = Math.max(1, _beamDir.length());
+        const fullLen = Math.max(1, _beamDir.length());
+        const activeLen = Math.max(2, fullLen * tipFrac);
         _beamDir.normalize();
+        _beamMid.copy(_beamStart).addScaledVector(_beamDir, activeLen * 0.5);
         _beamQuat.setFromUnitVectors(_upAxis, _beamDir);
         entry.group.position.copy(_beamMid);
         entry.group.quaternion.copy(_beamQuat);
-        entry.group.scale.set(1, len, 1);
+        entry.group.scale.set(1, activeLen, 1);
       } else {
         entry.group.position.set(actor.position.x, actor.position.y, actor.position.z);
         entry.hitProxy.position.set(actor.position.x, actor.position.y, actor.position.z);
@@ -3066,103 +3171,395 @@ export class CellWorldRenderer {
       );
       g.add(aura);
     } else if (actor.kind === 'radiation_beam') {
-      const rayMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 1.3, 1, 8, 1, true),
+      // Composite ionizing electromagnetic ray: white-yellow core bolt + sinusoidal wave helix + outer UV-amber sheath + entry/impact flares
+      const coreBolt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.58, 1, 8, 1, true),
         new THREE.MeshBasicMaterial({
-          color: 0xfef08a,
+          color: 0xffffff,
           transparent: true,
-          opacity: 0.68,
+          opacity: 0.92,
           side: THREE.DoubleSide,
           depthWrite: false,
         })
       );
-      g.add(rayMesh);
+      coreBolt.userData.__aestheticSkip = true;
+
+      const wavePts: THREE.Vector3[] = [];
+      const waveSegs = 32;
+      for (let w = 0; w <= waveSegs; w++) {
+        const u = w / waveSegs;
+        const y = -0.5 + u;
+        const amp = 1.15;
+        wavePts.push(
+          new THREE.Vector3(Math.sin(u * Math.PI * 14) * amp, y, Math.cos(u * Math.PI * 14) * 0.55)
+        );
+      }
+      const waveHelix = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wavePts), 42, 0.24, 6, false),
+        new THREE.MeshBasicMaterial({
+          color: 0xfde047,
+          transparent: true,
+          opacity: 0.92,
+          depthWrite: false,
+        })
+      );
+      waveHelix.userData.__aestheticSkip = true;
+      waveHelix.userData.__isWaveHelix = true;
+
+      const outerSheath = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 1.85, 1, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          transparent: true,
+          opacity: 0.32,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      outerSheath.userData.__aestheticSkip = true;
+
+      const impactFlare = new THREE.Mesh(
+        new THREE.TorusGeometry(2.6, 0.26, 8, 20),
+        new THREE.MeshBasicMaterial({
+          color: 0xf97316,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+        })
+      );
+      impactFlare.rotation.x = Math.PI / 2;
+      impactFlare.position.y = 0.5;
+      impactFlare.scale.set(1, 1, 0.04);
+      impactFlare.userData.__aestheticSkip = true;
+
+      g.add(coreBolt, waveHelix, outerSheath, impactFlare);
       proxy.scale.setScalar(0.01);
     } else if (actor.kind === 'dna_break') {
-      const core = new THREE.Mesh(
-        new THREE.OctahedronGeometry(2.1, 0),
+      // Fractured double-helix DNA segment (two snapped helix halves tilted apart + glowing orange lightning spark)
+      const strandMatA = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 1.0,
+        roughness: 0.28,
+      });
+      const strandMatB = new THREE.MeshStandardMaterial({
+        color: 0x34d399,
+        emissive: 0x059669,
+        emissiveIntensity: 1.0,
+        roughness: 0.28,
+      });
+      const rungGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.5, 6);
+      rungGeo.rotateZ(Math.PI / 2);
+      const rungMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const beadGeo = new THREE.SphereGeometry(0.34, 8, 8);
+
+      const leftHalf = new THREE.Group();
+      leftHalf.position.set(-1.35, 0.25, 0);
+      leftHalf.rotation.z = 0.28;
+      const rightHalf = new THREE.Group();
+      rightHalf.position.set(1.35, -0.25, 0);
+      rightHalf.rotation.z = -0.28;
+
+      for (let s = 0; s < 4; s++) {
+        const xOff = (s - 1.5) * 0.72;
+        const twist = s * 0.85;
+        for (const half of [leftHalf, rightHalf]) {
+          const b1 = new THREE.Mesh(beadGeo, strandMatA);
+          b1.position.set(xOff, Math.cos(twist) * 0.78, Math.sin(twist) * 0.78);
+          const b2 = new THREE.Mesh(beadGeo, strandMatB);
+          b2.position.set(xOff, -Math.cos(twist) * 0.78, -Math.sin(twist) * 0.78);
+          const rung = new THREE.Mesh(rungGeo, rungMat);
+          rung.position.set(xOff, 0, 0);
+          rung.rotation.z = Math.PI / 2;
+          rung.rotation.x = twist;
+          half.add(b1, b2, rung);
+        }
+      }
+
+      const crackSpark = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.15, 0),
         new THREE.MeshStandardMaterial({
-          color: 0xf59e0b,
-          emissive: 0xd97706,
-          emissiveIntensity: 1.35,
-          roughness: 0.2,
+          color: 0xf97316,
+          emissive: 0xea580c,
+          emissiveIntensity: 1.65,
+          roughness: 0.18,
         })
       );
       const warnRing = new THREE.Mesh(
-        new THREE.TorusGeometry(3.4, 0.24, 8, 24),
+        new THREE.TorusGeometry(3.4, 0.22, 8, 24),
         new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
       );
       warnRing.rotation.x = Math.PI / 2;
-      g.add(core, warnRing);
+      g.add(leftHalf, rightHalf, crackSpark, warnRing);
+      g.traverse((ch) => {
+        ch.userData.__aestheticSkip = true;
+      });
     } else if (actor.kind === 'mito_pore') {
+      // BAX/BAK outer-membrane release pore ring + 6 protein barrel subunits + glowing golden cytochrome aperture
       const poreRing = new THREE.Mesh(
-        new THREE.TorusGeometry(3.3, 0.62, 10, 24),
+        new THREE.TorusGeometry(3.3, 0.58, 10, 24),
         new THREE.MeshStandardMaterial({
           color: 0xfb923c,
           emissive: 0xea580c,
-          emissiveIntensity: 1.2,
+          emissiveIntensity: 1.25,
           roughness: 0.25,
         })
       );
+      const subunitGeo = new THREE.CylinderGeometry(0.45, 0.45, 1.35, 8);
+      const subunitMat = new THREE.MeshStandardMaterial({
+        color: 0xfdba74,
+        emissive: 0xc2410c,
+        emissiveIntensity: 0.95,
+        roughness: 0.3,
+      });
+      for (let s = 0; s < 6; s++) {
+        const a = (s / 6) * Math.PI * 2;
+        const sub = new THREE.Mesh(subunitGeo, subunitMat);
+        sub.position.set(Math.cos(a) * 3.3, Math.sin(a) * 3.3, 0);
+        sub.rotation.x = Math.PI / 2;
+        g.add(sub);
+      }
       const aperture = new THREE.Mesh(
-        new THREE.SphereGeometry(1.5, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
+        new THREE.SphereGeometry(1.55, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.88 })
       );
       g.add(poreRing, aperture);
+      g.traverse((ch) => {
+        ch.userData.__aestheticSkip = true;
+      });
     } else if (actor.kind === 'cytochrome_orb') {
       const orb = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(1.15, 0),
+        new THREE.IcosahedronGeometry(0.82, 0),
         new THREE.MeshStandardMaterial({
           color: 0xfde047,
           emissive: 0xf59e0b,
-          emissiveIntensity: 1.6,
+          emissiveIntensity: 1.75,
         })
       );
-      g.add(orb);
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(1.4, 10, 10),
+        new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.3,
+          depthWrite: false,
+        })
+      );
+      g.add(orb, halo);
+      g.traverse((ch) => {
+        ch.userData.__aestheticSkip = true;
+      });
       proxy.scale.setScalar(0.01);
-    } else if (actor.kind === 'caspase_node') {
-      // 7-spoke apoptosome wheel assembling caspases
+    } else if (
+      actor.kind === 'caspase_node' ||
+      actor.kind === 'caspase_escort' ||
+      actor.kind === 'caspase_worker'
+    ) {
+      // Active 7-spoke apoptosome / executioner caspase cleavage wheel
+      const isEscort = actor.kind === 'caspase_escort';
+      const isWorker = actor.kind === 'caspase_worker';
       const hub = new THREE.Mesh(
-        new THREE.TorusGeometry(3.5, 0.35, 8, 28),
+        new THREE.TorusGeometry(3.4, 0.38, 8, 28),
         new THREE.MeshStandardMaterial({
-          color: 0xc084fc,
-          emissive: 0x9333ea,
-          emissiveIntensity: 1.35,
+          color: isEscort ? 0xc084fc : 0xe879f9,
+          emissive: isEscort ? 0x9333ea : 0xc026d3,
+          emissiveIntensity: 1.45,
         })
       );
-      g.add(hub);
-      const spokeGeo = new THREE.BoxGeometry(0.45, 3.2, 0.45);
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.3, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0xfdf4ff,
+          emissive: 0xd946ef,
+          emissiveIntensity: 1.6,
+          roughness: 0.18,
+        })
+      );
+      g.add(hub, core);
+      const spokeGeo = new THREE.BoxGeometry(0.42, 3.1, 0.42);
       const spokeMat = new THREE.MeshStandardMaterial({
-        color: 0xe879f9,
+        color: 0xf0abfc,
         emissive: 0xa855f7,
-        emissiveIntensity: 1.1,
+        emissiveIntensity: 1.2,
       });
       for (let s = 0; s < 7; s++) {
         const a = (s / 7) * Math.PI * 2;
         const spoke = new THREE.Mesh(spokeGeo, spokeMat);
-        spoke.position.set(Math.cos(a) * 1.8, Math.sin(a) * 1.8, 0);
+        spoke.position.set(Math.cos(a) * 1.75, Math.sin(a) * 1.75, 0);
         spoke.rotation.z = a - Math.PI / 2;
         g.add(spoke);
       }
+      if (isEscort) {
+        const guideHalo = new THREE.Mesh(
+          new THREE.TorusGeometry(4.65, 0.18, 6, 24),
+          new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.82,
+            depthWrite: false,
+          })
+        );
+        g.add(guideHalo);
+      }
+      if (isWorker) {
+        const bladeRing = new THREE.Mesh(
+          new THREE.TorusGeometry(4.3, 0.2, 6, 22),
+          new THREE.MeshBasicMaterial({
+            color: 0xf43f5e,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false,
+          })
+        );
+        bladeRing.rotation.x = Math.PI * 0.35;
+        bladeRing.userData.__isCleavageBlade = true;
+        g.add(bladeRing);
+      }
+      g.traverse((ch) => {
+        ch.userData.__aestheticSkip = true;
+      });
+      if (isEscort || isWorker) {
+        proxy.scale.setScalar(0.01);
+      }
+    } else if (actor.kind === 'cell_debris') {
+      // Translucent membrane-wrapped apoptotic bleb fragment
+      const blebShell = new THREE.Mesh(
+        new THREE.SphereGeometry(1.65, 10, 10),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+        })
+      );
+      const innerChunk = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.85, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0xe879f9,
+          emissive: 0x9333ea,
+          emissiveIntensity: 1.2,
+          roughness: 0.3,
+        })
+      );
+      g.add(blebShell, innerChunk);
+      g.traverse((ch) => {
+        ch.userData.__aestheticSkip = true;
+      });
+      proxy.scale.setScalar(0.01);
     } else {
-      // disassembly_node
-      const crystal = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(2.8, 0),
+      // disassembly_node: Nuclear Lamina & Condensed Chromatin Cleavage Cluster around the Nucleus
+      const laminaRingA = new THREE.Mesh(
+        new THREE.TorusGeometry(2.65, 0.26, 8, 22),
         new THREE.MeshStandardMaterial({
           color: 0x38bdf8,
           emissive: 0x0284c7,
-          emissiveIntensity: 1.25,
-          wireframe: false,
+          emissiveIntensity: 1.35,
+          roughness: 0.25,
         })
       );
-      const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(4.1, 0.22, 8, 24),
-        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.78 })
+      const laminaRingB = new THREE.Mesh(
+        new THREE.TorusGeometry(2.65, 0.26, 8, 22),
+        new THREE.MeshStandardMaterial({
+          color: 0x818cf8,
+          emissive: 0x4f46e5,
+          emissiveIntensity: 1.3,
+          roughness: 0.25,
+        })
       );
-      g.add(crystal, halo);
+      laminaRingB.rotation.y = Math.PI / 2;
+      const chromatinCore = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.85, 1),
+        new THREE.MeshStandardMaterial({
+          color: 0xc084fc,
+          emissive: 0x7e22ce,
+          emissiveIntensity: 1.2,
+          roughness: 0.3,
+        })
+      );
+      const cleavageHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(4.2, 0.24, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.85 })
+      );
+      g.add(laminaRingA, laminaRingB, chromatinCore, cleavageHalo);
+      g.traverse((ch) => {
+        ch.userData.__aestheticSkip = true;
+      });
     }
 
     return { group: g, hitProxy: proxy, actor };
+  }
+
+  /**
+   * Starts the 3-beat 3D Victory or Failure ending animation for a Problems Mode crisis.
+   */
+  public startProblemCinematic(
+    scenarioId: ProblemScenarioId,
+    outcome: ProblemCinematicOutcome,
+    onProgress: (frame: ProblemCinematicFrame) => void
+  ): void {
+    this.problemCinematicActive = true;
+    this.problemCinematicScenario = scenarioId;
+    this.problemCinematicOutcome = outcome;
+    this.problemCinematicElapsed = 0;
+    this.problemCinematicPostOrbitSec = 0;
+    this.problemCinematicLastEmit = -1;
+    this.problemCinematicFinished = false;
+    this.problemCinematicOnProgress = onProgress;
+
+    if (document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+    this.resetLobbyOrganelleDismantleVisuals();
+    this.lobbyGroup.visible = true;
+    this.labyrinthGroup.visible = false;
+    this.cellDivisionGroup.visible = false;
+    this.problemsGroup.visible = false;
+    if (this.waypointBeam) this.waypointBeam.visible = false;
+    if (this.lobbyGuideThreadLine) this.lobbyGuideThreadLine.visible = false;
+    for (const bead of this.lobbyGuideBeads) bead.visible = false;
+    for (const seg of this.lobbyGuideCordSegs) seg.visible = false;
+    if (this.avatar) {
+      this.avatar.firstPersonGroup.visible = false;
+      this.avatar.worldGroup.visible = false;
+    }
+    this.problemCinematicRig.start(scenarioId, outcome);
+
+    const initialFrame = computeProblemCinematicFrame(
+      scenarioId,
+      outcome,
+      0,
+      this.settings.reducedMotion
+    );
+    this.problemCinematicRig.update(initialFrame, this.elapsedSec);
+    const camPose = computeProblemCinematicCameraPose(initialFrame);
+    this.camera.position.set(camPose.position.x, camPose.position.y, camPose.position.z);
+    this.camera.lookAt(camPose.lookAt.x, camPose.lookAt.y, camPose.lookAt.z);
+    onProgress(initialFrame);
+  }
+
+  public skipProblemCinematic(): void {
+    if (!this.problemCinematicActive) return;
+    const dur = this.settings.reducedMotion
+      ? PROBLEM_CINEMATIC_REDUCED_SEC
+      : PROBLEM_CINEMATIC_DURATION_SEC;
+    this.problemCinematicElapsed = dur;
+    this.problemCinematicFinished = true;
+    const finalFrame = computeProblemCinematicFrame(
+      this.problemCinematicScenario,
+      this.problemCinematicOutcome,
+      dur,
+      this.settings.reducedMotion
+    );
+    this.problemCinematicRig.update(finalFrame, this.elapsedSec);
+    this.problemCinematicOnProgress?.(finalFrame);
+  }
+
+  public clearProblemCinematic(): void {
+    this.problemCinematicActive = false;
+    this.problemCinematicFinished = false;
+    this.problemCinematicPostOrbitSec = 0;
+    this.problemCinematicOnProgress = null;
+    this.problemCinematicRig?.stop();
   }
 
   public setWaypointOrganelle(id: OrganelleId | null): void {
@@ -3780,7 +4177,7 @@ export class CellWorldRenderer {
       this.problemActorVisuals.size > 0
     ) {
       const problemProxies = Array.from(this.problemActorVisuals.values())
-        .filter((e) => e.actor.kind !== 'radiation_beam' && e.actor.kind !== 'cytochrome_orb')
+        .filter((e) => !this.isNonInteractiveProblemActor(e.actor.kind))
         .map((e) => e.hitProxy);
       if (problemProxies.length > 0) {
         this.raycaster.far = 210;
@@ -4049,7 +4446,7 @@ export class CellWorldRenderer {
     return closest;
   }
 
-  private stepSimulation(dt: number): void {
+  private stepSimulation(dt: number, wallDt: number = dt): void {
     const motionScale = this.settings.reducedMotion ? 0.2 : 1.0;
     this.elapsedSec += dt * motionScale;
 
@@ -4261,6 +4658,7 @@ export class CellWorldRenderer {
         this.divisionOnProgress({
           phase: frame.phase,
           progress: rawProg,
+          isHolding360: frame.isHolding360,
           showCompletionCard: frame.showCompletionCard,
         });
       }
@@ -4438,6 +4836,7 @@ export class CellWorldRenderer {
         this.victoryOnProgress({
           phase: frame.phase,
           progress: rawProg,
+          isHolding360: frame.isHolding360,
           activeRecapStageIndex: frame.activeRecapStageIndex,
         });
       }
@@ -4446,6 +4845,39 @@ export class CellWorldRenderer {
         const done = this.victoryOnComplete;
         this.clearVictoryVisuals();
         done?.();
+      }
+    } else if (this.problemCinematicActive) {
+      // 1c. Problems Mode 3D Victory / Failure Ending Cinematic (runs in wall-clock time + continuous slow post-orbit)
+      const dur = this.settings.reducedMotion
+        ? PROBLEM_CINEMATIC_REDUCED_SEC
+        : PROBLEM_CINEMATIC_DURATION_SEC;
+      if (!this.problemCinematicFinished) {
+        this.problemCinematicElapsed = Math.min(dur, this.problemCinematicElapsed + wallDt);
+      } else {
+        this.problemCinematicPostOrbitSec += wallDt * motionScale;
+      }
+      const frame = computeProblemCinematicFrame(
+        this.problemCinematicScenario,
+        this.problemCinematicOutcome,
+        this.problemCinematicElapsed,
+        this.settings.reducedMotion
+      );
+      this.problemCinematicRig.update(frame, this.elapsedSec);
+      const camPose = computeProblemCinematicCameraPose(frame, this.problemCinematicPostOrbitSec);
+      this.camera.position.set(camPose.position.x, camPose.position.y, camPose.position.z);
+      this.camera.lookAt(camPose.lookAt.x, camPose.lookAt.y, camPose.lookAt.z);
+
+      const shouldEmit =
+        frame.showResultCard && !this.problemCinematicFinished
+          ? true
+          : !this.problemCinematicFinished &&
+            this.problemCinematicElapsed - this.problemCinematicLastEmit >= 0.08;
+      if (shouldEmit && this.problemCinematicOnProgress) {
+        this.problemCinematicLastEmit = this.problemCinematicElapsed;
+        if (frame.showResultCard) {
+          this.problemCinematicFinished = true;
+        }
+        this.problemCinematicOnProgress(frame);
       }
     } else if (this.screenState === 'playing') {
       // 2. Fluid 3D Cytosolic Swimming Locomotion + Shift-Direction Rotation + Buoyancy
@@ -4530,9 +4962,9 @@ export class CellWorldRenderer {
         }
       }
 
-      this.updateGuideThreadGuidance(dt);
+      this.updateGuideThreadGuidance(wallDt);
       this.updateCameraTransform(dt);
-      this.callbacks.onCellularTick(dt);
+      this.callbacks.onCellularTick(dt, wallDt);
     } else {
       this.lastMoveForward = 0;
       this.lastMoveStrafe = 0;
@@ -4602,8 +5034,8 @@ export class CellWorldRenderer {
       }
     }
 
-    // Update Bio-Explorer Avatar visibility & per-frame swimming animation (skipped during victory_celebration & cell_division)
-    if (this.avatar && !this.victoryActive && !this.divisionActive) {
+    // Update Bio-Explorer Avatar visibility & per-frame swimming animation (skipped during victory_celebration, cell_division & problem cinematics)
+    if (this.avatar && !this.victoryActive && !this.divisionActive && !this.problemCinematicActive) {
       const vis = resolveAvatarRigVisibility(
         this.aerialBlend,
         this.screenState === 'playing' && this.zoomLevel !== 'molecule'
@@ -4675,13 +5107,71 @@ export class CellWorldRenderer {
       }
       let pIdx = 0;
       for (const entry of this.problemActorVisuals.values()) {
-        if (entry.actor.kind !== 'radiation_beam') {
+        if (entry.actor.kind === 'radiation_beam') {
+          // Spin electromagnetic wave helix rapidly and flicker ionizing intensity
+          const maxLife = Math.max(0.5, entry.actor.maxLifeSec ?? 3.2);
+          const fadeOut = Math.min(1, entry.actor.lifeSec / 0.55);
+          const flicker = 0.78 + Math.abs(Math.sin(this.elapsedSec * 16.0 + pIdx * 1.7)) * 0.25;
+          for (const child of entry.group.children) {
+            if (child.userData.__isWaveHelix) {
+              child.rotation.y += dt * 7.5 * motionScale;
+            }
+            if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial) {
+              const baseOp = child.userData.__isWaveHelix ? 0.92 : 0.62;
+              child.material.opacity = baseOp * fadeOut * flicker;
+            }
+          }
+          void maxLife;
+        } else if (entry.actor.kind === 'caspase_escort' || entry.actor.kind === 'caspase_worker') {
+          // Rapidly spinning active executioner caspase wheels cleaving cellular structures
+          entry.group.rotation.z += dt * 4.4 * motionScale;
+          entry.group.rotation.y += dt * 1.4 * motionScale;
+          for (const child of entry.group.children) {
+            if (child.userData.__isCleavageBlade) {
+              child.rotation.y -= dt * 6.0 * motionScale;
+            }
+          }
+          const pulse = 1 + Math.sin(this.elapsedSec * 5.8 + pIdx) * 0.1;
+          entry.group.scale.setScalar(pulse);
+        } else if (entry.actor.kind === 'cell_debris') {
+          const maxL = Math.max(1, entry.actor.maxLifeSec ?? 7.5);
+          const fade = Math.min(1, entry.actor.lifeSec / 1.8);
+          entry.group.rotation.x += dt * 1.3 * motionScale;
+          entry.group.rotation.y += dt * 1.8 * motionScale;
+          entry.group.scale.setScalar(Math.max(0.15, fade * (0.85 + 0.15 * Math.sin(this.elapsedSec * 4 + pIdx))));
+          void maxL;
+        } else {
           entry.group.rotation.y += dt * (entry.actor.kind === 'caspase_node' ? 1.8 : 0.9) * motionScale;
           entry.group.rotation.x += dt * (entry.actor.kind === 'virion' ? 0.65 : 0.25) * motionScale;
           const pulse = 1 + Math.sin(this.elapsedSec * 4.2 + pIdx) * 0.08;
           entry.group.scale.setScalar(pulse);
         }
         pIdx++;
+      }
+
+      // Live cellular dismantling response during Apoptosis Phase 2: organelles shudder & contract as caspases dismantle them, and the Nucleus shrinks progressively with each dismantled target!
+      if (
+        this.problemsActiveState &&
+        this.problemsActiveState.scenarioId === 'apoptosis_protocol' &&
+        this.problemsActiveState.subPhase >= 1
+      ) {
+        const nuclearDone = Math.max(0, Math.min(5, this.problemsActiveState.score - 7));
+        const cytoShrink = Math.max(0.68, 1.0 - Math.min(0.32, this.problemsActiveState.elapsedSec * 0.008));
+        for (const h of this.organelleHandles) {
+          if (h.id === 'nucleus') {
+            const nucBase = 1.0 - nuclearDone * 0.095;
+            const tremor = Math.sin(this.elapsedSec * 14.0) * 0.02 * motionScale;
+            h.group.scale.setScalar(Math.max(0.5, nucBase + tremor));
+          } else if (
+            h.id === 'cytoskeleton' ||
+            h.id === 'ribosomes' ||
+            h.id === 'rough_er' ||
+            h.id === 'lysosomes'
+          ) {
+            const tremor = Math.sin(this.elapsedSec * 12.0 + h.group.position.x) * 0.025 * motionScale;
+            h.group.scale.setScalar(cytoShrink + tremor);
+          }
+        }
       }
     }
 
@@ -4778,10 +5268,8 @@ export class CellWorldRenderer {
     (this.ambientMicroPoints.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate =
       true;
 
-    // 5. Directed Molecular Action Beam & Expanding Shockwave Ring
-    if (this.actionBeamLife > 0) {
-      this.actionBeamLife = Math.max(0, this.actionBeamLife - dt);
-      const frac = this.actionBeamLife / this.actionBeamMaxLife;
+    // 5. Distinct Biological 3D Tool Action VFX + Complementary Pulse Ring
+    if (this.toolActionVfx.state.active) {
       if (this.avatar && this.avatar.worldGroup.visible) {
         this.avatar.worldGroup.updateMatrixWorld(true);
         this.avatar.worldEmitterTip.getWorldPosition(_beamStart);
@@ -4798,20 +5286,7 @@ export class CellWorldRenderer {
           this.playerPos.z + _right.z * 0.48 + _forward.z * 0.55
         );
       }
-      _beamEnd.set(this.actionBeamTarget.x, this.actionBeamTarget.y, this.actionBeamTarget.z);
-      _beamMid.addVectors(_beamStart, _beamEnd).multiplyScalar(0.5);
-      _beamDir.subVectors(_beamEnd, _beamStart);
-      const len = Math.max(0.2, _beamDir.length());
-      _beamDir.normalize();
-      _beamQuat.setFromUnitVectors(_upAxis, _beamDir);
-
-      this.actionBeamMesh.position.copy(_beamMid);
-      this.actionBeamMesh.quaternion.copy(_beamQuat);
-      this.actionBeamMesh.scale.set(0.55 + frac * 1.15, len, 0.55 + frac * 1.15);
-      (this.actionBeamMesh.material as THREE.MeshBasicMaterial).opacity = frac * 0.78;
-      if (this.actionBeamLife <= 0) {
-        this.actionBeamMesh.visible = false;
-      }
+      this.toolActionVfx.update(dt, { x: _beamStart.x, y: _beamStart.y, z: _beamStart.z });
     }
 
     if (this.shockwaveLife > 0) {
@@ -4869,7 +5344,33 @@ export class CellWorldRenderer {
    * off-path, and smoothly shifts the 3D guide thread ("hilo conductor") & beacons to vivid pulsing red.
    */
   private updateGuideThreadGuidance(dt: number): void {
-    const pulse = 0.5 + 0.5 * Math.sin(this.elapsedSec * 6.2);
+    const pulse = 0.5 + 0.5 * Math.sin(this.elapsedSec * 5.2);
+
+    // Measure stationary idle time only while actively playing
+    if (this.screenState === 'playing') {
+      if (!this.guideLastPosInitialized) {
+        this.guideLastPlayerPos.x = this.playerPos.x;
+        this.guideLastPlayerPos.y = this.playerPos.y;
+        this.guideLastPlayerPos.z = this.playerPos.z;
+        this.guideLastPosInitialized = true;
+      } else {
+        const dx = this.playerPos.x - this.guideLastPlayerPos.x;
+        const dy = this.playerPos.y - this.guideLastPlayerPos.y;
+        const dz = this.playerPos.z - this.guideLastPlayerPos.z;
+        const speed = Math.hypot(dx, dy, dz) / Math.max(dt, 0.001);
+        this.guideLastPlayerPos.x = this.playerPos.x;
+        this.guideLastPlayerPos.y = this.playerPos.y;
+        this.guideLastPlayerPos.z = this.playerPos.z;
+
+        if (speed < 0.45) {
+          this.guideIdleSec += dt;
+        } else {
+          this.guideIdleSec = 0;
+        }
+      }
+    }
+
+    const lerpRate = Math.min(1, dt * 3.2);
 
     if (this.worldMode === 'mission') {
       if (this.activeMissionStageIndex !== this.guideLastStageIdx) {
@@ -4883,6 +5384,8 @@ export class CellWorldRenderer {
 
       if (!target) {
         this.guideAlertState = {
+          stage: 'gray',
+          isGreenHint: false,
           isRedAlert: false,
           urgency: 0,
           reason: 'normal',
@@ -4911,6 +5414,7 @@ export class CellWorldRenderer {
         this.activeMissionSpinePoints
       );
       const alert = evaluateGuideThreadAlert({
+        idleSec: this.guideIdleSec,
         timeSinceProgressSec: this.guideTimeSinceProgressSec,
         movingAwaySec: this.guideMovingAwaySec,
         distanceToTarget: distNow,
@@ -4919,33 +5423,40 @@ export class CellWorldRenderer {
       });
       this.guideAlertState = alert;
 
-      const redHex = this.activeVisualAesthetic === 'ink_paper' ? 0xdc2626 : 0xef4444;
-      const redEmissive = 0xb91c1c;
-      const normalMissionHex =
-        this.activeVisualAesthetic === 'ink_paper' ? 0x0f766e : this.missionDefaultSpineColor;
-      const normalMissionEmissive =
-        this.activeVisualAesthetic === 'ink_paper' ? 0x115e59 : this.missionDefaultSpineEmissive;
-      const blend = alert.isRedAlert ? Math.min(1, 0.65 + alert.urgency * 0.35) : 0;
+      const palette = computeGuideThreadHex(alert.stage, this.activeVisualAesthetic);
+      this.guideTargetColor.setHex(palette.mainHex);
+      this.guideTargetEmissive.setHex(palette.emissiveHex);
+      this.guideCurrentColor.lerp(this.guideTargetColor, lerpRate);
+      this.guideCurrentEmissive.lerp(this.guideTargetEmissive, lerpRate);
 
       if (this.missionFloorRibbonMat) {
-        const baseCol = new THREE.Color(normalMissionHex);
-        const redCol = new THREE.Color(redHex);
-        this.missionFloorRibbonMat.color.copy(baseCol).lerp(redCol, blend);
-        const baseEm = new THREE.Color(normalMissionEmissive);
-        const redEm = new THREE.Color(redEmissive);
-        this.missionFloorRibbonMat.emissive.copy(baseEm).lerp(redEm, blend);
-        this.missionFloorRibbonMat.emissiveIntensity = alert.isRedAlert ? 1.05 + pulse * 0.85 : 0.65;
+        this.missionFloorRibbonMat.color.copy(this.guideCurrentColor);
+        this.missionFloorRibbonMat.emissive.copy(this.guideCurrentEmissive);
+        this.missionFloorRibbonMat.emissiveIntensity =
+          alert.stage === 'red'
+            ? 1.05 + pulse * 0.75
+            : alert.stage === 'green'
+              ? 0.8 + pulse * 0.45
+              : 0.42;
       }
       if (this.missionElevatedFilamentMat) {
-        const baseCol = new THREE.Color(normalMissionHex);
-        const redCol = new THREE.Color(redHex);
-        this.missionElevatedFilamentMat.color.copy(baseCol).lerp(redCol, blend);
-        this.missionElevatedFilamentMat.opacity = alert.isRedAlert ? 0.82 + pulse * 0.18 : 0.56;
+        this.missionElevatedFilamentMat.color.copy(this.guideCurrentColor);
+        this.missionElevatedFilamentMat.opacity =
+          alert.stage === 'red'
+            ? 0.84 + pulse * 0.16
+            : alert.stage === 'green'
+              ? 0.72 + pulse * 0.16
+              : 0.52;
       }
       if (this.missionGuideBeacon) {
         const bMat = this.missionGuideBeacon.material as THREE.MeshBasicMaterial;
-        bMat.color.setHex(alert.isRedAlert ? redHex : this.activeVisualAesthetic === 'ink_paper' ? 0x0f766e : 0xfbbf24);
-        bMat.opacity = alert.isRedAlert ? 0.56 + pulse * 0.28 : 0.38;
+        bMat.color.copy(this.guideCurrentColor);
+        bMat.opacity =
+          alert.stage === 'red'
+            ? 0.56 + pulse * 0.28
+            : alert.stage === 'green'
+              ? 0.46 + pulse * 0.2
+              : 0.34;
       }
       return;
     }
@@ -4956,7 +5467,7 @@ export class CellWorldRenderer {
       // Guide directly toward nearest active crisis target!
       let bestDist = Infinity;
       for (const actor of this.problemsActiveState.actors) {
-        if (!actor.active || actor.kind === 'radiation_beam' || actor.kind === 'cytochrome_orb') continue;
+        if (!actor.active || this.isNonInteractiveProblemActor(actor.kind)) continue;
         const d = Math.hypot(actor.position.x - this.playerPos.x, actor.position.z - this.playerPos.z);
         if (d < bestDist) {
           bestDist = d;
@@ -4973,6 +5484,8 @@ export class CellWorldRenderer {
       for (const bead of this.lobbyGuideBeads) bead.visible = false;
       for (const seg of this.lobbyGuideCordSegs) seg.visible = false;
       this.guideAlertState = {
+        stage: 'gray',
+        isGreenHint: false,
         isRedAlert: false,
         urgency: 0,
         reason: 'normal',
@@ -4996,6 +5509,7 @@ export class CellWorldRenderer {
     this.guideTimeSinceProgressSec += dt;
 
     const alert = evaluateGuideThreadAlert({
+      idleSec: this.guideIdleSec,
       timeSinceProgressSec: this.guideTimeSinceProgressSec,
       movingAwaySec: this.guideMovingAwaySec,
       distanceToTarget: distNow,
@@ -5027,22 +5541,20 @@ export class CellWorldRenderer {
     this.lobbyGuideThreadLine.visible = showThread;
 
     const isCrisis = Boolean(this.problemsActiveState && this.problemsActiveState.status === 'active');
-    const useRed = alert.isRedAlert || isCrisis;
-    const normalLobbyHex =
-      this.activeVisualAesthetic === 'ink_paper'
-        ? 0x0f766e
-        : this.activeVisualAesthetic === 'cosmic_space'
-          ? 0x38f2ff
-          : 0x5cd6c8;
-    const redLobbyHex = this.activeVisualAesthetic === 'ink_paper' ? 0xdc2626 : 0xef4444;
-    const activeHex = useRed ? redLobbyHex : normalLobbyHex;
+    const effectiveStage: GuideThreadColorStage = isCrisis ? 'red' : alert.stage;
+    const palette = computeGuideThreadHex(effectiveStage, this.activeVisualAesthetic);
+    this.guideTargetColor.setHex(palette.mainHex);
+    this.guideCurrentColor.lerp(this.guideTargetColor, lerpRate);
 
-    this.lobbyGuideThreadMat.color.setHex(activeHex);
-    this.lobbyGuideThreadMat.opacity = useRed ? 0.85 + pulse * 0.15 : 0.72;
+    const isRed = effectiveStage === 'red';
+    const isGreen = effectiveStage === 'green';
 
-    this.lobbyGuideCordMat.color.setHex(activeHex);
-    this.lobbyGuideCordMat.opacity = useRed ? 0.82 + pulse * 0.18 : 0.68;
-    const cordThickness = useRed ? 1.35 + pulse * 0.38 : 1.0;
+    this.lobbyGuideThreadMat.color.copy(this.guideCurrentColor);
+    this.lobbyGuideThreadMat.opacity = isRed ? 0.86 + pulse * 0.14 : isGreen ? 0.78 + pulse * 0.14 : 0.62;
+
+    this.lobbyGuideCordMat.color.copy(this.guideCurrentColor);
+    this.lobbyGuideCordMat.opacity = isRed ? 0.84 + pulse * 0.16 : isGreen ? 0.74 + pulse * 0.14 : 0.56;
+    const cordThickness = isRed ? 1.35 + pulse * 0.35 : isGreen ? 1.15 + pulse * 0.18 : 0.95;
     for (let s = 0; s < this.lobbyGuideCordSegs.length; s++) {
       const segMesh = this.lobbyGuideCordSegs[s];
       segMesh.visible = showThread && s >= 1;
@@ -5059,9 +5571,9 @@ export class CellWorldRenderer {
       segMesh.scale.set(cordThickness, segLen, cordThickness);
     }
 
-    this.lobbyGuideBeadMat.color.setHex(activeHex);
-    this.lobbyGuideBeadMat.opacity = useRed ? 0.9 + pulse * 0.1 : 0.82;
-    const flowSpeed = useRed ? 0.38 : 0.2;
+    this.lobbyGuideBeadMat.color.copy(this.guideCurrentColor);
+    this.lobbyGuideBeadMat.opacity = isRed ? 0.9 + pulse * 0.1 : isGreen ? 0.84 + pulse * 0.12 : 0.68;
+    const flowSpeed = isRed ? 0.36 : isGreen ? 0.24 : 0.16;
     const beadCount = this.lobbyGuideBeads.length;
     for (let b = 0; b < beadCount; b++) {
       const bead = this.lobbyGuideBeads[b];
@@ -5071,14 +5583,18 @@ export class CellWorldRenderer {
       const clampedT = 0.08 + t * 0.88;
       const [bx, by, bz] = sampleThreadPoint(clampedT);
       bead.position.set(bx, by + 0.15, bz);
-      const scalePulse = useRed ? 1.2 + pulse * 0.35 : 0.92 + Math.sin(this.elapsedSec * 3.5 + b * 0.5) * 0.15;
+      const scalePulse = isRed
+        ? 1.2 + pulse * 0.32
+        : isGreen
+          ? 1.05 + pulse * 0.18
+          : 0.88 + Math.sin(this.elapsedSec * 2.4 + b * 0.5) * 0.1;
       bead.scale.setScalar(scalePulse);
     }
 
     if (this.waypointBeam) {
       const wMat = this.waypointBeam.material as THREE.MeshBasicMaterial;
-      wMat.color.setHex(useRed ? redLobbyHex : normalLobbyHex);
-      wMat.opacity = useRed ? 0.56 + pulse * 0.28 : 0.42;
+      wMat.color.copy(this.guideCurrentColor);
+      wMat.opacity = isRed ? 0.56 + pulse * 0.28 : isGreen ? 0.48 + pulse * 0.2 : 0.34;
     }
   }
 
@@ -5121,6 +5637,7 @@ export class CellWorldRenderer {
       this.lastTimeMs = now;
       this.lastRenderMs = now;
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+      const wallDt = Math.min(Math.max(rawDt, 0.001), 1.0);
 
       // Track rolling FPS & auto-resolution adjustment
       this.fpsAccumFrames++;
@@ -5143,7 +5660,7 @@ export class CellWorldRenderer {
       }
 
       if (!this.contextLost) {
-        this.stepSimulation(dt);
+        this.stepSimulation(dt, wallDt);
         this.aestheticStyler.tick(dt, this.activeVisualAesthetic);
         this.renderer.render(this.scene, this.camera);
       }
@@ -5206,6 +5723,8 @@ export class CellWorldRenderer {
 
     this.welcomeNpcHandle?.dispose();
     this.welcomeNpcHandle = null;
+    this.toolActionVfx?.dispose();
+    this.problemCinematicRig?.dispose();
 
     this.resizeObserver?.disconnect();
     this.aestheticStyler.dispose();

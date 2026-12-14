@@ -478,7 +478,20 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   : ''}
             </div>
 
-            {/* Red Guide Thread ("Hilo conductor") alert banner when lost or delayed */}
+            {/* Guide Thread ("Hilo conductor") progressive hint: 15s idle -> green, 25s idle or lost -> red */}
+            {guideThreadAlert?.isGreenHint && !guideThreadAlert.isRedAlert && !inProblemsMode && (
+              <div
+                data-testid="guide-thread-green-hint"
+                className="px-2.5 py-1.5 rounded-lg bg-[#082e1e]/92 border border-[#22c55e]/65 text-[11px] font-semibold text-[#bbf7d0] flex items-center gap-1.5"
+              >
+                <span className="inline-block w-2 h-2 rounded-full bg-[#22c55e] animate-pulse shrink-0" />
+                <span>
+                  {lang === 'en'
+                    ? 'Follow the green guide thread toward your next station.'
+                    : 'Sigue el hilo verde hacia tu siguiente estación.'}
+                </span>
+              </div>
+            )}
             {guideThreadAlert?.isRedAlert && !inProblemsMode && (
               <div
                 data-testid="guide-thread-red-alert"
@@ -1054,8 +1067,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       </aside>
 
       {/* TOP-RIGHT: Single Unified Utility Bar (Zero Duplicates) + Optional FPS + Optional Radar */}
-      <div className="fixed top-2 right-2.5 sm:top-4 sm:right-4 flex flex-col items-end gap-2 pointer-events-auto">
-        <div className="flex items-center gap-1 sm:gap-1.5">
+      <div className="fixed top-2 right-2.5 sm:top-4 sm:right-4 flex flex-col items-end gap-2 pointer-events-none">
+        <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto">
           {settings.showFps && (
             <div className="px-2 py-1 rounded-md bg-[#071620]/88 border border-[#5cd6c8]/20 font-mono-num text-[11px] text-[#7ddcd1]">
               {fps} FPS · {Math.round(effectiveScale * 100)}%
@@ -1161,7 +1174,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           role="group"
           aria-label={t(UI_STRINGS.zoomScaleLabel, lang)}
           data-testid="biological-zoom-bar"
-          className={`flex items-center gap-0.5 p-1 rounded-lg shadow-lg ${
+          className={`flex items-center gap-0.5 p-1 rounded-lg shadow-lg pointer-events-auto ${
             isInk
               ? 'bg-[#fbf9f3]/96 border-2 border-[#111113]'
               : isCosmic
@@ -1362,6 +1375,106 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             </svg>
           </div>
         )}
+
+        {/* STATION PROXIMITY READOUT / BIOLOGICAL FEEDBACK / PORTAL PROMPT — tucked cleanly on the right edge below the radar so the center panorama stays 100% unobstructed */}
+        {(feedback || reticleTarget || (showNearbyPortalBtn && nearbyOrg)) && (
+          <div
+            data-testid="station-proximity-stack"
+            className="flex flex-col items-end gap-1.5 pointer-events-none max-w-[min(330px,calc(100vw-24px))]"
+          >
+            {feedback ? (
+              <div
+                role="status"
+                data-testid="biological-feedback"
+                className="w-full px-3 py-2 rounded-lg border text-xs leading-snug text-left shadow-lg pointer-events-none"
+                style={{
+                  backgroundColor: feedback.ok ? 'rgba(6, 36, 36, 0.94)' : 'rgba(46, 16, 22, 0.94)',
+                  borderColor: feedback.ok ? 'rgba(52, 211, 153, 0.5)' : 'rgba(248, 113, 113, 0.55)',
+                  color: feedback.ok ? '#d1fae5' : '#fee2e2',
+                }}
+              >
+                <div className="font-medium">{t(feedback.message, lang)}</div>
+                {feedback.biologyReason && (
+                  <div className="text-[11px] opacity-85 mt-0.5">{t(feedback.biologyReason, lang)}</div>
+                )}
+              </div>
+            ) : reticleTarget ? (
+              <div
+                data-testid="target-readout-bar"
+                className={`w-full px-3 py-1.5 rounded-lg text-left shadow-lg pointer-events-none ${
+                  isInk
+                    ? 'bg-[#fbf9f3]/96 border-2 border-[#111113] shadow-[3px_3px_0_#111113]'
+                    : isCosmic
+                      ? 'bg-[#0b0426]/92 border'
+                      : 'bg-[#071620]/90 border'
+                }`}
+                style={
+                  isInk
+                    ? undefined
+                    : {
+                        borderColor: reticleCue
+                          ? `${reticleCue.accentColor}77`
+                          : isCosmic
+                            ? 'rgba(56,242,255,0.42)'
+                            : 'rgba(92,214,200,0.32)',
+                      }
+                }
+              >
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+                  <span className={`font-semibold ${isInk ? 'text-[#111113]' : 'text-[#f0fafb]'}`}>
+                    {t(reticleTarget.name, lang)}
+                  </span>
+                  <span className={isInk ? 'text-[#66666d]' : 'text-[#4a7482]'}>·</span>
+                  <span
+                    className="font-medium text-[11px]"
+                    style={{
+                      color: isInk
+                        ? '#111113'
+                        : reticleCue
+                          ? reticleCue.accentColor
+                          : isCosmic
+                            ? '#67e8f9'
+                            : '#8dc7d2',
+                    }}
+                  >
+                    {reticleCue ? t(reticleCue.badge, lang) : t(reticleTarget.stateLabel, lang)}
+                  </span>
+                </div>
+                {!showMobileControls ? (
+                  <div className={`text-[10px] mt-0.5 leading-snug ${isInk ? 'text-[#3c3c44]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9d1da]'}`}>
+                    {reticleCue ? t(reticleCue.detail, lang) : t(reticleTarget.actionHint, lang)}
+                  </div>
+                ) : reticleCue ? (
+                  <div className={`text-[10px] mt-0.5 leading-snug ${isInk ? 'text-[#3c3c44]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9d1da]'}`}>
+                    {t(reticleCue.detail, lang)}
+                  </div>
+                ) : null}
+              </div>
+            ) : showNearbyPortalBtn && nearbyOrg ? (
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onOpenPortal(nearbyOrg.id);
+                }}
+                className={`pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shadow-lg ${
+                  isInk
+                    ? 'bg-[#111113] hover:bg-[#27272e] border-2 border-[#111113] text-[#fbf9f3] shadow-[3px_3px_0_#111113]'
+                    : isCosmic
+                      ? 'bg-[#1a0948]/95 hover:bg-[#2a106e] border border-[#f472ff]/55 text-[#f5f3ff]'
+                      : 'bg-[#0d2a38]/94 hover:bg-[#154155] border border-[#5cd6c8]/45 text-[#eff9fb]'
+                }`}
+              >
+                <DoorOpen className={`w-4 h-4 ${isInk ? 'text-[#fbf9f3]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'}`} />
+                <span>
+                  {t(nearbyOrg.name, lang)} · {t(UI_STRINGS.enterPortal, lang)}
+                  {!showMobileControls ? ' [E]' : ''}
+                </span>
+              </button>
+            ) : null}
+          </div>
+        )}
       </div>
 
       {/* CENTER EXACT (0, 0) MINIMAL RETICLE ONLY — Zero opaque text boxes over the 3D scene */}
@@ -1399,118 +1512,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           />
         </svg>
       </div>
-
-      {/* STATUS / TARGET READOUT / PORTAL PROMPT — sits cleanly above power-ups & tool dock with zero overlap */}
-      {(feedback || reticleTarget || (showNearbyPortalBtn && nearbyOrg)) && (
-        <div
-          className="fixed left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none max-w-[calc(100vw-24px)]"
-          style={{
-            bottom: `${
-              (showMobileControls
-                ? Math.round(98 + 112 * settings.touchControlSize)
-                : inProblemsMode
-                  ? 72
-                  : dockCollapsed
-                    ? 50
-                    : 112) +
-              (!inProblemsMode && activePowerUpEntries.length > 0 ? 36 : 0) +
-              (!inProblemsMode && omniActive ? 24 : 0)
-            }px`,
-          }}
-        >
-          {feedback ? (
-            <div
-              role="status"
-              data-testid="biological-feedback"
-              className="max-w-lg w-[90vw] sm:w-auto px-3.5 py-2 rounded-lg border text-xs leading-snug text-center pointer-events-none"
-              style={{
-                backgroundColor: feedback.ok ? 'rgba(6, 36, 36, 0.94)' : 'rgba(46, 16, 22, 0.94)',
-                borderColor: feedback.ok ? 'rgba(52, 211, 153, 0.5)' : 'rgba(248, 113, 113, 0.55)',
-                color: feedback.ok ? '#d1fae5' : '#fee2e2',
-              }}
-            >
-              <div className="font-medium">{t(feedback.message, lang)}</div>
-              {feedback.biologyReason && (
-                <div className="text-[11px] opacity-85 mt-0.5">{t(feedback.biologyReason, lang)}</div>
-              )}
-            </div>
-          ) : reticleTarget ? (
-            <div
-              data-testid="target-readout-bar"
-              className={`px-3 py-1.5 rounded-lg text-center max-w-[90vw] sm:max-w-md pointer-events-none ${
-                isInk
-                  ? 'bg-[#fbf9f3] border-2 border-[#111113] shadow-[3px_3px_0_#111113]'
-                  : isCosmic
-                    ? 'bg-[#0b0426]/92 border'
-                    : 'bg-[#071620]/90 border'
-              }`}
-              style={
-                isInk
-                  ? undefined
-                  : {
-                      borderColor: reticleCue
-                        ? `${reticleCue.accentColor}77`
-                        : isCosmic
-                          ? 'rgba(56,242,255,0.42)'
-                          : 'rgba(92,214,200,0.32)',
-                    }
-              }
-            >
-              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs">
-                <span className={`font-semibold ${isInk ? 'text-[#111113]' : 'text-[#f0fafb]'}`}>
-                  {t(reticleTarget.name, lang)}
-                </span>
-                <span className={isInk ? 'text-[#66666d]' : 'text-[#4a7482]'}>·</span>
-                <span
-                  className="font-medium text-[11px]"
-                  style={{
-                    color: isInk
-                      ? '#111113'
-                      : reticleCue
-                        ? reticleCue.accentColor
-                        : isCosmic
-                          ? '#67e8f9'
-                          : '#8dc7d2',
-                  }}
-                >
-                  {reticleCue ? t(reticleCue.badge, lang) : t(reticleTarget.stateLabel, lang)}
-                </span>
-              </div>
-              {!showMobileControls ? (
-                <div className={`text-[10px] mt-0.5 leading-snug ${isInk ? 'text-[#3c3c44]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9d1da]'}`}>
-                  {reticleCue ? t(reticleCue.detail, lang) : t(reticleTarget.actionHint, lang)}
-                </div>
-              ) : reticleCue ? (
-                <div className={`text-[10px] mt-0.5 leading-snug ${isInk ? 'text-[#3c3c44]' : isCosmic ? 'text-[#d8b4fe]' : 'text-[#a9d1da]'}`}>
-                  {t(reticleCue.detail, lang)}
-                </div>
-              ) : null}
-            </div>
-          ) : showNearbyPortalBtn && nearbyOrg ? (
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onOpenPortal(nearbyOrg.id);
-              }}
-              className={`pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shadow-lg ${
-                isInk
-                  ? 'bg-[#111113] hover:bg-[#27272e] border-2 border-[#111113] text-[#fbf9f3] shadow-[3px_3px_0_#111113]'
-                  : isCosmic
-                    ? 'bg-[#1a0948]/95 hover:bg-[#2a106e] border border-[#f472ff]/55 text-[#f5f3ff]'
-                    : 'bg-[#0d2a38]/94 hover:bg-[#154155] border border-[#5cd6c8]/45 text-[#eff9fb]'
-              }`}
-            >
-              <DoorOpen className={`w-4 h-4 ${isInk ? 'text-[#fbf9f3]' : isCosmic ? 'text-[#38f2ff]' : 'text-[#5cd6c8]'}`} />
-              <span>
-                {t(nearbyOrg.name, lang)} · {t(UI_STRINGS.enterPortal, lang)}
-                {!showMobileControls ? ' [E]' : ''}
-              </span>
-            </button>
-          ) : null}
-        </div>
-      )}
 
       {/* BOTTOM-CENTER: Non-overlapping Active Power-Ups Bar + Collapsible Molecular Tool Dock */}
       {!inProblemsMode && (

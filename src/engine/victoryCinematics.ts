@@ -2,14 +2,16 @@ import type { MissionStageDef, MoleculeEntity, Vec3 } from '../types/game';
 
 export type VictoryCelebrationPhase = 'recap' | 'cascade' | 'orbit';
 
-/** Deliberate, readable duration (~21 seconds) so players can enjoy the recap, 3D cascade assembly, and relic orbit. */
-export const VICTORY_CELEBRATION_DURATION_SEC = 21.0;
-export const VICTORY_CELEBRATION_REDUCED_SEC = 10.5;
+/** Deliberate, unhurried duration (~30 seconds) with a full suspended 360° pan before the summary appears. */
+export const VICTORY_CELEBRATION_DURATION_SEC = 30.0;
+export const VICTORY_CELEBRATION_REDUCED_SEC = 14.0;
 
 export interface VictoryCelebrationFrame {
   phase: VictoryCelebrationPhase;
   /** Overall normalized progress 0..1 */
   progress: number;
+  /** True during the suspended post-finale 360° orbital pan before the summary modal opens */
+  isHolding360: boolean;
   /** Index of the stage currently highlighted during recap or cascade wave */
   activeRecapStageIndex: number;
   /** 3D position of the luminous recap/cascade messenger orb */
@@ -38,8 +40,8 @@ export interface VictoryCelebrationFrame {
   cascadeSignalIndex: number;
 }
 
-const RECAP_END = 0.34;
-const CASCADE_END = 0.76;
+const RECAP_END = 0.32;
+const CASCADE_END = 0.68;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -194,6 +196,7 @@ export function computeVictoryCelebrationFrame(
     return {
       phase: 'recap',
       progress,
+      isHolding360: false,
       activeRecapStageIndex: Math.min(stageCount - 1, Math.round(scaled)),
       pulsePos,
       cameraPos,
@@ -280,6 +283,7 @@ export function computeVictoryCelebrationFrame(
     return {
       phase: 'cascade',
       progress,
+      isHolding360: false,
       activeRecapStageIndex: activeCascadeStage,
       pulsePos,
       cameraPos,
@@ -296,13 +300,16 @@ export function computeVictoryCelebrationFrame(
     };
   }
 
-  // ===== ACT 3: SLOW TRIUMPHANT 360° HERO ORBIT + RELIC AWARD (CASCADE REMAINS COUPLED OVERHEAD!) =====
-  const orbitT = (progress - CASCADE_END) / (1 - CASCADE_END); // 0..1
-  const easedOrbit = smoothstep(orbitT);
+  // ===== ACT 3: RELIC REVEAL + SUSPENDED FINALE WITH SLOW FULL 360° ORBITAL PAN =====
+  const orbitT = (progress - CASCADE_END) / (1 - CASCADE_END); // 0..1 (~9.6s total)
+  const revealFrac = 0.18;
+  const isHolding360 = orbitT >= revealFrac;
+  const panT = isHolding360 ? smoothstep((orbitT - revealFrac) / (1 - revealFrac)) : 0;
 
-  const angle = heroBaseYaw + easedOrbit * Math.PI * 2;
-  const orbitRadius = lerp(6.2, 5.1, Math.sin(orbitT * Math.PI));
-  const orbitHeight = 2.4 + Math.sin(orbitT * Math.PI) * 1.15;
+  // Hold briefly as the relic rises, then glide through a full, unhurried 360° pan around hero + relic + cascade
+  const angle = heroBaseYaw + panT * Math.PI * 2;
+  const orbitRadius = lerp(6.2, 7.1, Math.sin(panT * Math.PI));
+  const orbitHeight = 2.4 + Math.sin(orbitT * Math.PI) * 1.35;
 
   const cameraPos: Vec3 = {
     x: heroAnchor.x - Math.sin(angle) * orbitRadius,
@@ -310,23 +317,26 @@ export function computeVictoryCelebrationFrame(
     z: heroAnchor.z - Math.cos(angle) * orbitRadius,
   };
 
-  const jumpArc = Math.sin(Math.min(1, orbitT * 1.5) * Math.PI) * 0.82;
-  const avatarLiftY = 0.45 + jumpArc;
-  const avatarSpinY = heroBaseYaw + smoothstep(Math.min(1, orbitT * 1.25)) * Math.PI * 2;
+  // Gentle suspended buoyancy hover after the initial celebratory rise
+  const riseT = smoothstep(Math.min(1, orbitT / revealFrac));
+  const hoverWave = Math.sin(orbitT * Math.PI * 4) * 0.16;
+  const avatarLiftY = 0.45 + riseT * 0.55 + hoverWave;
+  const avatarSpinY = heroBaseYaw + smoothstep(Math.min(1, orbitT / 0.45)) * Math.PI * 2;
 
-  const relicPop = smoothstep(Math.min(1, orbitT * 2.4));
-  const relicScale = relicPop * (1 + Math.sin(orbitT * Math.PI * 4) * 0.06);
-  const relicLiftY = 1.65 + avatarLiftY + Math.sin(orbitT * Math.PI * 3) * 0.14;
+  const relicPop = smoothstep(Math.min(1, orbitT / revealFrac));
+  const relicScale = relicPop * (1 + Math.sin(orbitT * Math.PI * 5) * 0.05);
+  const relicLiftY = 1.65 + avatarLiftY + Math.sin(orbitT * Math.PI * 4) * 0.12;
 
   const cameraLookAt: Vec3 = {
     x: heroAnchor.x,
-    y: heroAnchor.y + 1.15 + avatarLiftY * 0.45,
+    y: heroAnchor.y + 1.25 + avatarLiftY * 0.45,
     z: heroAnchor.z,
   };
 
   return {
     phase: 'orbit',
     progress,
+    isHolding360,
     activeRecapStageIndex: Math.max(0, stageCount - 1),
     pulsePos: { x: heroAnchor.x, y: heroAnchor.y + relicLiftY, z: heroAnchor.z },
     cameraPos,

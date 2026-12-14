@@ -13,6 +13,7 @@ import { NARRATIVE_DIVISION_CLOSURE } from '../data/narrative';
 export interface CellDivisionHudState {
   phase: CellDivisionPhase;
   progress: number;
+  isHolding360?: boolean;
   showCompletionCard: boolean;
 }
 
@@ -76,9 +77,13 @@ export const CellDivisionOverlay: React.FC<CellDivisionOverlayProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-[11px] font-mono-num uppercase tracking-wider text-[#8dc7d2]">
                   <span>
-                    {lang === 'en'
-                      ? `Cell Division · Phase ${info.stepNumber} / 5`
-                      : `División celular · Fase ${info.stepNumber} / 5`}
+                    {state.isHolding360
+                      ? lang === 'en'
+                        ? 'Cell Division · 360° Final Pan'
+                        : 'División celular · Paneo 360°'
+                      : lang === 'en'
+                        ? `Cell Division · Phase ${info.stepNumber} / 5`
+                        : `División celular · Fase ${info.stepNumber} / 5`}
                   </span>
                   <span className="text-[#5cd6c8]">{pct}%</span>
                 </div>

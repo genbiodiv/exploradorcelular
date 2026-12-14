@@ -36,6 +36,7 @@ export interface PlayerAvatarHandle {
   toolAccentMaterials: THREE.MeshStandardMaterial[];
   /** Ephemeral animation state (0..1) */
   actionPulse: number;
+  actionTool: MolecularToolId;
   currentBank: number;
   currentPitchTilt: number;
   swayX: number;
@@ -408,6 +409,7 @@ export function buildPlayerAvatar(): PlayerAvatarHandle {
     fpToolRing,
     toolAccentMaterials,
     actionPulse: 0,
+    actionTool: 'catalyst',
     currentBank: 0,
     currentPitchTilt: 0,
     swayX: 0,
@@ -420,6 +422,7 @@ export function buildPlayerAvatar(): PlayerAvatarHandle {
  * Updates the active molecular tool crystal & accent glow color on both rigs.
  */
 export function setAvatarToolColor(handle: PlayerAvatarHandle, tool: MolecularToolId): void {
+  handle.actionTool = tool;
   const hex = AVATAR_TOOL_COLORS[tool];
   for (let i = 0; i < handle.toolAccentMaterials.length; i++) {
     const m = handle.toolAccentMaterials[i];
@@ -516,25 +519,82 @@ export function animatePlayerAvatar(
   const altScale = Math.max(0.52, Math.min(1.15, 1.05 - altitude * 0.032));
   handle.worldGroundRing.scale.setScalar(altScale);
 
-  // 2. Update First-Person Manipulator Rig (1st-Person view)
+  // 2. Update First-Person Manipulator Rig (1st-Person view) with distinct per-tool physical gestures
   const fpBobX = Math.cos(handle.bobPhase * 0.5) * (0.01 + speedMag * 0.018) * motionScale;
   const fpBobY = Math.sin(handle.bobPhase) * (0.009 + speedMag * 0.018) * motionScale - vertNorm * 0.025;
-  const recoilZ = pulse * 0.065;
-  const recoilPitch = pulse * 0.16;
+  const pWave = Math.sin(pulse * Math.PI);
 
-  handle.fpLeftArm.position.set(
-    -0.56 + fpBobX,
-    -0.38 + fpBobY,
-    -0.78 + pulse * 0.02
-  );
-  handle.fpRightArm.position.set(
-    0.56 - fpBobX,
-    -0.37 + fpBobY + pulse * 0.018,
-    -0.8 - recoilZ
-  );
-  handle.fpRightArm.rotation.set(0.12 + recoilPitch, -0.24, 0.14);
+  let lx = -0.56 + fpBobX;
+  let ly = -0.38 + fpBobY;
+  let lz = -0.78;
+  let lRotX = 0.08;
+  let lRotY = 0.22;
+  let lRotZ = -0.1;
 
-  handle.fpScannerRing.rotation.z = elapsedSec * 1.4;
+  let rx = 0.56 - fpBobX;
+  let ry = -0.37 + fpBobY;
+  let rz = -0.8;
+  let rRotX = 0.12;
+  let rRotY = -0.24;
+  let rRotZ = 0.14;
+
+  if (pulse > 0.001) {
+    switch (handle.actionTool) {
+      case 'scanner':
+        // Left optical scanner lens raises & pans horizontally across the sample
+        lx += pWave * 0.12;
+        ly += pWave * 0.11;
+        lz -= pWave * 0.08;
+        lRotY += Math.sin(pulse * Math.PI * 2) * 0.22;
+        break;
+      case 'binder':
+        // Both manipulator arms clasp smoothly inward together as if docking two complexes
+        lx += pWave * 0.14;
+        rx -= pWave * 0.14;
+        lz -= pWave * 0.1;
+        rz -= pWave * 0.1;
+        lRotY += pWave * 0.28;
+        rRotY -= pWave * 0.28;
+        break;
+      case 'catalyst':
+        // Right catalytic head performs an energetic twisting enzymatic turn
+        ry += pWave * 0.06;
+        rz -= pWave * 0.07;
+        rRotZ += Math.sin(pulse * Math.PI * 3) * 0.45;
+        rRotX += pWave * 0.14;
+        break;
+      case 'chaperone':
+        // Both arms lift and cup gently inward in a protective cradling fold motion
+        lx += pWave * 0.1;
+        rx -= pWave * 0.1;
+        ly += pWave * 0.08;
+        ry += pWave * 0.08;
+        lRotZ -= pWave * 0.24;
+        rRotZ += pWave * 0.24;
+        break;
+      case 'transporter':
+        // Right arm sweeps smoothly forward and slightly upward along the vesicular rail
+        rx -= pWave * 0.05;
+        ry += pWave * 0.07;
+        rz -= pWave * 0.18;
+        rRotX -= pWave * 0.18;
+        break;
+      case 'degrader':
+        // Right shredder head twists sharply inward while left arm stabilizes
+        ry -= pWave * 0.05;
+        rz -= pWave * 0.09;
+        rRotZ -= pWave * 0.65;
+        rRotX += pWave * 0.22;
+        break;
+    }
+  }
+
+  handle.fpLeftArm.position.set(lx, ly, lz);
+  handle.fpLeftArm.rotation.set(lRotX, lRotY, lRotZ);
+  handle.fpRightArm.position.set(rx, ry, rz);
+  handle.fpRightArm.rotation.set(rRotX, rRotY, rRotZ);
+
+  handle.fpScannerRing.rotation.z = elapsedSec * (1.4 + (handle.actionTool === 'scanner' ? pulse * 8 : 0));
   handle.fpToolCrystal.rotation.y = elapsedSec * (2.8 + pulse * 9);
   handle.fpToolCrystal.rotation.x = elapsedSec * 1.9;
   handle.fpToolCrystal.scale.setScalar(1 + pulse * 0.45);
