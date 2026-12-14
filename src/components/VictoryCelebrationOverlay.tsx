@@ -4,6 +4,7 @@ import type { Language, LocalizedText, MissionStageDef, VisualAestheticMode } fr
 import type { MissionRewardBundle } from '../data/rewardsTrove';
 import type { VictoryCelebrationPhase } from '../engine/victoryCinematics';
 import { UI_STRINGS, t } from '../i18n/translations';
+import { RelicEmblem } from './RelicEmblem';
 
 export interface VictoryCelebrationHudState {
   phase: VictoryCelebrationPhase;
@@ -190,14 +191,13 @@ export const VictoryCelebrationOverlay: React.FC<VictoryCelebrationOverlayProps>
           >
             <div className="flex items-start gap-3">
               <div
-                className="w-11 h-11 rounded-lg flex items-center justify-center font-display font-extrabold text-xs shrink-0 border"
+                className="w-14 h-14 rounded-xl flex items-center justify-center shrink-0 border shadow-md"
                 style={{
-                  backgroundColor: `${reward.relic.accentColor}24`,
-                  borderColor: `${reward.relic.accentColor}66`,
-                  color: reward.relic.accentColor,
+                  backgroundColor: `${reward.relic.accentColor}18`,
+                  borderColor: `${reward.relic.accentColor}77`,
                 }}
               >
-                {reward.relic.symbol}
+                <RelicEmblem relic={reward.relic} size={48} unlocked={true} />
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-wider text-[#fbbf24] font-semibold">

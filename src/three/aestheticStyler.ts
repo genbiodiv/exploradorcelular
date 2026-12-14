@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import type { VisualAestheticMode } from '../types/game';
+import type { MissionBiome, VisualAestheticMode } from '../types/game';
 import {
+  BIOME_LIGHTING_PROFILES,
   computeInkStyleForMesh,
   computeMulticoloredInkRgb,
   transformRgbToCosmic,
@@ -36,6 +37,7 @@ export class SceneAestheticStyler {
 
   public readonly cosmicBackdropGroup: THREE.Group;
   private cosmicStarPoints: THREE.Points | null = null;
+  private activeMissionBiome: MissionBiome | null = null;
 
   constructor(maxAnisotropy: number) {
     const aniso = Math.min(8, Math.max(1, maxAnisotropy));
@@ -763,6 +765,10 @@ export class SceneAestheticStyler {
     }
   }
 
+  public setActiveBiome(biome: MissionBiome | null): void {
+    this.activeMissionBiome = biome;
+  }
+
   public syncInkFog(fogHex: number, fogDensity: number): void {
     for (const mat of Object.values(this.inkOutlineMaterials)) {
       mat.uniforms.uFogColor.value.setHex(fogHex);
@@ -1016,15 +1022,46 @@ export class SceneAestheticStyler {
   } {
     const anyOrig = origMat as THREE.MeshStandardMaterial;
 
-    // 1. Sculpted terrain floors -> warm archival paper sheet with hand-inked contours
+    // 1. Sculpted terrain floors -> archival paper sheet softly tinted by active mission biome function
     if (role === 'floor') {
+      const floorTintHex = this.activeMissionBiome
+        ? BIOME_LIGHTING_PROFILES[this.activeMissionBiome].inkFloorTint
+        : 0xfbf9f3;
       const floorMat = new THREE.MeshLambertMaterial({
-        color: 0xfbf9f3,
+        color: floorTintHex,
         map: this.paperFloorTexture,
         vertexColors: false,
       });
       this.createdMaterials.add(floorMat);
       return { mat: floorMat, decision: null, attachOutline: false };
+    }
+
+    // 1b. Biome signature arches & functional landmarks -> hand-tinted botanical watercolor wash + crisp ink lines
+    if (role === 'biome_accent' && this.activeMissionBiome) {
+      if (!mesh.geometry.boundingSphere) {
+        mesh.geometry.computeBoundingSphere();
+      }
+      const radius = mesh.geometry.boundingSphere?.radius ?? 1.5;
+      const washHex = BIOME_LIGHTING_PROFILES[this.activeMissionBiome].inkAccentWash;
+      const washColor = new THREE.Color(washHex);
+      if (anyOrig.color instanceof THREE.Color) {
+        washColor.lerp(anyOrig.color, 0.35);
+      }
+      // Keep watercolor airy & archival so India-ink linework reads crisply against it
+      washColor.lerp(new THREE.Color(0xfcfbf7), 0.28);
+      const washMat = new THREE.MeshToonMaterial({
+        color: washColor,
+        gradientMap: this.inkToonGradient,
+        transparent: Boolean(anyOrig.transparent),
+        opacity: anyOrig.transparent ? Math.max(0.58, anyOrig.opacity ?? 0.72) : 1.0,
+        side: anyOrig.side ?? THREE.FrontSide,
+      });
+      this.createdMaterials.add(washMat);
+      const decision = computeInkStyleForMesh(meshIdx, 0.72, radius, radius >= 2.8);
+      const posAttr = mesh.geometry.attributes?.position;
+      const hasNormals = Boolean(mesh.geometry.attributes?.normal);
+      const attachOutline = Boolean(posAttr && posAttr.count >= 12 && hasNormals && radius >= 0.14 && radius <= 65);
+      return { mat: washMat, decision, attachOutline };
     }
 
     // 2. Outer cell membrane dome -> delicate translucent phospholipid bilayer ink texture over crisp paper sky

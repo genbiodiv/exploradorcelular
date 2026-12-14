@@ -183,6 +183,7 @@ import {
 import { getMissionSideQuestMeta } from '../data/missionSideQuests';
 import {
   AESTHETIC_ATMOSPHERE,
+  BIOME_LIGHTING_PROFILES,
   VISUAL_AESTHETIC_ORDER,
   VISUAL_AESTHETICS,
   computeInkStyleForMesh,
@@ -191,6 +192,15 @@ import {
   getMissionAtmosphereHex,
   transformRgbToCosmic,
 } from '../three/aestheticConfig';
+import { AMBIENT_MUSIC_PROFILES, getAmbientProfile, type AmbientEnvironmentId } from './audio';
+import { buildRelicModel } from '../three/relicBuilder';
+import {
+  VIDEO_MODE_PLAYLIST,
+  computeVideoAutopilotPose,
+  createInitialVideoModeState,
+  getNextVideoMissionTarget,
+  getPrevVideoMissionIndex,
+} from './videoMode';
 import {
   NON_MISSION_STRUCTURES,
   getAwakenedOrganellesForMissions,
@@ -2774,6 +2784,139 @@ test('angled 3D swimming responds smoothly to gentle upward/downward gaze and de
   assert.ok(
     DEFAULT_SETTINGS.touchLookSensitivity <= 0.75 && DEFAULT_SETTINGS.touchLookSensitivity >= 0.5,
     `Expected calm default touchLookSensitivity (~0.7), got ${DEFAULT_SETTINGS.touchLookSensitivity}`
+  );
+});
+
+test('ambient background music is ON by default and defines distinct musical profiles for every cellular environment', () => {
+  assert.equal(DEFAULT_SETTINGS.musicEnabled, true, 'Ambient background music must be enabled by default');
+  assert.equal(DEFAULT_SETTINGS.muted, false, 'Audio must be unmuted by default');
+  assert.ok(DEFAULT_SETTINGS.musicVolume > 0.3 && DEFAULT_SETTINGS.musicVolume <= 1.0);
+
+  const requiredEnvs: AmbientEnvironmentId[] = [
+    'lobby',
+    'gene_to_signal',
+    'nucleus_chromatin',
+    'ribosome_cytosol',
+    'er_labyrinth',
+    'golgi_secretory',
+    'mitochondria_cristae',
+    'proteostasis_vault',
+    'membrane_signaling',
+    'endosome_trafficking',
+    'cell_division',
+    'problems',
+  ];
+
+  const moods = new Set<string>();
+  const chordSignatures = new Set<string>();
+
+  for (const env of requiredEnvs) {
+    const profile = getAmbientProfile(env);
+    assert.equal(profile.id, env);
+    assert.ok(AMBIENT_MUSIC_PROFILES[env], `Missing ambient profile for ${env}`);
+    assert.ok(profile.chords.length >= 4, `${env} should have a >= 4-chord ambient progression`);
+    assert.ok(profile.motifNotes.length >= 5, `${env} should have a rich melodic motif scale`);
+    assert.ok(profile.droneHz > 50 && profile.droneHz < 200);
+    assert.ok(profile.filterCutoffHz >= 500 && profile.filterCutoffHz <= 1400);
+    moods.add(profile.moodName);
+    chordSignatures.add(JSON.stringify(profile.chords[0]));
+  }
+
+  assert.equal(moods.size, requiredEnvs.length, 'Every environment must have a unique ambient mood');
+  assert.ok(chordSignatures.size >= 10, 'Environments must have distinct harmonic chord voicings');
+});
+
+test('all 9 mission biomes have distinct function-matched atmosphere colors, archival floor tints, and lighting profiles', () => {
+  const biomes = Object.keys(BIOME_LIGHTING_PROFILES) as Array<keyof typeof BIOME_LIGHTING_PROFILES>;
+  assert.equal(biomes.length, 9);
+
+  const sciSet = new Set<number>();
+  const inkSet = new Set<number>();
+  const cosSet = new Set<number>();
+  const floorSet = new Set<number>();
+  const washSet = new Set<number>();
+  const tagSet = new Set<string>();
+
+  for (const biome of biomes) {
+    const lp = BIOME_LIGHTING_PROFILES[biome];
+    sciSet.add(getMissionAtmosphereHex('scientific', biome));
+    inkSet.add(getMissionAtmosphereHex('ink_paper', biome));
+    cosSet.add(getMissionAtmosphereHex('cosmic_space', biome));
+    floorSet.add(lp.inkFloorTint);
+    washSet.add(lp.inkAccentWash);
+    tagSet.add(lp.functionTag);
+  }
+
+  assert.equal(sciSet.size, 9, 'All 9 biomes must have unique scientific fog/atmosphere colors');
+  assert.equal(inkSet.size, 9, 'All 9 biomes must have unique ink_paper atmospheric washes');
+  assert.equal(cosSet.size, 9, 'All 9 biomes must have unique cosmic_space nebula colors');
+  assert.equal(floorSet.size, 9, 'All 9 biomes must have unique archival floor tints');
+  assert.equal(washSet.size, 9, 'All 9 biomes must have unique watercolor architectural accent washes');
+  assert.equal(tagSet.size, 9, 'All 9 biomes must have distinct functional identities');
+});
+
+test('all 13 campaign trophies build rich bespoke multi-part 3D keepsake sculptures', () => {
+  assert.equal(MISSION_REWARDS.length, 13);
+  const childCounts = new Set<number>();
+
+  for (const bundle of MISSION_REWARDS) {
+    const model = buildRelicModel(bundle.relic);
+    assert.equal(model.name, `MissionRelic_${bundle.relic.id}`);
+    assert.equal(model.userData.__relicArtifactId, bundle.relic.id);
+    let meshCount = 0;
+    model.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) meshCount += 1;
+    });
+    assert.ok(
+      meshCount >= 9,
+      `Trophy ${bundle.relic.id} should be a memorable multi-part sculpture (>= 9 meshes), got ${meshCount}`
+    );
+    childCounts.add(meshCount);
+  }
+  assert.ok(childCounts.size >= 4, 'Trophies must vary structurally across distinct artifact objects');
+});
+
+test('Autonomous Video Mode playlist covers all 13 missions into Cell Division and autopilot converges cleanly onto stations', () => {
+  assert.equal(VIDEO_MODE_PLAYLIST.length, 13);
+  assert.deepEqual(
+    [...VIDEO_MODE_PLAYLIST],
+    PLAYABLE_MISSION_LIST.map((m) => m.id)
+  );
+
+  const initial = createInitialVideoModeState(true, 0);
+  assert.equal(initial.active, true);
+  assert.equal(initial.paused, false);
+  assert.equal(initial.missionIndex, 0);
+  assert.equal(initial.phase, 'intro_card');
+
+  // Step cleanly across all 13 missions into Cell Division
+  assert.equal(getNextVideoMissionTarget(0, 13), 1);
+  assert.equal(getNextVideoMissionTarget(11, 13), 12);
+  assert.equal(getNextVideoMissionTarget(12, 13), 'cell_division');
+  assert.equal(getPrevVideoMissionIndex(0, 13), 12);
+  assert.equal(getPrevVideoMissionIndex(5, 13), 4);
+
+  // Autopilot glides smoothly from 35m away to comfortable viewing distance aimed straight at target
+  let pos = { x: 0, y: 2.2, z: 35 };
+  let yaw = 0;
+  let pitch = 0;
+  const target = { x: 8, y: 4.5, z: 0 };
+  let arrived = false;
+  for (let step = 0; step < 120; step++) {
+    const res = computeVideoAutopilotPose(pos, yaw, pitch, target, 0.05, 1);
+    pos = res.position;
+    yaw = res.yaw;
+    pitch = res.pitch;
+    if (res.arrived) {
+      arrived = true;
+      break;
+    }
+  }
+  assert.equal(arrived, true, 'Video Mode autopilot must smoothly arrive at viewing vantage within 6 seconds');
+  const distToTarget = Math.hypot(pos.x - target.x, pos.z - target.z);
+  assert.ok(
+    distToTarget >= 4.0 && distToTarget <= 7.5,
+    `Autopilot viewing standoff should frame the station cleanly (~5.7m), got ${distToTarget.toFixed(2)}m`
   );
 });
 

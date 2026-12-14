@@ -23,6 +23,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   uiScale: 1.0,
   masterVolume: 0.6,
   muted: false,
+  musicEnabled: true,
+  musicVolume: 0.55,
   reducedMotion: false,
   language: 'en',
   terminologyMode: 'molecular',

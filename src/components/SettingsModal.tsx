@@ -555,9 +555,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Audio */}
           <section className="space-y-3 pt-4 border-t border-[#5cd6c8]/15">
             <h3 className="font-display text-base font-semibold text-[#7ddcd1]">
-              {lang === 'en' ? 'Audio' : 'Sonido'}
+              {lang === 'en' ? 'Audio & Ambient Music' : 'Sonido y música de ambiente'}
             </h3>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  data-testid="settings-music-enabled"
+                  checked={settings.musicEnabled ?? true}
+                  onChange={(e) => onUpdate({ musicEnabled: e.target.checked })}
+                  className="accent-[#2db5a3] w-4 h-4"
+                />
+                <span>{lang === 'en' ? 'Ambient Environment Music' : 'Música de ambiente por entorno'}</span>
+              </label>
+              <label className="flex items-center gap-2 text-xs">
+                <span>
+                  {lang === 'en' ? 'Music' : 'Música'}{' '}
+                  <span className="font-mono-num text-[#7ddcd1]">
+                    {Math.round((settings.musicVolume ?? 0.55) * 100)}%
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={settings.musicVolume ?? 0.55}
+                  disabled={!(settings.musicEnabled ?? true) || settings.muted}
+                  onChange={(e) => onUpdate({ musicVolume: Number(e.target.value) })}
+                  className="w-36 accent-[#2db5a3] disabled:opacity-40"
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <input
                   type="checkbox"
@@ -565,10 +595,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={(e) => onUpdate({ muted: e.target.checked })}
                   className="accent-[#2db5a3] w-4 h-4"
                 />
-                <span>{lang === 'en' ? 'Mute Audio' : 'Silenciar sonido'}</span>
+                <span>{lang === 'en' ? 'Mute All Audio' : 'Silenciar todo el sonido'}</span>
               </label>
               <label className="flex items-center gap-2 text-xs">
-                <span>{lang === 'en' ? 'Volume' : 'Volumen'}</span>
+                <span>
+                  {lang === 'en' ? 'Master' : 'General'}{' '}
+                  <span className="font-mono-num text-[#7ddcd1]">
+                    {Math.round(settings.masterVolume * 100)}%
+                  </span>
+                </span>
                 <input
                   type="range"
                   min={0}

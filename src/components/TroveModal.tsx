@@ -4,10 +4,10 @@ import type { Language } from '../types/game';
 import {
   MISSION_REWARDS,
   type MissionRewardBundle,
-  type RelicShapeKind,
 } from '../data/rewardsTrove';
 import { MISSION_CATALOG } from '../data/organelles';
 import { UI_STRINGS, t } from '../i18n/translations';
+import { RelicEmblem } from './RelicEmblem';
 
 export type TroveTab = 'inventory' | 'concepts';
 
@@ -21,64 +21,6 @@ interface TroveModalProps {
   focusMissionId?: string | null;
   onTriggerCellDivision?: () => void;
   onClose: () => void;
-}
-
-function renderRelicGlyph(shape: RelicShapeKind, color: string, unlocked: boolean) {
-  const stroke = unlocked ? color : '#557582';
-  const fill = unlocked ? `${color}28` : 'rgba(40,65,78,0.22)';
-  switch (shape) {
-    case 'crystal':
-      return (
-        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-          <polygon points="18,3 29,18 18,33 7,18" fill={fill} stroke={stroke} strokeWidth="2" />
-          <polygon points="18,9 24,18 18,27 12,18" stroke={stroke} strokeWidth="1.2" opacity="0.8" />
-        </svg>
-      );
-    case 'helix':
-      return (
-        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-          <path d="M10 6c10 4 16 8 16 12s-6 8-16 12" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M26 6c-10 4-16 8-16 12s6 8 16 12" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
-          <line x1="13" y1="12" x2="23" y2="12" stroke={stroke} strokeWidth="1.4" />
-          <line x1="12" y1="18" x2="24" y2="18" stroke={stroke} strokeWidth="1.4" />
-          <line x1="13" y1="24" x2="23" y2="24" stroke={stroke} strokeWidth="1.4" />
-        </svg>
-      );
-    case 'ring':
-      return (
-        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-          <circle cx="18" cy="18" r="11" fill={fill} stroke={stroke} strokeWidth="2.2" />
-          <circle cx="18" cy="18" r="5" stroke={stroke} strokeWidth="1.5" strokeDasharray="3 2" />
-          <circle cx="18" cy="7" r="2.2" fill={stroke} />
-          <circle cx="29" cy="18" r="2.2" fill={stroke} />
-          <circle cx="18" cy="29" r="2.2" fill={stroke} />
-          <circle cx="7" cy="18" r="2.2" fill={stroke} />
-        </svg>
-      );
-    case 'prism':
-      return (
-        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-          <polygon points="18,4 31,12 27,29 9,29 5,12" fill={fill} stroke={stroke} strokeWidth="2" />
-          <path d="M18 4v25M5 12l13 6 13-6" stroke={stroke} strokeWidth="1.2" opacity="0.75" />
-        </svg>
-      );
-    case 'cage':
-      return (
-        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-          <polygon points="18,4 30,11 30,25 18,32 6,25 6,11" fill={fill} stroke={stroke} strokeWidth="2" />
-          <polygon points="18,10 25,14 25,22 18,26 11,22 11,14" stroke={stroke} strokeWidth="1.3" />
-          <circle cx="18" cy="18" r="2.4" fill={stroke} />
-        </svg>
-      );
-    case 'crown':
-      return (
-        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
-          <circle cx="18" cy="18" r="10" fill={fill} stroke={stroke} strokeWidth="2" />
-          <path d="M18 4v6M18 26v6M4 18h6M26 18h6M8 8l4 4M24 24l4 4M28 8l-4 4M12 24l-4 4" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="18" cy="18" r="3.5" fill={stroke} />
-        </svg>
-      );
-  }
 }
 
 export const TroveModal: React.FC<TroveModalProps> = ({
@@ -223,8 +165,8 @@ export const TroveModal: React.FC<TroveModalProps> = ({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="w-10 h-10 rounded-lg bg-[#071620] border border-[#5cd6c8]/18 flex items-center justify-center">
-                          {renderRelicGlyph(bundle.relic.shape, bundle.relic.accentColor, unlocked)}
+                        <div className="w-12 h-12 rounded-xl bg-[#071620] border border-[#5cd6c8]/22 flex items-center justify-center shrink-0">
+                          <RelicEmblem relic={bundle.relic} size={42} unlocked={unlocked} />
                         </div>
                         {unlocked ? (
                           <span
@@ -307,17 +249,13 @@ export const TroveModal: React.FC<TroveModalProps> = ({
                 <>
                   <div className="flex items-center gap-3.5">
                     <div
-                      className="w-14 h-14 rounded-xl flex items-center justify-center border shrink-0"
+                      className="w-20 h-20 rounded-2xl flex items-center justify-center border shrink-0 shadow-lg"
                       style={{
-                        backgroundColor: `${selectedBundle.relic.accentColor}1c`,
-                        borderColor: `${selectedBundle.relic.accentColor}66`,
+                        backgroundColor: `${selectedBundle.relic.accentColor}16`,
+                        borderColor: `${selectedBundle.relic.accentColor}77`,
                       }}
                     >
-                      {renderRelicGlyph(
-                        selectedBundle.relic.shape,
-                        selectedBundle.relic.accentColor,
-                        true
-                      )}
+                      <RelicEmblem relic={selectedBundle.relic} size={68} unlocked={true} />
                     </div>
                     <div className="min-w-0">
                       <div

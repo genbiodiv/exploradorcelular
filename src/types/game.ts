@@ -360,6 +360,8 @@ export interface GameSettings {
   uiScale: number; // 0.85 - 1.25
   masterVolume: number; // 0 - 1
   muted: boolean;
+  musicEnabled: boolean;
+  musicVolume: number; // 0 - 1
   reducedMotion: boolean;
   language: Language;
   terminologyMode: TerminologyMode;

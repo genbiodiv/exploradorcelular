@@ -8,6 +8,7 @@ import { getMissionReward } from '../data/rewardsTrove';
 import { getNarrativeProgressBeat } from '../data/narrative';
 import { TUTORIAL_MISSION_ID } from '../data/missionTutorial';
 import { OXIDATION_RUN_MISSION_ID } from '../data/missionOxidationRun';
+import { RelicEmblem } from './RelicEmblem';
 
 interface PauseModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ interface PauseModalProps {
   onOpenCalibration: () => void;
   onRestartMission: () => void;
   onStartTutorial?: () => void;
+  onStartVideoMode?: () => void;
   onReturnToLobby: () => void;
   onReturnToTitle: () => void;
 }
@@ -31,6 +33,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onOpenCalibration,
   onRestartMission,
   onStartTutorial,
+  onStartVideoMode,
   onReturnToLobby,
   onReturnToTitle,
 }) => {
@@ -79,6 +82,18 @@ export const PauseModal: React.FC<PauseModalProps> = ({
             <Compass className="w-4 h-4 text-[#fbbf24]" />
             <span>{t(UI_STRINGS.sensorCalibration, lang)}</span>
           </button>
+
+          {onStartVideoMode && (
+            <button
+              type="button"
+              data-testid="pause-video-mode-btn"
+              onClick={onStartVideoMode}
+              className="w-full py-2.5 px-4 rounded-lg bg-[#102e42] hover:bg-[#19445f] border border-[#fbbf24]/40 text-sm font-medium text-[#fef3c7] inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Film className="w-4 h-4 text-[#fbbf24]" />
+              <span>{lang === 'en' ? 'Autonomous Video Mode' : 'Modo Video automático'}</span>
+            </button>
+          )}
 
           {worldMode === 'lobby' && onStartTutorial && (
             <button
@@ -234,14 +249,13 @@ export const MissionCompleteModal: React.FC<MissionCompleteModalProps> = ({
               style={{ borderColor: `${reward.relic.accentColor}55` }}
             >
               <div
-                className="w-10 h-10 rounded-lg flex items-center justify-center font-display font-extrabold text-xs shrink-0 border"
+                className="w-13 h-13 rounded-xl flex items-center justify-center shrink-0 border"
                 style={{
-                  backgroundColor: `${reward.relic.accentColor}20`,
-                  borderColor: `${reward.relic.accentColor}55`,
-                  color: reward.relic.accentColor,
+                  backgroundColor: `${reward.relic.accentColor}1a`,
+                  borderColor: `${reward.relic.accentColor}66`,
                 }}
               >
-                {reward.relic.symbol}
+                <RelicEmblem relic={reward.relic} size={44} unlocked={true} />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1 text-[10px] font-semibold uppercase text-[#fbbf24]">

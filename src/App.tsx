@@ -48,7 +48,16 @@ import {
   saveProgressData,
   saveSettings,
 } from './engine/storage';
-import { bioAudio } from './engine/audio';
+import { bioAudio, type AmbientEnvironmentId } from './engine/audio';
+import {
+  VIDEO_MODE_PLAYLIST,
+  VIDEO_PHASE_TIMINGS,
+  createInitialVideoModeState,
+  getNextVideoMissionTarget,
+  getPrevVideoMissionIndex,
+  getVideoMissionId,
+  type VideoModeState,
+} from './engine/videoMode';
 import { LOBBY_SPAWN_POS } from './engine/topology';
 import {
   PROBLEM_SCENARIOS,
@@ -93,6 +102,7 @@ import { NarrativePrologueModal } from './components/NarrativePrologueModal';
 import { ZoomTransitionOverlay } from './components/ZoomTransitionOverlay';
 import { OxidationMinigameModal } from './components/OxidationMinigameModal';
 import { ProblemsModeOverlay } from './components/ProblemsModeOverlay';
+import { VideoModeOverlay } from './components/VideoModeOverlay';
 import { getMissionReward } from './data/rewardsTrove';
 import { getMissionWelcome } from './data/missionWelcomes';
 import { getMissionSideQuestMeta } from './data/missionSideQuests';
@@ -252,6 +262,17 @@ export default function App() {
   const victoryCompleteFnRef = useRef<(() => void) | null>(null);
   const victoryFallbackTimerRef = useRef<number>(0);
 
+  // Autonomous Video Mode state (plays mission-by-mission automatically)
+  const [videoMode, setVideoMode] = useState<VideoModeState>(() =>
+    createInitialVideoModeState(false, 0)
+  );
+  const videoModeRef = useRef<VideoModeState>(videoMode);
+  const videoPhaseElapsedRef = useRef<number>(0);
+  const videoInteractFnRef = useRef<((target: InspectedTarget | null) => void) | null>(null);
+  const videoStartMissionFnRef = useRef<((missionId: string, fromCheckpoint: boolean) => void) | null>(null);
+  const videoStartDivisionFnRef = useRef<(() => void) | null>(null);
+  const videoStageTargetRef = useRef<Vec3 | null>(null);
+
   const defaultBp = getMissionBlueprint('from-gene-to-signal');
   const missionRuntimeRef = useRef<MissionRuntimeState>(
     createMissionRuntime(
@@ -366,8 +387,55 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale));
     document.documentElement.dataset.aesthetic = settings.visualAesthetic ?? 'ink_paper';
-    bioAudio.configure(settings.masterVolume, settings.muted);
-  }, [settings.uiScale, settings.visualAesthetic, settings.masterVolume, settings.muted]);
+    bioAudio.configure(
+      settings.masterVolume,
+      settings.muted,
+      settings.musicEnabled ?? true,
+      settings.musicVolume ?? 0.55
+    );
+  }, [
+    settings.uiScale,
+    settings.visualAesthetic,
+    settings.masterVolume,
+    settings.muted,
+    settings.musicEnabled,
+    settings.musicVolume,
+  ]);
+
+  // Unlock procedural Web Audio ambient music on the very first user gesture and pause softly when tab is hidden
+  useEffect(() => {
+    const unlock = () => {
+      bioAudio.unlockFromGesture();
+    };
+    const onVisibility = () => {
+      bioAudio.setTabHidden(document.hidden);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('touchstart', unlock);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Automatically crossfade ambient background music to match every cellular environment
+  useEffect(() => {
+    let targetEnv: AmbientEnvironmentId = 'lobby';
+    if (screenState === 'cell_division') {
+      targetEnv = 'cell_division';
+    } else if (problemsState) {
+      targetEnv = 'problems';
+    } else if (worldMode === 'mission') {
+      targetEnv = getMissionBlueprint(activeMissionId).biome;
+    } else {
+      targetEnv = 'lobby';
+    }
+    bioAudio.setEnvironment(targetEnv);
+  }, [screenState, worldMode, activeMissionId, problemsState]);
 
   // Dynamically translate browser tab title when switching between English and Spanish
   useEffect(() => {
@@ -707,6 +775,36 @@ export default function App() {
             victoryFinished = true;
             window.clearTimeout(victoryFallbackTimerRef.current);
             victoryCompleteFnRef.current = null;
+
+            // In Autonomous Video Mode, flow seamlessly to the next mission (or Cell Division after Mission 13)!
+            if (videoModeRef.current.active) {
+              const nextTarget = getNextVideoMissionTarget(videoModeRef.current.missionIndex);
+              if (nextTarget === 'cell_division') {
+                const finaleState: VideoModeState = {
+                  ...videoModeRef.current,
+                  phase: 'cell_division_finale',
+                  phaseElapsed: 0,
+                };
+                videoPhaseElapsedRef.current = 0;
+                videoModeRef.current = finaleState;
+                setVideoMode(finaleState);
+                rendererRef.current?.setVideoAutopilotActive(false);
+                videoStartDivisionFnRef.current?.();
+              } else {
+                const nextVidState: VideoModeState = {
+                  ...videoModeRef.current,
+                  missionIndex: nextTarget,
+                  phase: 'intro_card',
+                  phaseElapsed: 0,
+                };
+                videoPhaseElapsedRef.current = 0;
+                videoModeRef.current = nextVidState;
+                setVideoMode(nextVidState);
+                videoStartMissionFnRef.current?.(getVideoMissionId(nextTarget), false);
+              }
+              return;
+            }
+
             if (completedAllNow) {
               setActiveOverlay('none');
               setCellDivisionState({
@@ -731,6 +829,17 @@ export default function App() {
               setActiveOverlay('none');
             }
           };
+
+          if (videoModeRef.current.active) {
+            const vicState: VideoModeState = {
+              ...videoModeRef.current,
+              phase: 'mission_victory',
+              phaseElapsed: 0,
+            };
+            videoPhaseElapsedRef.current = 0;
+            videoModeRef.current = vicState;
+            setVideoMode(vicState);
+          }
 
           window.clearTimeout(victoryFallbackTimerRef.current);
           victoryCompleteFnRef.current = finishVictoryCelebration;
@@ -861,6 +970,127 @@ export default function App() {
                         settingsRef.current.reducedMotion
                       )
                     );
+                  }
+                }
+              }
+            }
+
+            // Autonomous Video Mode choreographer: glides station-to-station, selects the right molecular tool, and triggers reactions
+            if (
+              videoModeRef.current.active &&
+              !videoModeRef.current.paused &&
+              screenStateRef.current === 'playing' &&
+              worldModeRef.current === 'mission' &&
+              overlayRef.current === 'none'
+            ) {
+              const vm = videoModeRef.current;
+              const vDt = Math.min(1.0, Math.max(0.001, wallDt ?? dt));
+              const speed = vm.speedMultiplier;
+              const runtime = missionRuntimeRef.current;
+              // Keep cellular energy topped up so documentary playback flows smoothly
+              if (runtime.cellular.atp < 75) runtime.cellular.atp = 88;
+              if (runtime.cellular.resources < 75) runtime.cellular.resources = 88;
+
+              const bp = getMissionBlueprint(runtime.missionId);
+              const stageIdx = Math.min(runtime.currentStageIndex, bp.stages.length - 1);
+              const stageDef = bp.stages[stageIdx];
+              const targetEnt = stageDef
+                ? runtime.entities.find((e) => e.id === stageDef.targetEntityId)
+                : undefined;
+
+              const stepAutopilot = (pos: Vec3, totalDt: number) => {
+                if (!rendererRef.current) return { arrived: true, distance: 0 };
+                let rem = totalDt;
+                let last = { arrived: false, distance: 999 };
+                while (rem > 0.0005) {
+                  const chunk = Math.min(0.08, rem);
+                  last = rendererRef.current.stepVideoAutopilot(pos, chunk, speed);
+                  rem -= chunk;
+                  if (last.arrived) break;
+                }
+                return last;
+              };
+
+              if (targetEnt) {
+                if (toolRef.current !== targetEnt.requiredTool) {
+                  toolRef.current = targetEnt.requiredTool;
+                  setSelectedTool(targetEnt.requiredTool);
+                }
+                const nextElapsed = videoPhaseElapsedRef.current + vDt * speed;
+                if (vm.phase === 'intro_card') {
+                  stepAutopilot(targetEnt.position, vDt * 0.45);
+                  if (nextElapsed >= VIDEO_PHASE_TIMINGS.introCardSec) {
+                    const nextVm: VideoModeState = {
+                      ...vm,
+                      phase: 'gliding_to_station',
+                      phaseElapsed: 0,
+                    };
+                    videoPhaseElapsedRef.current = 0;
+                    videoModeRef.current = nextVm;
+                    setVideoMode(nextVm);
+                  } else {
+                    videoPhaseElapsedRef.current = nextElapsed;
+                  }
+                } else if (vm.phase === 'gliding_to_station') {
+                  const nav = rendererRef.current
+                    ? stepAutopilot(targetEnt.position, vDt)
+                    : { arrived: nextElapsed >= 1.2, distance: 0 };
+                  videoStageTargetRef.current = targetEnt.position;
+                  if (nav.arrived || nextElapsed >= 9.0) {
+                    const nextVm: VideoModeState = {
+                      ...vm,
+                      phase: 'inspecting_station',
+                      phaseElapsed: 0,
+                    };
+                    videoPhaseElapsedRef.current = 0;
+                    videoModeRef.current = nextVm;
+                    setVideoMode(nextVm);
+                  } else {
+                    videoPhaseElapsedRef.current = nextElapsed;
+                  }
+                } else if (vm.phase === 'inspecting_station') {
+                  stepAutopilot(targetEnt.position, vDt * 0.65);
+                  if (nextElapsed >= VIDEO_PHASE_TIMINGS.inspectHoldSec) {
+                    const syntheticTarget: InspectedTarget = {
+                      kind: 'molecule',
+                      id: targetEnt.id,
+                      name: targetEnt.name,
+                      compartment: targetEnt.compartment,
+                      functionDesc: targetEnt.functionDesc,
+                      stateLabel: { en: targetEnt.state, es: targetEnt.state },
+                      actionHint: { en: '', es: '' },
+                      distance: 5.5,
+                      accentColor: '#5cd6c8',
+                      entityRef: targetEnt,
+                    };
+                    videoInteractFnRef.current?.(syntheticTarget);
+                    if (videoModeRef.current.active && videoModeRef.current.phase !== 'mission_victory') {
+                      const nextVm: VideoModeState = {
+                        ...videoModeRef.current,
+                        phase: 'admiring_result',
+                        phaseElapsed: 0,
+                      };
+                      videoPhaseElapsedRef.current = 0;
+                      videoModeRef.current = nextVm;
+                      setVideoMode(nextVm);
+                    }
+                  } else {
+                    videoPhaseElapsedRef.current = nextElapsed;
+                  }
+                } else if (vm.phase === 'admiring_result') {
+                  const lookPt = videoStageTargetRef.current ?? targetEnt.position;
+                  stepAutopilot(lookPt, vDt * 0.45);
+                  if (nextElapsed >= VIDEO_PHASE_TIMINGS.admireResultSec) {
+                    const nextVm: VideoModeState = {
+                      ...vm,
+                      phase: 'gliding_to_station',
+                      phaseElapsed: 0,
+                    };
+                    videoPhaseElapsedRef.current = 0;
+                    videoModeRef.current = nextVm;
+                    setVideoMode(nextVm);
+                  } else {
+                    videoPhaseElapsedRef.current = nextElapsed;
                   }
                 }
               }
@@ -1294,7 +1524,7 @@ export default function App() {
       let effectiveMissionId = missionId;
       let effectiveFromCheckpoint = fromCheckpoint;
 
-      if (!isSpecialRun && settingsRef.current.gameMode === 'energy_aware') {
+      if (!isSpecialRun && !videoModeRef.current.active && settingsRef.current.gameMode === 'energy_aware') {
         if (!energyAwareChargedRef.current) {
           // Queue the requested mission and enter the playable 3D Mitochondrial Oxidation Run!
           setPendingEnergyMissionId(missionId);
@@ -1362,7 +1592,7 @@ export default function App() {
         setScreenState('playing');
         window.setTimeout(() => {
           setTransitionBanner(null);
-          if (!effectiveFromCheckpoint) {
+          if (!effectiveFromCheckpoint && !videoModeRef.current.active) {
             setWelcomeIsRevisit(false);
             setActiveOverlay('welcome');
           }
@@ -1370,6 +1600,119 @@ export default function App() {
       }, settingsRef.current.reducedMotion ? 60 : 420);
     },
     []
+  );
+
+  // Sync latest callbacks into stable refs for autonomous Video Mode
+  videoInteractFnRef.current = handleInteractTarget;
+  videoStartMissionFnRef.current = handleStartMission;
+  videoStartDivisionFnRef.current = handleStartCellDivision;
+
+  // Launch Autonomous Video Mode (advances mission-by-mission through all 13 campaign missions + Cell Division)
+  const handleStartVideoMode = useCallback(
+    (startIndex = 0) => {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      bioAudio.unlockFromGesture();
+      window.clearTimeout(victoryFallbackTimerRef.current);
+      victoryCompleteFnRef.current = null;
+      rendererRef.current?.clearCellDivisionVisuals();
+      rendererRef.current?.clearProblemCinematic();
+      problemsStateRef.current = null;
+      setProblemsState(null);
+      setProblemCinematicFrame(null);
+      rendererRef.current?.syncProblemsState(null);
+
+      const safeIdx = Math.max(0, Math.min(VIDEO_MODE_PLAYLIST.length - 1, startIndex));
+      const nextVm = createInitialVideoModeState(true, safeIdx);
+      videoPhaseElapsedRef.current = 0;
+      videoModeRef.current = nextVm;
+      setVideoMode(nextVm);
+      setActiveOverlay('none');
+      rendererRef.current?.setVideoAutopilotActive(true);
+      handleStartMission(getVideoMissionId(safeIdx), false);
+    },
+    [handleStartMission]
+  );
+
+  const handleExitVideoMode = useCallback(() => {
+    const offState = createInitialVideoModeState(false, videoModeRef.current.missionIndex);
+    videoPhaseElapsedRef.current = 0;
+    videoModeRef.current = offState;
+    setVideoMode(offState);
+    rendererRef.current?.setVideoAutopilotActive(false);
+  }, []);
+
+  const handleToggleVideoPause = useCallback(() => {
+    setVideoMode((prev) => {
+      const next = { ...prev, paused: !prev.paused };
+      videoModeRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleToggleVideoSpeed = useCallback(() => {
+    setVideoMode((prev) => {
+      const next: VideoModeState = {
+        ...prev,
+        speedMultiplier: prev.speedMultiplier === 1 ? 1.5 : 1,
+      };
+      videoModeRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleVideoJumpMission = useCallback(
+    (direction: 'prev' | 'next') => {
+      window.clearTimeout(victoryFallbackTimerRef.current);
+      victoryCompleteFnRef.current = null;
+      rendererRef.current?.clearCellDivisionVisuals();
+      if (direction === 'prev') {
+        const prevIdx = getPrevVideoMissionIndex(videoModeRef.current.missionIndex);
+        const nextVm: VideoModeState = {
+          ...videoModeRef.current,
+          active: true,
+          paused: false,
+          missionIndex: prevIdx,
+          phase: 'intro_card',
+          phaseElapsed: 0,
+        };
+        videoPhaseElapsedRef.current = 0;
+        videoModeRef.current = nextVm;
+        setVideoMode(nextVm);
+        rendererRef.current?.setVideoAutopilotActive(true);
+        handleStartMission(getVideoMissionId(prevIdx), false);
+      } else {
+        const nextTarget = getNextVideoMissionTarget(videoModeRef.current.missionIndex);
+        if (nextTarget === 'cell_division') {
+          const nextVm: VideoModeState = {
+            ...videoModeRef.current,
+            active: true,
+            paused: false,
+            phase: 'cell_division_finale',
+            phaseElapsed: 0,
+          };
+          videoPhaseElapsedRef.current = 0;
+          videoModeRef.current = nextVm;
+          setVideoMode(nextVm);
+          rendererRef.current?.setVideoAutopilotActive(false);
+          handleStartCellDivision();
+        } else {
+          const nextVm: VideoModeState = {
+            ...videoModeRef.current,
+            active: true,
+            paused: false,
+            missionIndex: nextTarget,
+            phase: 'intro_card',
+            phaseElapsed: 0,
+          };
+          videoPhaseElapsedRef.current = 0;
+          videoModeRef.current = nextVm;
+          setVideoMode(nextVm);
+          rendererRef.current?.setVideoAutopilotActive(true);
+          handleStartMission(getVideoMissionId(nextTarget), false);
+        }
+      }
+    },
+    [handleStartCellDivision, handleStartMission]
   );
 
   // Return to Living Cell Lobby
@@ -1654,6 +1997,7 @@ export default function App() {
           collectedRelicCount={(saveData.collectedRelicIds ?? []).length}
           allCollected={allCollected}
           onStart={handleStartGame}
+          onStartVideoMode={() => handleStartVideoMode(0)}
           onStartTutorial={() => handleStartMission(TUTORIAL_MISSION_ID, false)}
           onStartOver={handleStartOver}
           onWatchCellDivision={handleStartCellDivision}
@@ -1669,8 +2013,8 @@ export default function App() {
         />
       )}
 
-      {/* ACTIVE GAMEPLAY HUD */}
-      {screenState === 'playing' && (
+      {/* ACTIVE GAMEPLAY HUD (hidden cleanly while Autonomous Video Mode presents the documentary view) */}
+      {screenState === 'playing' && !videoMode.active && (
         <GameHUD
           worldMode={worldMode}
           settings={settings}
@@ -1738,6 +2082,23 @@ export default function App() {
           onNavigateToMitochondria={handleNavigateToMitochondria}
         />
       )}
+
+      {/* AUTONOMOUS VIDEO MODE DOCUMENTARY OVERLAY */}
+      <VideoModeOverlay
+        state={videoMode}
+        lang={lang}
+        visualAesthetic={settings.visualAesthetic ?? 'ink_paper'}
+        missionTitle={activeBlueprint.title}
+        stageIndex={missionStageIndex}
+        stageCount={activeBlueprint.stages.length}
+        stageTitle={activeBlueprint.stages[Math.min(missionStageIndex, activeBlueprint.stages.length - 1)]?.title}
+        stageNote={activeBlueprint.stages[Math.min(missionStageIndex, activeBlueprint.stages.length - 1)]?.biologyNote}
+        onTogglePause={handleToggleVideoPause}
+        onPrevMission={() => handleVideoJumpMission('prev')}
+        onNextMission={() => handleVideoJumpMission('next')}
+        onToggleSpeed={handleToggleVideoSpeed}
+        onExit={handleExitVideoMode}
+      />
 
       {/* OPTICAL MAGNIFICATION ZOOM TRANSITION OVERLAY */}
       {screenState === 'playing' && activeOverlay === 'none' && zoomTransition.key > 0 && (
@@ -1980,8 +2341,16 @@ export default function App() {
         onOpenCalibration={() => setActiveOverlay('calibration')}
         onRestartMission={() => handleStartMission(activeMissionId, false)}
         onStartTutorial={() => handleStartMission(TUTORIAL_MISSION_ID, false)}
-        onReturnToLobby={handleReturnToLobby}
+        onStartVideoMode={() => {
+          const curIdx = VIDEO_MODE_PLAYLIST.indexOf(activeMissionId);
+          handleStartVideoMode(curIdx >= 0 ? curIdx : 0);
+        }}
+        onReturnToLobby={() => {
+          handleExitVideoMode();
+          handleReturnToLobby();
+        }}
         onReturnToTitle={() => {
+          handleExitVideoMode();
           setActiveOverlay('none');
           setWorldMode('lobby');
           rendererRef.current?.setWorldMode('lobby');

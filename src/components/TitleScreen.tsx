@@ -11,6 +11,7 @@ import {
   Zap,
   ShieldAlert,
   Lock,
+  Film,
 } from 'lucide-react';
 import type { GameMode, Language, TerminologyMode, VisualAestheticMode } from '../types/game';
 import { UI_STRINGS, t } from '../i18n/translations';
@@ -30,6 +31,7 @@ interface TitleScreenProps {
   collectedRelicCount: number;
   allCollected: boolean;
   onStart: () => void;
+  onStartVideoMode: () => void;
   onStartTutorial: () => void;
   onStartOver: () => void;
   onWatchCellDivision: () => void;
@@ -53,6 +55,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   collectedRelicCount,
   allCollected,
   onStart,
+  onStartVideoMode,
   onStartTutorial,
   onStartOver,
   onWatchCellDivision,
@@ -504,6 +507,22 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 <span>{lang === 'en' ? 'Crisis Mode' : 'Modo Problemas'}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              data-testid="title-video-mode-btn"
+              onClick={onStartVideoMode}
+              className={`inline-flex items-center gap-2 px-4 py-3.5 rounded-lg text-sm font-display font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                isInk
+                  ? 'bg-[#fef3c7] hover:bg-[#fde68a] text-[#111113] border-2 border-[#111113] shadow-[3px_3px_0_#111113]'
+                  : isCosmic
+                    ? 'bg-[#2a0c58]/92 hover:bg-[#3f1480] text-[#fde047] border border-[#fde047]/55'
+                    : 'bg-[#102d40]/92 hover:bg-[#19435e] text-[#fde68a] border border-[#fbbf24]/55'
+              }`}
+            >
+              <Film className={`w-4 h-4 ${isInk ? 'text-[#111113]' : 'text-[#fbbf24]'}`} />
+              <span>{lang === 'en' ? 'Video Mode' : 'Modo Video'}</span>
+            </button>
 
             <button
               type="button"

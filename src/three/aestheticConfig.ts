@@ -138,40 +138,134 @@ export const AESTHETIC_ATMOSPHERE: Record<VisualAestheticMode, SceneAtmospherePr
   },
 };
 
+export interface BiomeLightingProfile {
+  hemiSky: number;
+  hemiGround: number;
+  keyColor: number;
+  rimColor: number;
+  inkFloorTint: number;
+  inkAccentWash: number;
+  functionTag: string;
+}
+
+export const BIOME_LIGHTING_PROFILES: Record<MissionBiome, BiomeLightingProfile> = {
+  gene_to_signal: {
+    hemiSky: 0x9decf5,
+    hemiGround: 0x1e2c44,
+    keyColor: 0xfff4e0,
+    rimColor: 0x38bdf8,
+    inkFloorTint: 0xf4f0e4,
+    inkAccentWash: 0x6ba7b8,
+    functionTag: 'central_dogma_odyssey',
+  },
+  nucleus_chromatin: {
+    hemiSky: 0xc4b5fd,
+    hemiGround: 0x1e1345,
+    keyColor: 0xede9fe,
+    rimColor: 0x8b5cf6,
+    inkFloorTint: 0xebe7f8,
+    inkAccentWash: 0x7c6bc4,
+    functionTag: 'chromatin_transcription_archive',
+  },
+  ribosome_cytosol: {
+    hemiSky: 0x7ef2e6,
+    hemiGround: 0x0d3338,
+    keyColor: 0xe6fffa,
+    rimColor: 0x2dd4bf,
+    inkFloorTint: 0xe5f5f3,
+    inkAccentWash: 0x3fa39a,
+    functionTag: 'polysome_translation_factory',
+  },
+  er_labyrinth: {
+    hemiSky: 0xffc7a6,
+    hemiGround: 0x451a0f,
+    keyColor: 0xfff0e3,
+    rimColor: 0xf97316,
+    inkFloorTint: 0xf9ebe2,
+    inkAccentWash: 0xc97352,
+    functionTag: 'cisternae_folding_workshop',
+  },
+  golgi_secretory: {
+    hemiSky: 0x86efac,
+    hemiGround: 0x09382a,
+    keyColor: 0xecfdf5,
+    rimColor: 0x10b981,
+    inkFloorTint: 0xe5f5ec,
+    inkAccentWash: 0x3da178,
+    functionTag: 'cis_trans_secretory_sorting',
+  },
+  mitochondria_cristae: {
+    hemiSky: 0xfde68a,
+    hemiGround: 0x4c2208,
+    keyColor: 0xfff7d6,
+    rimColor: 0xf59e0b,
+    inkFloorTint: 0xfcf0d6,
+    inkAccentWash: 0xd4922a,
+    functionTag: 'bioenergetic_atp_powerhouse',
+  },
+  proteostasis_vault: {
+    hemiSky: 0xf9a8d4,
+    hemiGround: 0x3b0c24,
+    keyColor: 0xffeef6,
+    rimColor: 0xe11d48,
+    inkFloorTint: 0xf6e6ef,
+    inkAccentWash: 0xb8527a,
+    functionTag: 'ubiquitin_proteasome_recycling',
+  },
+  membrane_signaling: {
+    hemiSky: 0x7dd3fc,
+    hemiGround: 0x0a2947,
+    keyColor: 0xe0f2fe,
+    rimColor: 0x0ea5e9,
+    inkFloorTint: 0xe3f1fc,
+    inkAccentWash: 0x3b8ec4,
+    functionTag: 'bilayer_receptor_horizon',
+  },
+  endosome_trafficking: {
+    hemiSky: 0xa5b4fc,
+    hemiGround: 0x151e4a,
+    keyColor: 0xeef2ff,
+    rimColor: 0x6366f1,
+    inkFloorTint: 0xe8edfa,
+    inkAccentWash: 0x5c72c7,
+    functionTag: 'clathrin_vesicle_sorting',
+  },
+};
+
 const SCIENTIFIC_BIOME_FOG: Record<MissionBiome, number> = {
-  gene_to_signal: 0x07141d,
-  mitochondria_cristae: 0x1a1008,
-  proteostasis_vault: 0x170a14,
-  nucleus_chromatin: 0x0e0a22,
-  ribosome_cytosol: 0x061b1e,
-  er_labyrinth: 0x1e0e0b,
-  golgi_secretory: 0x061a18,
-  membrane_signaling: 0x061426,
-  endosome_trafficking: 0x0c1126,
+  gene_to_signal: 0x081924,
+  mitochondria_cristae: 0x261506,
+  proteostasis_vault: 0x240b1b,
+  nucleus_chromatin: 0x140d30,
+  ribosome_cytosol: 0x052424,
+  er_labyrinth: 0x29110a,
+  golgi_secretory: 0x06241a,
+  membrane_signaling: 0x061b33,
+  endosome_trafficking: 0x101636,
 };
 
 const COSMIC_BIOME_FOG: Record<MissionBiome, number> = {
-  gene_to_signal: 0x090426,
-  mitochondria_cristae: 0x1e0624,
-  proteostasis_vault: 0x1c0321,
-  nucleus_chromatin: 0x0e032b,
-  ribosome_cytosol: 0x03182b,
-  er_labyrinth: 0x21071e,
-  golgi_secretory: 0x031a29,
-  membrane_signaling: 0x050c2b,
-  endosome_trafficking: 0x11052b,
+  gene_to_signal: 0x09062b,
+  mitochondria_cristae: 0x260b14,
+  proteostasis_vault: 0x240421,
+  nucleus_chromatin: 0x130436,
+  ribosome_cytosol: 0x03212e,
+  er_labyrinth: 0x290a14,
+  golgi_secretory: 0x032422,
+  membrane_signaling: 0x041236,
+  endosome_trafficking: 0x140838,
 };
 
 const INK_BIOME_PAPER: Record<MissionBiome, number> = {
-  gene_to_signal: 0xf6f3ea,
-  mitochondria_cristae: 0xf8f4e8,
-  proteostasis_vault: 0xf4f2ec,
-  nucleus_chromatin: 0xf5f2eb,
-  ribosome_cytosol: 0xf5f4ed,
-  er_labyrinth: 0xf7f3ea,
-  golgi_secretory: 0xf4f4ec,
-  membrane_signaling: 0xf3f3ee,
-  endosome_trafficking: 0xf5f2ee,
+  gene_to_signal: 0xf4f0e4,
+  mitochondria_cristae: 0xfcedcf,
+  proteostasis_vault: 0xf7e4ee,
+  nucleus_chromatin: 0xeee9fa,
+  ribosome_cytosol: 0xeaf7f5,
+  er_labyrinth: 0xfbe9dc,
+  golgi_secretory: 0xeaf7ee,
+  membrane_signaling: 0xe9f4fc,
+  endosome_trafficking: 0xecf0fb,
 };
 
 export function getMissionAtmosphereHex(
@@ -179,12 +273,12 @@ export function getMissionAtmosphereHex(
   biome: MissionBiome
 ): number {
   if (aesthetic === 'ink_paper') {
-    return INK_BIOME_PAPER[biome] ?? 0xf6f3ea;
+    return INK_BIOME_PAPER[biome] ?? 0xf4f0e4;
   }
   if (aesthetic === 'cosmic_space') {
-    return COSMIC_BIOME_FOG[biome] ?? 0x090426;
+    return COSMIC_BIOME_FOG[biome] ?? 0x09062b;
   }
-  return SCIENTIFIC_BIOME_FOG[biome] ?? 0x07141d;
+  return SCIENTIFIC_BIOME_FOG[biome] ?? 0x081924;
 }
 
 export type InkFillRole = 'paper_white' | 'crosshatch_mid' | 'india_ink_black';
